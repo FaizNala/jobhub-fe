@@ -12,7 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Check, ArrowRight, ArrowLeft, Globe, Building2, MapPin } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { DisplayText, Text } from '@/components/atoms/typography';
 import {
   buildCvProfileUpdateFromOnboarding,
@@ -518,12 +518,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backButton: {
+    ...ControlPresets.iconCircle,
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.light.background,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
@@ -645,7 +642,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: Radius.full,
-    borderWidth: 1.5,
+    borderWidth: 1,
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
   },
   chipSelected: {
@@ -657,7 +654,7 @@ const styles = StyleSheet.create({
     borderColor: '#4D7C0F',
   },
   chipUnselected: {
-    backgroundColor: '#F9FAF7',
+    backgroundColor: '#FFFFFF',
     borderColor: Colors.light.borderStrong,
   },
   chipText: {

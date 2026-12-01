@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Radius } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { Job } from '../jobs.types';
@@ -182,10 +182,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   card: {
-    backgroundColor: '#121212',
+    ...SurfacePresets.heroDark,
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: '#2A2D26',
     padding: 18,
     gap: 12,
   },

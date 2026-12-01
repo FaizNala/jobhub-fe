@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   },
   outlineBg: {
     backgroundColor: 'transparent',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: Colors.light.borderStrong,
   },
   disabledBg: {

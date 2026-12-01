@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowLeft, ArrowRight } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { BrandWordmark } from '@/components/atoms/brand-wordmark';
 import { DisplayText, Text } from '@/components/atoms/typography';
 import { useOnboardingStore } from '@/modules/onboarding';
@@ -292,12 +292,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   backButton: {
+    ...ControlPresets.iconCircle,
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.light.background,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),

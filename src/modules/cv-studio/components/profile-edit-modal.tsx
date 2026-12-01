@@ -13,7 +13,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { Briefcase, Check, Plus, User, X } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { Body, Heading, Label, Text, TextInput } from '@/components/atoms/typography';
 import {
   CandidateProfile,
@@ -743,14 +743,11 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   suggestionPill: {
+    ...ControlPresets.secondaryOutline,
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#F4F6F0',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   suggestionText: {
@@ -764,19 +761,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   selectorPill: {
+    ...ControlPresets.selectableDefault,
     minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: Radius.full,
-    borderWidth: 1.5,
-    borderColor: Colors.light.borderStrong,
-    backgroundColor: '#F9FAF7',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   selectorPillActive: {
-    backgroundColor: '#121212',
-    borderColor: '#121212',
+    ...ControlPresets.selectableActiveDark,
   },
   selectorPillText: {
     fontSize: 12,

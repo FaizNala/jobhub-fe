@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Pressable } from 'react-native';
 import { ArrowUpRight, Clock } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { InterviewStage } from '@/types/job';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 
@@ -52,10 +52,8 @@ export function StageStepCard({ stage, onPress }: StageStepCardProps) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     padding: 16,
     gap: 8,
   },

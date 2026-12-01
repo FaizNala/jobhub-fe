@@ -18,7 +18,7 @@ import Animated, {
 import { CheckCircle2, ChevronDown, ChevronUp, Terminal } from 'lucide-react-native';
 import { HunterStatusStep } from '../hunter.types';
 import { Body, Label } from '@/components/atoms/typography';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 
 interface HunterStatusTickerProps {
   steps: HunterStatusStep[];
@@ -141,10 +141,8 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#F8F9F5',
+    ...SurfacePresets.inset,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
     overflow: 'hidden',
     marginTop: 8,
     marginBottom: 8,

@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { Check, ChevronRight, RotateCcw } from 'lucide-react-native';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { Body, DisplayText, Heading, Label, Text } from '@/components/atoms/typography';
-import { Radius } from '@/constants/theme';
+import { ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 import { Job } from '../jobs.types';
 
 interface MatchDeckEmptyProps {
@@ -174,11 +174,9 @@ export function MatchDeckEmpty({
 
 const styles = StyleSheet.create({
   cardShell: {
+    ...SurfacePresets.cardInteractive,
     flex: 1,
-    backgroundColor: '#FFFFFF',
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: '#E2E6DC',
     overflow: 'hidden',
   },
   recapHeader: {
@@ -268,14 +266,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   savedRow: {
+    ...SurfacePresets.inset,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 11,
     borderRadius: Radius.md,
-    backgroundColor: '#F8FAF6',
-    borderWidth: 1,
-    borderColor: '#E5EAE0',
     minHeight: 56,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
@@ -298,10 +294,8 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
   },
   noSavedBox: {
-    backgroundColor: '#F8FAF6',
+    ...SurfacePresets.inset,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: '#E5EAE0',
     padding: 16,
     gap: 6,
   },
@@ -320,10 +314,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   trackerBtn: {
+    ...ControlPresets.primaryObsidian,
     width: '100%',
     height: 48,
-    backgroundColor: '#121212',
-    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

@@ -7,7 +7,7 @@ import { PipelineItem, PipelineStage } from '../pipeline.types';
 import { Job } from '@/modules/jobs/jobs.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 
 interface CircularScoreRingProps {
   score: number;
@@ -261,10 +261,8 @@ export function PipelineCard({
 
 const styles = StyleSheet.create({
   cardContainer: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardInteractive,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: '#E2E6DC',
     padding: 16,
     marginHorizontal: 20,
     marginBottom: 12,
@@ -339,15 +337,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
   },
   milestoneRow: {
+    ...SurfacePresets.inset,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#F8F9F5',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: '#E2E6DC',
   },
   milestoneText: {
     fontSize: 12,
@@ -403,15 +399,12 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   advanceButton: {
+    ...ControlPresets.secondaryOutline,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
     paddingHorizontal: 14,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
-    borderColor: Colors.light.borderStrong,
   },
   advanceButtonPressed: {
     backgroundColor: '#F4F6F0',

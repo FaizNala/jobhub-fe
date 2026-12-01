@@ -7,7 +7,7 @@ import { Job } from '@/modules/jobs/jobs.types';
 import { HunterStatusTicker } from './hunter-status-ticker';
 import { InChatJobCard } from './in-chat-job-card';
 import { Body, Label } from '@/components/atoms/typography';
-import { Colors, Layout, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from '@/constants/theme';
 
 interface HunterMessageBubbleProps {
   message: HunterMessage;
@@ -168,9 +168,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
   },
   bubbleCardAgent: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    ...SurfacePresets.cardStatic,
     borderBottomLeftRadius: 4,
   },
   messageText: {
@@ -213,13 +211,10 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   promptPill: {
+    ...ControlPresets.secondaryOutline,
     minHeight: 44,
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },

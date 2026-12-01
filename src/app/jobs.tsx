@@ -5,7 +5,7 @@ import {
   Label,
   Text,
 } from "@/components/atoms/typography";
-import { Colors, Layout, Radius } from "@/constants/theme";
+import { Colors, ControlPresets, Layout, Radius } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
 import { Job, JobDetailModal } from "@/modules/jobs";
 import {
@@ -388,13 +388,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.6,
   },
   filterButton: {
+    ...ControlPresets.secondaryOutline,
     flexShrink: 0,
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1.5,
-    borderColor: Colors.light.borderStrong,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, View, StyleSheet, Pressable, Linking } from 'react-native';
 import { Briefcase, ExternalLink } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { ProjectItem } from '../cv.types';
 
@@ -128,11 +128,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
     padding: 16,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     gap: 10,
   },
   cardTopRow: {

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Check, Printer, Share2 } from 'lucide-react-native';
-import { Radius } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 import { Body, Heading, Label, Text } from '@/components/atoms/typography';
 import { CandidateProfile } from '../cv.types';
 import { exportResumePdf, shareResumePdf } from '../cv-pdf.service';
@@ -317,11 +317,9 @@ const styles = StyleSheet.create({
     color: '#991B1B',
   },
   paper: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
     padding: 26,
-    borderWidth: 1.5,
-    borderColor: '#E2E6DC',
     gap: 16,
   },
   paperCompact: {

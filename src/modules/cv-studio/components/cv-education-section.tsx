@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { GraduationCap } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { Education } from '../cv.types';
 
@@ -95,11 +95,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
     padding: 16,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     gap: 8,
   },
   cardTopRow: {
@@ -141,13 +139,11 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
   },
   gpaContainer: {
-    backgroundColor: '#F9FAF7',
+    ...SurfacePresets.inset,
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 3.5,
     borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: '#E2E6DC',
   },
   gpaText: {
     fontSize: 10.5,

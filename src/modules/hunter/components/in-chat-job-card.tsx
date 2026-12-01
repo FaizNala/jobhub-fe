@@ -7,7 +7,7 @@ import { usePipeline } from '@/modules/pipeline';
 import { Body, Heading, Label, Text } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
 import { CompanyLogo } from '@/components/atoms/company-logo';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 
 interface InChatJobCardProps {
   job: Job;
@@ -132,10 +132,8 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
 
 const styles = StyleSheet.create({
   cardContainer: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardInteractive,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     padding: 14,
     marginVertical: 6,
     gap: 12,
@@ -189,14 +187,11 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   viewDetailIcon: {
+    ...ControlPresets.iconCircle,
     width: 36,
     height: 36,
-    borderRadius: Radius.full,
-    backgroundColor: '#F4F6F0',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
   },
   metaRow: {
     flexDirection: 'row',

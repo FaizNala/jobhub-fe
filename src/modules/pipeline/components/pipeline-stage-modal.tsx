@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check, Trash2 } from 'lucide-react-native';
 import { PipelineItem, PipelineStage } from '../pipeline.types';
 import { Heading, Body, Label, TextInput } from '@/components/atoms/typography';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 
 interface PipelineStageModalProps {
   item: PipelineItem | null;
@@ -308,18 +308,16 @@ const styles = StyleSheet.create({
   stagePill: {
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
+    borderRadius: Radius.full,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
   stagePillActive: {
-    backgroundColor: '#B8F23E',
-    borderColor: '#A4DC35',
+    ...ControlPresets.selectableActiveLime,
   },
   stagePillInactive: {
-    backgroundColor: '#F8F9F5',
-    borderColor: Colors.light.borderStrong,
+    ...ControlPresets.selectableDefault,
   },
   stagePillPressed: {
     opacity: 0.85,

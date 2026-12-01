@@ -26,7 +26,7 @@ import {
   TrendingUp,
   User,
 } from 'lucide-react-native';
-import { Colors, Layout, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from '@/constants/theme';
 import { useDockClearance } from '@/components/organisms/floating-dock';
 import { Body, Display, Heading, Label, Text } from '@/components/atoms/typography';
 import { CandidateAvatar } from '@/components/atoms/candidate-avatar';
@@ -536,17 +536,14 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   editHeaderButton: {
+    ...ControlPresets.secondaryOutline,
     flexShrink: 0,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: Radius.full,
-    borderWidth: 1.5,
-    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   editHeaderText: {
@@ -593,13 +590,11 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   profileCard: {
-    backgroundColor: '#121212',
+    ...SurfacePresets.heroDark,
     borderRadius: Radius.lg,
     padding: 22,
     marginHorizontal: 20,
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#2A2D26',
     gap: 10,
   },
   name: {
@@ -679,12 +674,10 @@ const styles = StyleSheet.create({
     color: '#2F4F00',
   },
   preferencesCard: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
     paddingHorizontal: 16,
     paddingVertical: 14,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     gap: 14,
   },
   preferenceBlock: {
@@ -790,15 +783,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   metricBox: {
+    ...SurfacePresets.cardInteractive,
     flex: 1,
     minHeight: 96,
-    backgroundColor: '#FFFFFF',
     borderRadius: Radius.md,
     padding: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: Colors.light.borderStrong,
     gap: 4,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
@@ -822,15 +813,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   toolCard: {
+    ...SurfacePresets.cardInteractive,
     minHeight: 74,
-    backgroundColor: '#FFFFFF',
     borderRadius: Radius.md,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   toolCardHighlighted: {
@@ -875,7 +864,7 @@ const styles = StyleSheet.create({
     gap: 8,
     width: '100%',
     backgroundColor: '#FFF5F5',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: '#FCA5A5',
     borderRadius: Radius.full,
     paddingVertical: 12,

@@ -1,5 +1,5 @@
 import { Body, Display, Heading, Label } from "@/components/atoms/typography";
-import { Colors, Layout, Radius } from "@/constants/theme";
+import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
 import {
   CvBuilderModal,
@@ -387,17 +387,14 @@ const styles = StyleSheet.create({
     fontWeight: "900",
   },
   editHeaderButton: {
+    ...ControlPresets.secondaryOutline,
     flexShrink: 0,
     minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    backgroundColor: "#FFFFFF",
     paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    borderWidth: 1.5,
-    borderColor: Colors.light.borderStrong,
   },
   editHeaderText: {
     fontSize: 11,
@@ -475,13 +472,11 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
   identityCard: {
-    backgroundColor: "#FFFFFF",
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.lg,
     padding: 18,
     marginHorizontal: 20,
     marginTop: 24,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     gap: 12,
   },
   identityTop: {
@@ -536,12 +531,10 @@ const styles = StyleSheet.create({
     color: "#5A5D54",
   },
   summaryContainer: {
-    backgroundColor: "#F9FAF7",
+    ...SurfacePresets.inset,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: "#E2E6DC",
     marginTop: 6,
   },
   summaryText: {

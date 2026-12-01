@@ -12,7 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { MessageSquare, Plus, Trash2, X } from 'lucide-react-native';
 import { HunterSession } from '../hunter.types';
 import { Body, Heading } from '@/components/atoms/typography';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 
 interface HunterSessionDrawerProps {
   visible: boolean;
@@ -242,6 +242,7 @@ const styles = StyleSheet.create({
     opacity: 0.78,
   },
   newChatRow: {
+    ...ControlPresets.secondaryOutline,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -250,10 +251,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     paddingHorizontal: 14,
     minHeight: 44,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    backgroundColor: '#F4F6F0',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   newChatText: {

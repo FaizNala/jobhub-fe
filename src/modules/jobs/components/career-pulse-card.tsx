@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'rea
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, Bot, Calendar } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { DisplayText, Label, Text } from '@/components/atoms/typography';
 
 interface CareerPulseCardProps {
@@ -123,10 +123,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     padding: 16,
     gap: 12,
   },

@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'rea
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, FileCheck } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 import { DisplayText, Text } from '@/components/atoms/typography';
 
 interface DossierReadinessCardProps {
@@ -74,10 +74,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     padding: 16,
     gap: 12,
     justifyContent: 'space-between',
@@ -123,14 +121,11 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   actionBtn: {
+    ...ControlPresets.secondaryOutline,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#F4F6F0',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    borderRadius: Radius.sm,
     paddingVertical: 10,
     paddingHorizontal: 14,
     marginTop: 2,

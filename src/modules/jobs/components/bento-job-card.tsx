@@ -3,7 +3,7 @@ import { Platform, View, StyleSheet, Pressable } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { ArrowUpRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Colors, Radius, Shadows } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, Shadows, SurfacePresets } from '@/constants/theme';
 import { Job } from '../jobs.types';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
@@ -112,15 +112,10 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   cardLight: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
-    boxShadow: Shadows.card,
+    ...SurfacePresets.cardInteractive,
   },
   cardHero: {
-    backgroundColor: '#121212',
-    borderWidth: 1.5,
-    borderColor: '#22241F',
+    ...SurfacePresets.heroDark,
     boxShadow: Shadows.overlay,
   },
   headerRow: {
@@ -156,9 +151,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionCircleLight: {
-    backgroundColor: '#F4F6F0',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    ...ControlPresets.iconCircle,
   },
   actionCircleHero: {
     backgroundColor: Colors.light.primary, // Electric Lime in dark hero card

@@ -12,7 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { RefreshCw, WifiOff } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 import { DisplayText, Text } from '@/components/atoms/typography';
 import { useNetworkStore } from '@/modules/network';
 import { OfflineStorysetIllustration } from '@/components/atoms/offline-storyset-illustration';
@@ -181,9 +181,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,
-    borderTopWidth: 1.5,
-    borderLeftWidth: 1.5,
-    borderRightWidth: 1.5,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     borderColor: Colors.light.border,
     paddingHorizontal: 24,
     paddingTop: 12,
@@ -200,15 +200,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   dialogCard: {
+    ...SurfacePresets.cardStatic,
     width: '100%',
     maxWidth: 420,
-    backgroundColor: '#FFFFFF',
     borderRadius: Radius.lg,
     padding: 28,
     alignItems: 'center',
     gap: 18,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
   },
   textGroup: {
     alignItems: 'center',

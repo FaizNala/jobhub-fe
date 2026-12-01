@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { X, Bot, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { DisplayText, Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CvHealthMetrics } from '../cv.types';
 
@@ -245,11 +245,9 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   summaryBox: {
-    backgroundColor: '#F9FAF7',
+    ...SurfacePresets.inset,
     borderRadius: Radius.md,
     padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E6DC',
     gap: 8,
   },
   summaryTop: {
@@ -306,12 +304,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   findingCard: {
+    ...SurfacePresets.cardStatic,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E6DC',
     borderRadius: Radius.md,
     padding: 14,
   },
@@ -355,15 +351,13 @@ const styles = StyleSheet.create({
     color: '#343830',
   },
   suggestionBox: {
+    ...SurfacePresets.inset,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 6,
-    backgroundColor: '#F9FAF7',
     padding: 9,
     borderRadius: Radius.sm,
     marginTop: 4,
-    borderWidth: 1,
-    borderColor: '#E2E6DC',
   },
   suggestionText: {
     flex: 1,

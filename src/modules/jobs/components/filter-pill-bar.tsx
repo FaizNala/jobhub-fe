@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, ScrollView, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
 import { JobCategory } from '../jobs.types';
 
@@ -77,12 +77,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pillDefault: {
-    backgroundColor: '#FFFFFF',
-    borderColor: Colors.light.borderStrong,
+    ...ControlPresets.tabDefault,
   },
   pillSelected: {
-    backgroundColor: Colors.light.primary,
-    borderColor: Colors.light.primary,
+    ...ControlPresets.selectableActiveLime,
   },
   pillText: {
     fontSize: 13,

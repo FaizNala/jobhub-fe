@@ -28,7 +28,7 @@ import {
   ChevronLeft,
   ExternalLink,
 } from 'lucide-react-native';
-import { Colors, Radius, Shadows } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, Shadows } from '@/constants/theme';
 import { Heading, Body, Label, Text, TextInput } from '@/components/atoms/typography';
 import {
   CandidateProfile,
@@ -2446,12 +2446,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   stepPillDefault: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E8ECDF',
+    ...ControlPresets.tabDefault,
   },
   stepPillSelected: {
-    backgroundColor: Colors.light.primary,
-    borderColor: Colors.light.primary,
+    ...ControlPresets.selectableActiveLime,
   },
   stepNumBadge: {
     width: 18,
@@ -2880,7 +2878,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     backgroundColor: '#EFFCD3',
     borderWidth: 1,
-    borderColor: '#98D91C',
+    borderColor: Colors.light.primary,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: Radius.full,

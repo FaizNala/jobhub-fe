@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { ShieldCheck, CheckCircle2, AlertCircle, Bot, ArrowRight } from 'lucide-react-native';
-import { Radius } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 import { Display, Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CvHealthMetrics } from '../cv.types';
 
@@ -101,10 +101,8 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#121212',
+    ...SurfacePresets.heroDark,
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: '#2A2D26',
     padding: 20,
     marginHorizontal: 20,
     marginTop: 18,

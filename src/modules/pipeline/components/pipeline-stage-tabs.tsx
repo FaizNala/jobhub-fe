@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, ScrollView, Pressable, View, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
 import { PipelineStage } from '../pipeline.types';
 
@@ -92,12 +92,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   pillDefault: {
-    backgroundColor: '#FFFFFF',
-    borderColor: Colors.light.border,
+    ...ControlPresets.tabDefault,
   },
   pillSelected: {
-    backgroundColor: Colors.light.primary,
-    borderColor: Colors.light.primary,
+    ...ControlPresets.selectableActiveLime,
   },
   pillPressed: {
     opacity: 0.85,

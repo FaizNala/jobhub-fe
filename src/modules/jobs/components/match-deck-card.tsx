@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { Job } from '../jobs.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
-import { Radius } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 
 interface MatchDeckCardProps {
   job: Job;
@@ -192,11 +192,9 @@ export function MatchDeckCard({
 
 const styles = StyleSheet.create({
   cardContainer: {
+    ...SurfacePresets.cardInteractive,
     flex: 1,
-    backgroundColor: '#FFFFFF',
     borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: '#E2E6DC',
     overflow: 'hidden',
   },
   cardScrollContent: {
@@ -300,10 +298,8 @@ const styles = StyleSheet.create({
     color: '#4B5563',
   },
   highlightsSection: {
-    backgroundColor: '#F8FAF6',
+    ...SurfacePresets.inset,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: '#E9EFE2',
     padding: 12,
     gap: 8,
   },
@@ -330,10 +326,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   interviewPreviewSection: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: '#ECEFE7',
     padding: 12,
     gap: 8,
   },

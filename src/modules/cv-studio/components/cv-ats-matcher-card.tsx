@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Target, Check, Plus, Sparkles } from 'lucide-react-native';
-import { Colors, Radius, Shadows } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { ATSMatchResult } from '../cv.types';
 
@@ -229,16 +229,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: Radius.full,
-    borderWidth: 1.5,
+    borderWidth: 1,
     gap: 1,
   },
   jobPillActive: {
-    backgroundColor: '#121212',
-    borderColor: '#121212',
+    ...ControlPresets.selectableActiveDark,
   },
   jobPillInactive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: Colors.light.borderStrong,
+    ...ControlPresets.selectableDefault,
   },
   jobPillCompany: {
     fontSize: 12,
@@ -256,12 +254,9 @@ const styles = StyleSheet.create({
     color: '#E8ECDF',
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
     padding: 18,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
-    boxShadow: Shadows.card,
     gap: 16,
   },
   loadingContainer: {
@@ -386,11 +381,9 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
   suggestionBox: {
-    backgroundColor: '#F9FAF7',
+    ...SurfacePresets.inset,
     borderRadius: Radius.sm,
     padding: 12,
-    borderWidth: 1,
-    borderColor: '#E8ECDF',
     gap: 6,
   },
   suggestionHeader: {

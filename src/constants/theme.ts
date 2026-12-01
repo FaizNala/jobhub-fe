@@ -68,6 +68,81 @@ export const Radius = {
   full: 9999,
 } as const;
 
+/** Canonical card and surface elevation presets (single source of truth). */
+export const SurfacePresets = {
+  cardStatic: {
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  cardInteractive: {
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    boxShadow: Shadows.card,
+  },
+  inset: {
+    backgroundColor: Colors.light.background,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  heroDark: {
+    backgroundColor: Colors.light.darkAnchor,
+    borderWidth: 1,
+    borderColor: '#2A2D26',
+  },
+} as const;
+
+/** Canonical button and pill border presets (solid CTAs borderless; secondary outlines 1px). */
+export const ControlPresets = {
+  primaryObsidian: {
+    backgroundColor: Colors.light.darkAnchor,
+    borderWidth: 0,
+    borderRadius: Radius.full,
+  },
+  primaryLime: {
+    backgroundColor: Colors.light.primary,
+    borderWidth: 0,
+    borderRadius: Radius.full,
+  },
+  secondaryOutline: {
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    borderRadius: Radius.full,
+  },
+  iconCircle: {
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Radius.full,
+  },
+  tabDefault: {
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Radius.full,
+  },
+  selectableDefault: {
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    borderRadius: Radius.full,
+  },
+  selectableActiveLime: {
+    backgroundColor: Colors.light.primary,
+    borderWidth: 1,
+    borderColor: Colors.light.primary,
+    borderRadius: Radius.full,
+  },
+  selectableActiveDark: {
+    backgroundColor: Colors.light.darkAnchor,
+    borderWidth: 1,
+    borderColor: Colors.light.darkAnchor,
+    borderRadius: Radius.full,
+  },
+} as const;
+
 export const Spacing = {
   half: 2,
   one: 4,

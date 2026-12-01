@@ -11,7 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, RotateCcw, X } from 'lucide-react-native';
 import { Body, Heading, Label, Text } from '@/components/atoms/typography';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import {
   PipelineSortOption,
   PipelineWorkplaceFilter,
@@ -319,20 +319,18 @@ const styles = StyleSheet.create({
   optionPill: {
     minHeight: 44,
     paddingHorizontal: 14,
-    borderRadius: Radius.pill,
-    borderWidth: 1.5,
+    borderRadius: Radius.full,
+    borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   optionPillDefault: {
-    backgroundColor: '#F8F9F5',
-    borderColor: Colors.light.borderStrong,
+    ...ControlPresets.selectableDefault,
   },
   optionPillActive: {
-    backgroundColor: '#B8F23E',
-    borderColor: '#98DA18',
+    ...ControlPresets.selectableActiveLime,
   },
   optionText: {
     fontSize: 13,
@@ -350,12 +348,9 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   resetButton: {
+    ...ControlPresets.secondaryOutline,
     minHeight: 48,
     paddingHorizontal: 18,
-    borderRadius: Radius.full,
-    borderWidth: 1.5,
-    borderColor: Colors.light.borderStrong,
-    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

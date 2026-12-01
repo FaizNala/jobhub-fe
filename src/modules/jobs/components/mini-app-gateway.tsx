@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Bot, Briefcase, FileText, Layers } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { Label, Text } from '@/components/atoms/typography';
 
 interface MiniAppGatewayProps {
@@ -124,10 +124,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
     paddingVertical: 14,
     paddingHorizontal: 16,
     gap: 12,
