@@ -215,11 +215,11 @@ export default function SetupProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.root}>
-        <View style={[styles.card, isDesktop && styles.desktopCard]}>
-          {/* Stepper Header (Matching Match Deck & CV Builder) */}
-          <View style={styles.header}>
-            <View style={styles.headerTopRow}>
+      <View style={[styles.page, isDesktop && styles.pageDesktop]}>
+        {/* Stepper Header (Fixed 44px back slot keeps progress bar stable across steps) */}
+        <View style={[styles.header, styles.contentColumn]}>
+          <View style={styles.headerTopRow}>
+            <View style={styles.backSlot}>
               {currentStep > 1 ? (
                 <Pressable
                   onPress={handleBack}
@@ -231,54 +231,56 @@ export default function SetupProfileScreen() {
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel="Go to previous setup step">
-                  <ArrowLeft size={18} color="#121212" />
+                  <ArrowLeft size={18} color={Colors.light.text} />
                 </Pressable>
               ) : null}
-
-              <View style={styles.progressTrackWrap}>
-                <View
-                  style={styles.segmentsRow}
-                  accessibilityRole="progressbar"
-                  accessibilityLabel="Profile setup progress"
-                  accessibilityValue={{ min: 1, max: 3, now: currentStep }}>
-                  {[1, 2, 3].map((stepNum) => {
-                    const isDone = stepNum < currentStep;
-                    const isCurrent = stepNum === currentStep;
-                    return (
-                      <View
-                        key={stepNum}
-                        style={[
-                          styles.progressSegment,
-                          isDone && styles.progressSegmentDone,
-                          isCurrent && styles.progressSegmentActive,
-                        ]}
-                      />
-                    );
-                  })}
-                </View>
-                <Text style={styles.progressLabel}>{currentStep} / 3</Text>
-              </View>
-
-              <Pressable
-                onPress={handleSkipSetup}
-                disabled={isSaving}
-                style={({ pressed, focused }: any) => [
-                  styles.skipButton,
-                  Platform.OS === 'web' && focused && styles.webFocusRing,
-                  pressed && styles.pressedSoft,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Skip profile setup for now">
-                <Text style={styles.skipButtonText}>Skip</Text>
-              </Pressable>
             </View>
-          </View>
 
-          {/* Form Content Area */}
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}>
+            <View style={styles.progressTrackWrap}>
+              <View
+                style={styles.segmentsRow}
+                accessibilityRole="progressbar"
+                accessibilityLabel="Profile setup progress"
+                accessibilityValue={{ min: 1, max: 3, now: currentStep }}>
+                {[1, 2, 3].map((stepNum) => {
+                  const isDone = stepNum < currentStep;
+                  const isCurrent = stepNum === currentStep;
+                  return (
+                    <View
+                      key={stepNum}
+                      style={[
+                        styles.progressSegment,
+                        isDone && styles.progressSegmentDone,
+                        isCurrent && styles.progressSegmentActive,
+                      ]}
+                    />
+                  );
+                })}
+              </View>
+              <Text style={styles.progressLabel}>{currentStep} / 3</Text>
+            </View>
+
+            <Pressable
+              onPress={handleSkipSetup}
+              disabled={isSaving}
+              style={({ pressed, focused }: any) => [
+                styles.skipButton,
+                Platform.OS === 'web' && focused && styles.webFocusRing,
+                pressed && styles.pressedSoft,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Skip profile setup for now">
+              <Text style={styles.skipButtonText}>Skip</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {/* Form Content Area */}
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.contentColumn}>
             {/* STEP 1: Target Role & Level */}
             {currentStep === 1 && (
               <View style={styles.stepSection}>
@@ -438,36 +440,36 @@ export default function SetupProfileScreen() {
                 </View>
               </View>
             )}
-          </ScrollView>
-
-          {/* Bottom Action Footer */}
-          <View style={styles.footer}>
-            <Pressable
-              onPress={handleNext}
-              disabled={isSaving}
-              style={({ pressed, focused }: any) => [
-                styles.primaryButton,
-                isSaving && styles.primaryButtonDisabled,
-                Platform.OS === 'web' && focused && styles.webFocusRing,
-                pressed && !isSaving && styles.primaryButtonPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ busy: isSaving, disabled: isSaving }}
-              accessibilityLabel={
-                currentStep === 3 ? 'Finish and launch career gateway' : 'Continue to next step'
-              }>
-              {isSaving ? (
-                <ActivityIndicator size="small" color="#121212" />
-              ) : (
-                <>
-                  <Text style={styles.primaryButtonText}>
-                    {currentStep === 3 ? 'Launch my career gateway' : 'Continue'}
-                  </Text>
-                  <ArrowRight size={18} color="#121212" strokeWidth={2.4} />
-                </>
-              )}
-            </Pressable>
           </View>
+        </ScrollView>
+
+        {/* Bottom Action Footer */}
+        <View style={[styles.footer, styles.contentColumn]}>
+          <Pressable
+            onPress={handleNext}
+            disabled={isSaving}
+            style={({ pressed, focused }: any) => [
+              styles.primaryButton,
+              isSaving && styles.primaryButtonDisabled,
+              Platform.OS === 'web' && focused && styles.webFocusRing,
+              pressed && !isSaving && styles.primaryButtonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ busy: isSaving, disabled: isSaving }}
+            accessibilityLabel={
+              currentStep === 3 ? 'Finish and launch career gateway' : 'Continue to next step'
+            }>
+            {isSaving ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Text style={styles.primaryButtonText}>
+                  {currentStep === 3 ? 'Launch my career gateway' : 'Next step'}
+                </Text>
+                <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.4} />
+              </>
+            )}
+          </Pressable>
         </View>
       </View>
     </SafeAreaView>
@@ -477,15 +479,9 @@ export default function SetupProfileScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: Colors.light.card,
   },
-  root: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  card: {
+  page: {
     flex: 1,
     width: '100%',
     backgroundColor: Colors.light.card,
@@ -494,15 +490,15 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     justifyContent: 'space-between',
   },
-  desktopCard: {
-    maxWidth: 580,
-    maxHeight: 780,
-    borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
+  pageDesktop: {
+    paddingHorizontal: 36,
     paddingTop: 28,
-    paddingBottom: 20,
-    paddingHorizontal: 40,
+    paddingBottom: 24,
+  },
+  contentColumn: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
   },
 
   /* Header */
@@ -513,7 +509,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 14,
+    gap: 12,
+  },
+  backSlot: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backButton: {
     width: 44,
@@ -521,7 +523,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: Colors.light.background,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
@@ -575,6 +577,7 @@ const styles = StyleSheet.create({
   /* Scrollable Form Content */
   scrollArea: {
     flex: 1,
+    minHeight: 0,
   },
   scrollContent: {
     paddingTop: 8,
@@ -655,7 +658,7 @@ const styles = StyleSheet.create({
   },
   chipUnselected: {
     backgroundColor: '#F9FAF7',
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
   chipText: {
     fontSize: 14,
@@ -691,7 +694,7 @@ const styles = StyleSheet.create({
   },
   modeCardUnselected: {
     backgroundColor: '#F9FAF7',
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
   modeCardLeft: {
     flexDirection: 'row',
@@ -754,14 +757,12 @@ const styles = StyleSheet.create({
   primaryButton: {
     width: '100%',
     minHeight: 52,
-    backgroundColor: '#B8F23E',
+    backgroundColor: Colors.light.darkAnchor,
     borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderWidth: 0,
-    borderColor: 'transparent',
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
   },
   primaryButtonPressed: {
@@ -773,7 +774,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   webFocusRing: Platform.select({

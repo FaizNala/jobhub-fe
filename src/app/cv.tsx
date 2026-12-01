@@ -1,5 +1,6 @@
 import { Body, Display, Heading, Label } from "@/components/atoms/typography";
-import { Colors, Radius } from "@/constants/theme";
+import { Colors, Layout, Radius } from "@/constants/theme";
+import { useDockClearance } from "@/components/organisms/floating-dock";
 import {
   CvBuilderModal,
   CvCertificationsSection,
@@ -35,6 +36,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -42,6 +44,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 type ViewMode = "builder" | "preview";
 
 export default function CvStudioScreen() {
+  const { width } = useWindowDimensions();
+  const isWideGrid = width >= 860;
+  const dockClearance = useDockClearance();
+
   const { profile, isLoading, error, getProfile, updateProfile } =
     useCandidateProfile();
   const cvHealth = useCvHealth(profile);
@@ -75,9 +81,9 @@ export default function CvStudioScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: dockClearance }}
       >
-        <View style={styles.pageColumn}>
+        <View style={[styles.pageColumn, isWideGrid && styles.pageColumnWide]}>
           {/* Screen Header */}
           <View style={styles.header}>
             <View style={styles.badgeRow}>
@@ -326,13 +332,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  scrollContent: {
-    paddingBottom: 110,
-  },
   pageColumn: {
     width: "100%",
-    maxWidth: 720,
+    maxWidth: Layout.maxWidthContent,
     alignSelf: "center",
+  },
+  pageColumnWide: {
+    maxWidth: 820,
+    paddingHorizontal: 12,
   },
   header: {
     paddingHorizontal: 20,

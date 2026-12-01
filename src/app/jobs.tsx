@@ -5,7 +5,8 @@ import {
   Label,
   Text,
 } from "@/components/atoms/typography";
-import { Colors, Radius } from "@/constants/theme";
+import { Colors, Layout, Radius } from "@/constants/theme";
+import { useDockClearance } from "@/components/organisms/floating-dock";
 import { Job, JobDetailModal } from "@/modules/jobs";
 import {
   PipelineCard,
@@ -30,6 +31,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -54,6 +56,10 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 export default function JobsScreen() {
+  const { width } = useWindowDimensions();
+  const isWideGrid = width >= 860;
+  const dockClearance = useDockClearance();
+
   const {
     items,
     allItems,
@@ -130,9 +136,9 @@ export default function JobsScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={{ paddingBottom: dockClearance }}
       >
-        <View style={styles.pageColumn}>
+        <View style={[styles.pageColumn, isWideGrid && styles.pageColumnWide]}>
           {/* Header Section */}
           <View style={styles.header}>
             <View style={styles.badgeRow}>
@@ -253,14 +259,17 @@ export default function JobsScreen() {
               </Pressable>
             </View>
           ) : visibleItems.length > 0 ? (
-            visibleItems.map((item) => (
-              <PipelineCard
-                key={item.id}
-                item={item}
-                onViewDetail={(j) => setDetailJob(j)}
-                onManageStage={(i) => setManagingItem(i)}
-              />
-            ))
+            <View style={isWideGrid ? styles.cardsGrid : undefined}>
+              {visibleItems.map((item) => (
+                <PipelineCard
+                  key={item.id}
+                  item={item}
+                  onViewDetail={(j) => setDetailJob(j)}
+                  onManageStage={(i) => setManagingItem(i)}
+                  containerStyle={isWideGrid ? styles.cardGridItem : undefined}
+                />
+              ))}
+            </View>
           ) : (
             <PipelineEmptyState
               selectedStage={selectedStage}
@@ -311,13 +320,26 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  scrollContent: {
-    paddingBottom: 110,
-  },
   pageColumn: {
     width: "100%",
-    maxWidth: 720,
+    maxWidth: Layout.maxWidthContent,
     alignSelf: "center",
+  },
+  pageColumnWide: {
+    maxWidth: Layout.maxWidthWide,
+    paddingHorizontal: 12,
+  },
+  cardsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  cardGridItem: {
+    width: "48.8%",
+    flexGrow: 1,
+    marginHorizontal: 0,
+    marginBottom: 0,
   },
   header: {
     paddingHorizontal: 20,

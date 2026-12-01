@@ -3,7 +3,7 @@ import {
   View,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { X, Plus, Check } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 import { Heading, Body, Label, Text, TextInput } from '@/components/atoms/typography';
 import { CandidateProfile, UpdateProfileDto } from '../cv.types';
 
@@ -91,10 +91,10 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
       animationType="slide"
       onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <TouchableOpacity
+        <Pressable
           style={StyleSheet.absoluteFill}
-          activeOpacity={1}
           onPress={onClose}
+          accessibilityRole="button"
           accessibilityLabel="Close profile modal"
         />
 
@@ -106,12 +106,13 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
               <Heading style={styles.sheetTitle}>EDIT CANDIDATE DOSSIER</Heading>
               <Body style={styles.sheetSubtitle}>Update your primary career attributes</Body>
             </View>
-            <TouchableOpacity
+            <Pressable
               onPress={onClose}
-              style={styles.closeButton}
+              style={({ pressed }) => [styles.closeButton, pressed && { opacity: 0.72 }]}
+              accessibilityRole="button"
               accessibilityLabel="Close profile editor">
               <X size={18} color="#121212" />
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           <ScrollView
@@ -181,26 +182,28 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                   onSubmitEditing={handleAddSkill}
                   returnKeyType="done"
                 />
-                <TouchableOpacity
+                <Pressable
                   onPress={handleAddSkill}
-                  style={styles.addSkillButton}
-                  activeOpacity={0.8}
+                  style={({ pressed }) => [styles.addSkillButton, pressed && { opacity: 0.78 }]}
+                  accessibilityRole="button"
                   accessibilityLabel="Add skill tag">
                   <Plus size={16} color="#121212" />
                   <Text style={styles.addSkillText}>ADD</Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
 
               <View style={styles.skillsTagWrap}>
                 {skills.map(s => (
                   <View key={s} style={styles.skillTag}>
                     <Text style={styles.skillTagText}>{s}</Text>
-                    <TouchableOpacity
+                    <Pressable
                       onPress={() => handleRemoveSkill(s)}
-                      style={styles.skillRemoveButton}
+                      hitSlop={10}
+                      style={({ pressed }) => [styles.skillRemoveButton, pressed && { opacity: 0.65 }]}
+                      accessibilityRole="button"
                       accessibilityLabel={`Remove skill ${s}`}>
                       <X size={12} color="#5A5D54" />
-                    </TouchableOpacity>
+                    </Pressable>
                   </View>
                 ))}
               </View>
@@ -209,11 +212,12 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
 
           {/* Action Footer */}
           <View style={styles.sheetFooter}>
-            <TouchableOpacity
+            <Pressable
               onPress={handleSave}
               disabled={isSaving}
-              style={styles.saveButton}
-              activeOpacity={0.85}
+              style={({ pressed }) => [styles.saveButton, pressed && !isSaving && { opacity: 0.85 }]}
+              accessibilityRole="button"
+              accessibilityState={{ busy: isSaving, disabled: isSaving }}
               accessibilityLabel="Save dossier changes">
               {isSaving ? (
                 <ActivityIndicator size="small" color="#121212" />
@@ -223,7 +227,7 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                   <Text style={styles.saveButtonText}>SAVE DOSSIER</Text>
                 </>
               )}
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </KeyboardAvoidingView>
       </View>
@@ -244,11 +248,7 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
     borderWidth: 1,
     borderColor: '#E8ECDF',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 8,
+    boxShadow: Shadows.sheet,
   },
   sheetHeader: {
     flexDirection: 'row',
@@ -274,12 +274,13 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
   },
   closeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 9999,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: '#F4F6F0',
     alignItems: 'center',
     justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   scrollBody: {
     paddingHorizontal: 20,
@@ -296,9 +297,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   input: {
+    minHeight: 44,
     backgroundColor: '#F9FAF7',
     borderWidth: 1.5,
-    borderColor: '#E8ECDF',
+    borderColor: Colors.light.borderStrong,
     borderRadius: Radius.sm,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -306,7 +308,7 @@ const styles = StyleSheet.create({
     color: '#121212',
   },
   textArea: {
-    height: 74,
+    minHeight: 80,
   },
   addSkillRow: {
     flexDirection: 'row',
@@ -316,6 +318,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   addSkillButton: {
+    minHeight: 44,
     backgroundColor: '#B8F23E',
     paddingHorizontal: 14,
     borderRadius: Radius.sm,

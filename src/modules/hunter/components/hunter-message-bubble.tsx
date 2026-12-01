@@ -7,7 +7,7 @@ import { Job } from '@/modules/jobs/jobs.types';
 import { HunterStatusTicker } from './hunter-status-ticker';
 import { InChatJobCard } from './in-chat-job-card';
 import { Body, Label } from '@/components/atoms/typography';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Layout, Radius } from '@/constants/theme';
 
 interface HunterMessageBubbleProps {
   message: HunterMessage;
@@ -125,11 +125,11 @@ export function HunterMessageBubble({
 
 const styles = StyleSheet.create({
   rowContainer: {
-    marginVertical: 3,
-    paddingHorizontal: 14,
+    marginVertical: 4,
+    paddingHorizontal: Layout.gutterMobile,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 6,
+    gap: 8,
   },
   rowUser: {
     justifyContent: 'flex-end',
@@ -213,14 +213,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   promptPill: {
-    minHeight: 40,
+    minHeight: 44,
     justifyContent: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.light.border,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    borderColor: Colors.light.borderStrong,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   promptPillPressed: {

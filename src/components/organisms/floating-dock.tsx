@@ -4,8 +4,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, usePathname } from 'expo-router';
 import { Bot, Briefcase, Compass, FileText, User } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Radius } from '@/constants/theme';
+import { Layout, Radius, Shadows } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
+
+/**
+ * Returns bottom scroll clearance matching FloatingDock's live safe-area geometry
+ * so the final item on any screen is never obscured by the dock.
+ */
+export function useDockClearance(extraPadding: number = Layout.dockExtraBuffer): number {
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom + 8, 20);
+  return bottomInset + Layout.dockHeight + extraPadding;
+}
 
 export type DockIconComponent = React.ComponentType<{
   size?: number;
@@ -129,6 +139,9 @@ function DockButton({ tab, isActive, onPress }: DockButtonProps) {
           </View>
           <Text
             numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.85}
+            maxFontSizeMultiplier={1.15}
             style={[styles.heroText, isActive ? styles.heroTextActive : styles.labelInactive]}>
             {tab.label}
           </Text>
@@ -158,6 +171,9 @@ function DockButton({ tab, isActive, onPress }: DockButtonProps) {
         />
         <Text
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          maxFontSizeMultiplier={1.15}
           style={[styles.tabLabel, isActive ? styles.labelActive : styles.labelInactive]}>
           {tab.label}
         </Text>
@@ -171,7 +187,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    paddingHorizontal: 16,
+    paddingHorizontal: 10,
     alignItems: 'center',
     zIndex: 9999,
   },
@@ -181,28 +197,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: '#121212',
     width: '100%',
-    maxWidth: 380,
-    height: 68,
+    maxWidth: 400,
+    minHeight: 68,
     borderRadius: Radius.full,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     borderWidth: 1,
     borderColor: '#2A2D26',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 6,
+    boxShadow: Shadows.overlay,
   },
   tabSlot: {
     flex: 1,
-    height: '100%',
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabButton: {
     width: '100%',
-    minHeight: 52,
-    height: 54,
+    minHeight: 54,
+    paddingVertical: 2,
+    paddingHorizontal: 2,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
@@ -213,8 +227,12 @@ const styles = StyleSheet.create({
     opacity: 0.72,
   },
   tabLabel: {
+    width: '100%',
     fontSize: 10,
-    letterSpacing: -0.1,
+    lineHeight: 14,
+    letterSpacing: 0,
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   labelInactive: {
     color: '#9CA3AF',
@@ -226,14 +244,15 @@ const styles = StyleSheet.create({
   },
   heroSlot: {
     flex: 1,
-    height: '100%',
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroTabButton: {
     width: '100%',
-    minHeight: 52,
-    height: 56,
+    minHeight: 54,
+    paddingVertical: 2,
+    paddingHorizontal: 2,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
@@ -256,8 +275,12 @@ const styles = StyleSheet.create({
     borderColor: '#2A2D26',
   },
   heroText: {
+    width: '100%',
     fontSize: 10,
-    letterSpacing: 0.1,
+    lineHeight: 14,
+    letterSpacing: 0,
+    textAlign: 'center',
+    includeFontPadding: false,
   },
   heroTextActive: {
     color: '#B8F23E',

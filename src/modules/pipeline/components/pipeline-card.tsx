@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, View, StyleSheet, Pressable } from 'react-native';
+import { Platform, View, StyleSheet, Pressable, StyleProp, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { MapPin, Calendar, ArrowRight, FileText } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -7,7 +7,7 @@ import { PipelineItem, PipelineStage } from '../pipeline.types';
 import { Job } from '@/modules/jobs/jobs.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
-import { Radius } from '@/constants/theme';
+import { Colors, Radius } from '@/constants/theme';
 
 interface CircularScoreRingProps {
   score: number;
@@ -101,12 +101,14 @@ interface PipelineCardProps {
   item: PipelineItem;
   onViewDetail: (job: Job) => void;
   onManageStage: (item: PipelineItem) => void;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function PipelineCard({
   item,
   onViewDetail,
   onManageStage,
+  containerStyle,
 }: PipelineCardProps) {
   const { job, stage } = item;
 
@@ -142,7 +144,7 @@ export function PipelineCard({
   const stageMeta = getStageMeta(stage);
 
   return (
-    <View style={styles.cardContainer}>
+    <View style={[styles.cardContainer, containerStyle]}>
       {/* Clickable Header & Milestones to View Detail */}
       <Pressable
         onPress={handleCardPress}
@@ -408,7 +410,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: Radius.pill,
     borderWidth: 1.5,
-    borderColor: '#D8DEC9',
+    borderColor: Colors.light.borderStrong,
   },
   advanceButtonPressed: {
     backgroundColor: '#F4F6F0',

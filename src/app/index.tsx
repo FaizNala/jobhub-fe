@@ -6,13 +6,15 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Redirect } from 'expo-router';
 import { AlertCircle } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Layout, Radius } from '@/constants/theme';
+import { useDockClearance } from '@/components/organisms/floating-dock';
 import { Body, Heading, Label } from '@/components/atoms/typography';
 import { useCandidateProfile, useCvHealth } from '@/modules/cv-studio';
 import { usePipeline } from '@/modules/pipeline';
@@ -29,6 +31,10 @@ import {
 import { useOnboardingStore } from '@/modules/onboarding';
 
 export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const isWideGrid = width >= 860;
+  const dockClearance = useDockClearance();
+
   const isHydrated = useOnboardingStore(state => state.isHydrated);
   const hasCompletedWalkthrough = useOnboardingStore(
     state => state.hasCompletedWalkthrough
@@ -69,7 +75,7 @@ export default function HomeScreen() {
 
       <ScrollView
         style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: dockClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -79,7 +85,7 @@ export default function HomeScreen() {
             colors={['#121212']}
           />
         }>
-        <View style={styles.contentWrapper}>
+        <View style={[styles.contentWrapper, isWideGrid && styles.contentWrapperWide]}>
           {/* 1. Header: Candidate Greeting */}
           <ExploreHeader candidateName={candidateName} />
 
@@ -135,30 +141,33 @@ export default function HomeScreen() {
                 hunterDiscoveredCount={scoutedCount}
               />
 
-              {/* Section C: Actionable Career Intelligence */}
-              <CareerPulseCard
-                hasScheduledInterview={Boolean(nextInterviewItem)}
-                nextInterviewCompany={nextInterviewItem?.job.company}
-                nextInterviewStage={nextInterviewItem?.job.title}
-                nextInterviewTime={
-                  nextInterviewItem?.nextInterviewDate ||
-                  (nextInterviewItem?.job.interviewStages?.[0]?.title
-                    ? `${nextInterviewItem.job.interviewStages[0].title} · Active loop`
-                    : 'Interview loop active')
-                }
-                hunterDiscoveredCount={scoutedCount}
-              />
+              {/* Section C & D: Responsive 2-Column Bento Row on Tablet/Desktop */}
+              <View style={isWideGrid ? styles.bentoRow : styles.bentoStack}>
+                <CareerPulseCard
+                  hasScheduledInterview={Boolean(nextInterviewItem)}
+                  nextInterviewCompany={nextInterviewItem?.job.company}
+                  nextInterviewStage={nextInterviewItem?.job.title}
+                  nextInterviewTime={
+                    nextInterviewItem?.nextInterviewDate ||
+                    (nextInterviewItem?.job.interviewStages?.[0]?.title
+                      ? `${nextInterviewItem.job.interviewStages[0].title} · Active loop`
+                      : 'Interview loop active')
+                  }
+                  hunterDiscoveredCount={scoutedCount}
+                  containerStyle={isWideGrid ? styles.bentoCol : undefined}
+                />
 
-              {/* Section D: Dossier & ATS Readiness */}
-              <DossierReadinessCard
-                candidateName={profile?.fullName}
-                atsScore={cvHealth?.score}
-                summaryText={
-                  profile?.headline
-                    ? `Master dossier tailored for ${profile.headline}. Open CV Studio to review or export.`
-                    : undefined
-                }
-              />
+                <DossierReadinessCard
+                  candidateName={profile?.fullName}
+                  atsScore={cvHealth?.score}
+                  summaryText={
+                    profile?.headline
+                      ? `Master dossier tailored for ${profile.headline}. Open CV Studio to review or export.`
+                      : undefined
+                  }
+                  containerStyle={isWideGrid ? styles.bentoCol : undefined}
+                />
+              </View>
             </View>
           )}
         </View>
@@ -191,15 +200,31 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 4,
-    paddingBottom: 110,
   },
   contentWrapper: {
     width: '100%',
-    maxWidth: 720,
+    maxWidth: Layout.maxWidthContent,
     alignSelf: 'center',
+  },
+  contentWrapperWide: {
+    maxWidth: Layout.maxWidthWide,
+    paddingHorizontal: 12,
   },
   sectionsStack: {
     gap: 14,
+  },
+  bentoStack: {
+    gap: 14,
+  },
+  bentoRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 14,
+    paddingHorizontal: 20,
+  },
+  bentoCol: {
+    flex: 1,
+    paddingHorizontal: 0,
   },
   stateBox: {
     paddingHorizontal: 24,

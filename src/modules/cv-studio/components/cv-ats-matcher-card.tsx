@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Target, Check, Plus, Sparkles } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { ATSMatchResult } from '../cv.types';
 
@@ -264,11 +264,7 @@ const styles = StyleSheet.create({
     padding: 18,
     borderWidth: 1.5,
     borderColor: Colors.light.border,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 1,
+    boxShadow: Shadows.card,
     gap: 16,
   },
   loadingContainer: {

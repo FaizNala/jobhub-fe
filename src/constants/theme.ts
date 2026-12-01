@@ -14,6 +14,7 @@ export const Colors = {
     primaryForeground: '#121212',
     darkAnchor: '#121212',
     border: '#E2E6DC',
+    borderStrong: '#8E9487',
     card: '#FFFFFF',
     cardMuted: '#EDF1E7',
     tagBackground: '#EAEFE2',
@@ -22,7 +23,7 @@ export const Colors = {
   dark: {
     text: '#FFFFFF',
     textSecondary: '#A0A49B',
-    textMuted: '#71756D',
+    textMuted: '#94998F',
     background: '#0F100E',
     backgroundElement: '#181A16',
     backgroundSelected: '#B8F23E',
@@ -30,11 +31,31 @@ export const Colors = {
     primaryForeground: '#121212',
     darkAnchor: '#000000',
     border: '#242821',
+    borderStrong: '#5C6257',
     card: '#181A16',
     cardMuted: '#20241D',
     tagBackground: '#242A1D',
     tagText: '#B8F23E',
   },
+} as const;
+
+export const Shadows = {
+  none: 'none',
+  card: '0 2px 6px rgba(18, 18, 18, 0.04)',
+  raised: '0 4px 12px rgba(18, 18, 18, 0.12)',
+  overlay: '0 6px 14px rgba(18, 18, 18, 0.16)',
+  sheet: '0 -4px 16px rgba(18, 18, 18, 0.08)',
+} as const;
+
+export const Layout = {
+  gutterMobile: 20,
+  gutterTablet: 24,
+  gutterDesktop: 32,
+  maxWidthContent: 720,
+  maxWidthWide: 1040,
+  maxWidthCard: 560,
+  dockHeight: 68,
+  dockExtraBuffer: 24,
 } as const;
 
 export const Radius = {

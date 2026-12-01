@@ -12,6 +12,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowLeft, ArrowRight } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
+import { BrandWordmark } from '@/components/atoms/brand-wordmark';
 import { DisplayText, Text } from '@/components/atoms/typography';
 import { useOnboardingStore } from '@/modules/onboarding';
 import { OnboardingJobsIllustration } from '@/components/atoms/onboarding-jobs-illustration';
@@ -29,17 +30,17 @@ interface SlideItem {
 export default function OnboardingScreen() {
   const { width, height } = useWindowDimensions();
   const isDesktop = width >= 768;
-  const illustWidth = isDesktop ? 340 : Math.min(300, Math.max(200, width - 96));
-  const illustHeight = isDesktop
-    ? Math.min(230, Math.max(160, Math.round(height * 0.28)))
-    : Math.min(210, Math.max(148, Math.round(height * 0.26)));
+  const maxByWidth = isDesktop ? 360 : Math.min(300, Math.max(200, width - 64));
+  const maxByHeight = Math.round(height * (isDesktop ? 0.32 : 0.27));
+  const illustHeight = Math.min(Math.round(maxByWidth * (896 / 1200)), Math.max(144, maxByHeight));
+  const illustWidth = Math.round(illustHeight * (1200 / 896));
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const completeWalkthrough = useOnboardingStore((state) => state.completeWalkthrough);
 
   const slides: SlideItem[] = [
     {
       id: 'jobs',
-      tag: 'VERIFIED OPPORTUNITIES',
+      tag: 'VERIFIED ROLES',
       title: 'Zero noise. Only verified roles.',
       subtitle:
         'Bypass spam and agency recruiters. Direct access to high-signal professional positions matching your experience and goals.',
@@ -52,7 +53,7 @@ export default function OnboardingScreen() {
     },
     {
       id: 'hunter',
-      tag: 'AUTONOMOUS AI HUNTER',
+      tag: '24/7 CAREER AGENT',
       title: 'Your personal 24/7 career agent.',
       subtitle:
         'The agent monitors market openings around the clock, tracks application pipelines, and prepares you for upcoming interviews.',
@@ -65,7 +66,7 @@ export default function OnboardingScreen() {
     },
     {
       id: 'cv',
-      tag: 'ATS-READY CV STUDIO',
+      tag: 'ATS CV STUDIO',
       title: 'Tailored resumes built to get you hired.',
       subtitle:
         'Generate clean, ATS-compliant CVs tailored for each opportunity in one tap with instant Markdown and PDF export.',
@@ -115,29 +116,28 @@ export default function OnboardingScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.root}>
-        <View style={[styles.card, isDesktop && styles.desktopCard]}>
-          {/* Header Bar */}
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              {currentSlideIndex > 0 ? (
-                <Pressable
-                  onPress={handleBack}
-                  style={({ pressed, focused }: any) => [
-                    styles.backButton,
-                    Platform.OS === 'web' && focused && styles.webFocusRing,
-                    pressed && styles.buttonPressed,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Previous slide">
-                  <ArrowLeft size={18} color="#121212" />
-                </Pressable>
-              ) : null}
-              <View style={styles.brandRow}>
-                <DisplayText style={styles.brandText}>jobhub</DisplayText>
-                <View style={styles.brandDot} />
-              </View>
-            </View>
+      <View style={[styles.page, isDesktop && styles.pageDesktop]}>
+        {/* Balanced 3-Column Header Bar (brand stays centered with 0px shift) */}
+        <View style={[styles.header, isDesktop && styles.headerDesktop]}>
+          <View style={styles.headerSideSlot}>
+            {currentSlideIndex > 0 ? (
+              <Pressable
+                onPress={handleBack}
+                style={({ pressed, focused }: any) => [
+                  styles.backButton,
+                  Platform.OS === 'web' && focused && styles.webFocusRing,
+                  pressed && styles.buttonPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Previous slide">
+                <ArrowLeft size={18} color={Colors.light.text} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <BrandWordmark size={22} />
+
+          <View style={[styles.headerSideSlot, styles.headerSideRight]}>
             <Pressable
               onPress={handleSkip}
               style={({ pressed, focused }: any) => [
@@ -150,12 +150,14 @@ export default function OnboardingScreen() {
               <Text style={styles.skipText}>Skip</Text>
             </Pressable>
           </View>
+        </View>
 
-          {/* Slide Content Area */}
-          <ScrollView
-            style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}>
+        {/* Slide Content Area */}
+        <ScrollView
+          style={styles.scrollArea}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}>
+          <View style={styles.centerColumn}>
             {/* Vector Illustration */}
             <View style={[styles.illustrationWrap, { minHeight: illustHeight }]}>
               {currentSlide.illustration}
@@ -163,75 +165,79 @@ export default function OnboardingScreen() {
 
             {/* Slide Text Group */}
             <View style={styles.textGroup}>
-              <View style={styles.tagBadge}>
-                <Text style={styles.tagText}>{currentSlide.tag}</Text>
-              </View>
-              <DisplayText style={styles.title}>{currentSlide.title}</DisplayText>
+              <Text style={styles.kickerText}>
+                0{currentSlideIndex + 1} / 0{slides.length} · {currentSlide.tag}
+              </Text>
+              <DisplayText style={[styles.title, isDesktop && styles.titleDesktop]}>
+                {currentSlide.title}
+              </DisplayText>
               <Text style={styles.subtitle}>{currentSlide.subtitle}</Text>
             </View>
-          </ScrollView>
-
-          {/* Bottom Action Footer */}
-          <View style={styles.footer}>
-            {/* Interactive Pagination Dots */}
-            <View style={styles.paginationRow} accessibilityRole="tablist">
-              {slides.map((slide, idx) => {
-                const isActive = idx === currentSlideIndex;
-                return (
-                  <Pressable
-                    key={slide.id}
-                    onPress={() => handleJumpToSlide(idx)}
-                    style={({ pressed, focused }: any) => [
-                      styles.dotButton,
-                      Platform.OS === 'web' && focused && styles.webFocusRing,
-                      pressed && styles.buttonPressed,
-                    ]}
-                    accessibilityRole="tab"
-                    accessibilityLabel={`Slide ${idx + 1} of ${slides.length}: ${slide.tag}`}
-                    accessibilityState={{ selected: isActive }}>
-                    <View
-                      style={[
-                        styles.dot,
-                        isActive ? styles.dotActive : styles.dotInactive,
-                      ]}
-                    />
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {/* Primary Action Button */}
-            <Pressable
-              onPress={handleNext}
-              style={({ pressed, focused }: any) => [
-                styles.primaryButton,
-                Platform.OS === 'web' && focused && styles.webFocusRing,
-                pressed && styles.primaryButtonPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={isLastSlide ? 'Continue to sign up' : 'Continue to next slide'}>
-              <Text style={styles.primaryButtonText}>
-                {isLastSlide ? 'Continue to sign up' : 'Continue'}
-              </Text>
-              <ArrowRight size={18} color="#121212" strokeWidth={2.4} />
-            </Pressable>
-
-            {/* Secondary Sign In Link */}
-            <Pressable
-              onPress={handleSignIn}
-              style={({ pressed, focused }: any) => [
-                styles.signInButton,
-                Platform.OS === 'web' && focused && styles.webFocusRing,
-                pressed && styles.buttonPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Sign in with existing account">
-              <Text style={styles.signInText}>
-                Already have an account?{' '}
-                <Text style={styles.signInTextBold}>Sign in</Text>
-              </Text>
-            </Pressable>
           </View>
+        </ScrollView>
+
+        {/* Bottom Action Footer */}
+        <View style={[styles.footer, styles.centerColumn]}>
+          {/* Interactive Pagination Dots (44x44 min touch targets, >=3:1 non-text contrast) */}
+          <View style={styles.paginationRow} accessibilityRole="tablist">
+            {slides.map((slide, idx) => {
+              const isActive = idx === currentSlideIndex;
+              return (
+                <Pressable
+                  key={slide.id}
+                  onPress={() => handleJumpToSlide(idx)}
+                  style={({ pressed, focused }: any) => [
+                    styles.dotButton,
+                    Platform.OS === 'web' && focused && styles.webFocusRing,
+                    pressed && styles.buttonPressed,
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityLabel={`Slide ${idx + 1} of ${slides.length}: ${slide.tag}`}
+                  accessibilityState={{ selected: isActive }}>
+                  <View
+                    style={[
+                      styles.dot,
+                      isActive ? styles.dotActive : styles.dotInactive,
+                    ]}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* Primary Action Button (Deep Obsidian CTA per design.md) */}
+          <Pressable
+            onPress={handleNext}
+            style={({ pressed, focused }: any) => [
+              styles.primaryButton,
+              Platform.OS === 'web' && focused && styles.webFocusRing,
+              pressed && styles.primaryButtonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={isLastSlide ? 'Create free account' : 'Next feature'}>
+            <Text style={styles.primaryButtonText}>
+              {isLastSlide ? 'Create free account' : 'Next feature'}
+            </Text>
+            {!isLastSlide ? (
+              <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.4} />
+            ) : null}
+          </Pressable>
+
+          {/* Secondary Sign In Link */}
+          <Pressable
+            onPress={handleSignIn}
+            style={({ pressed, focused }: any) => [
+              styles.signInButton,
+              Platform.OS === 'web' && focused && styles.webFocusRing,
+              pressed && styles.buttonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Sign in with existing account">
+            <Text style={styles.signInText}>
+              Already have an account?{' '}
+              <Text style={styles.signInTextBold}>Sign in</Text>
+            </Text>
+          </Pressable>
         </View>
       </View>
     </SafeAreaView>
@@ -241,15 +247,9 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.light.background,
+    backgroundColor: Colors.light.card,
   },
-  root: {
-    flex: 1,
-    backgroundColor: Colors.light.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  card: {
+  page: {
     flex: 1,
     width: '100%',
     backgroundColor: Colors.light.card,
@@ -257,28 +257,39 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     justifyContent: 'space-between',
   },
-  desktopCard: {
-    maxWidth: 520,
-    maxHeight: 740,
-    borderRadius: Radius.lg,
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
-    paddingVertical: 28,
+  pageDesktop: {
     paddingHorizontal: 36,
+    paddingVertical: 28,
+  },
+  centerColumn: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    alignItems: 'center',
   },
 
   /* Header */
   header: {
+    width: '100%',
+    maxWidth: 840,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 4,
+    minHeight: 44,
     paddingBottom: 8,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+  headerDesktop: {
+    paddingBottom: 12,
+  },
+  headerSideSlot: {
+    width: 64,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+  },
+  headerSideRight: {
+    alignItems: 'flex-end',
   },
   backButton: {
     width: 44,
@@ -286,33 +297,16 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: Colors.light.background,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  brandText: {
-    fontSize: 22,
-    fontWeight: '900',
-    color: '#121212',
-    letterSpacing: -0.8,
-  },
-  brandDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#B8F23E',
-    marginLeft: 2,
-    marginBottom: 2,
-  },
   skipButton: {
+    minWidth: 48,
     minHeight: 44,
     paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     borderRadius: Radius.full,
     justifyContent: 'center',
     alignItems: 'center',
@@ -321,12 +315,13 @@ const styles = StyleSheet.create({
   skipText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#5A5D54',
+    color: Colors.light.textSecondary,
   },
 
   /* Content */
   scrollArea: {
     flex: 1,
+    minHeight: 0,
   },
   scrollContent: {
     flexGrow: 1,
@@ -337,61 +332,57 @@ const styles = StyleSheet.create({
   illustrationWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   textGroup: {
+    width: '100%',
     alignItems: 'center',
-    paddingHorizontal: 12,
   },
-  tagBadge: {
-    backgroundColor: '#EFFCD3',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: '#B8F23E',
-    marginBottom: 10,
-  },
-  tagText: {
+  kickerText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#2F4F00',
-    letterSpacing: 0.8,
+    color: Colors.light.textSecondary,
+    letterSpacing: 0.7,
+    marginBottom: 8,
+    fontVariant: ['tabular-nums'],
   },
   title: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#121212',
+    color: Colors.light.text,
     textAlign: 'center',
     letterSpacing: -0.4,
     lineHeight: 28,
     marginBottom: 8,
   },
+  titleDesktop: {
+    fontSize: 26,
+    lineHeight: 32,
+  },
   subtitle: {
     fontSize: 14,
-    color: '#5A5D54',
+    color: Colors.light.textSecondary,
     textAlign: 'center',
     lineHeight: 21,
-    maxWidth: 380,
+    maxWidth: 400,
   },
 
   /* Footer */
   footer: {
     paddingTop: 12,
-    paddingBottom: 8,
+    paddingBottom: 4,
     alignItems: 'center',
   },
   paginationRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    marginBottom: 14,
+    gap: 2,
+    marginBottom: 12,
   },
   dotButton: {
-    minWidth: 36,
-    minHeight: 44,
-    paddingHorizontal: 6,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.full,
@@ -402,24 +393,22 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   dotActive: {
-    width: 24,
-    backgroundColor: '#B8F23E',
+    width: 22,
+    backgroundColor: Colors.light.darkAnchor,
   },
   dotInactive: {
     width: 7,
-    backgroundColor: Colors.light.border,
+    backgroundColor: Colors.light.borderStrong,
   },
   primaryButton: {
     width: '100%',
     minHeight: 52,
-    backgroundColor: '#B8F23E',
+    backgroundColor: Colors.light.darkAnchor,
     borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderWidth: 0,
-    borderColor: 'transparent',
     marginBottom: 8,
     ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
   },
@@ -429,7 +418,7 @@ const styles = StyleSheet.create({
   primaryButtonText: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   signInButton: {

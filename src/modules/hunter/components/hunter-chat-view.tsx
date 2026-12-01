@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { AlertCircle, PanelLeft, SquarePen, X } from 'lucide-react-native';
@@ -19,7 +19,8 @@ import { HunterMessageBubble } from './hunter-message-bubble';
 import { HunterInputBar } from './hunter-input-bar';
 import { HunterSessionDrawer } from './hunter-session-drawer';
 import { Body, Heading, Label } from '@/components/atoms/typography';
-import { Colors, Radius } from '@/constants/theme';
+import { useDockClearance } from '@/components/organisms/floating-dock';
+import { Colors, Layout, Radius } from '@/constants/theme';
 
 export function HunterChatView() {
   const {
@@ -40,15 +41,14 @@ export function HunterChatView() {
     deleteSession,
   } = useHunterChat();
 
-  const insets = useSafeAreaInsets();
   const [inputText, setInputText] = useState('');
   const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const scrollViewRef = useRef<any>(null);
 
-  // Match FloatingDock geometry (bottomInset + 68px dock height) plus breathing room
-  const dockClearance = Math.max(insets.bottom + 8, 20) + 68 + 8;
+  // Match FloatingDock geometry + 8px breathing room above dock
+  const dockClearance = useDockClearance(8);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -261,12 +261,12 @@ const styles = StyleSheet.create({
   },
   header: {
     width: '100%',
-    maxWidth: 720,
+    maxWidth: Layout.maxWidthContent,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 8,
     minHeight: 52,
   },
   headerIconButton: {
@@ -296,9 +296,9 @@ const styles = StyleSheet.create({
   },
   errorBannerWrap: {
     width: '100%',
-    maxWidth: 720,
+    maxWidth: Layout.maxWidthContent,
     alignSelf: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: Layout.gutterMobile,
     paddingTop: 10,
   },
   errorBanner: {
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     maxWidth: 300,
   },
   huntingIndicatorRow: {
-    paddingHorizontal: 16,
+    paddingHorizontal: Layout.gutterMobile,
     marginVertical: 8,
   },
   huntingBadge: {

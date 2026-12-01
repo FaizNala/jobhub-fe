@@ -1,21 +1,20 @@
 import { Body, TextInput } from "@/components/atoms/typography";
-import { Colors, Radius } from "@/constants/theme";
+import { Colors, Layout, Radius } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
 import { ArrowUp } from "lucide-react-native";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
-  NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInputContentSizeChangeEventData,
+  TextInputContentSizeChangeEvent,
   View,
 } from "react-native";
 
 const LINE_HEIGHT = 18;
-const MIN_HEIGHT = 34;
+const MIN_HEIGHT = 44;
 const MAX_HEIGHT = 176;
 
 interface HunterInputBarProps {
@@ -52,9 +51,7 @@ export function HunterInputBar({
     }
   };
 
-  const handleContentSizeChange = (
-    e: NativeSyntheticEvent<TextInputContentSizeChangeEventData>,
-  ) => {
+  const handleContentSizeChange = (e: TextInputContentSizeChangeEvent) => {
     const h = e.nativeEvent.contentSize.height;
     setInputHeight(Math.min(Math.max(h, MIN_HEIGHT), MAX_HEIGHT));
   };
@@ -125,7 +122,7 @@ export function HunterInputBar({
           placeholder={
             isHunting ? "Finding jobs..." : "Search jobs or paste your CV..."
           }
-          placeholderTextColor="#8A8D84"
+          placeholderTextColor="#5A5D54"
           multiline
           maxLength={2000}
           editable={!isHunting}
@@ -169,46 +166,47 @@ export function HunterInputBar({
 
 const styles = StyleSheet.create({
   outerContainer: {
-    paddingHorizontal: 14,
-    paddingTop: 5,
-    paddingBottom: 7,
+    paddingHorizontal: Layout.gutterMobile,
+    paddingTop: 6,
+    paddingBottom: 8,
     backgroundColor: "transparent",
-    gap: 5,
+    gap: 8,
   },
   promptsScrollContent: {
-    gap: 6,
+    gap: 8,
     paddingBottom: 2,
   },
   quickPill: {
-    minHeight: 32,
+    minHeight: 44,
     justifyContent: "center",
     backgroundColor: "#FFFFFF",
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.light.border,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    borderColor: Colors.light.borderStrong,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   quickPillPressed: {
     backgroundColor: "#EFF3E8",
-    borderColor: "#B8F23E",
+    borderColor: "#2E6F00",
   },
   quickPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: "#121212",
     fontWeight: "600",
   },
   inputCapsule: {
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 6,
+    gap: 8,
     backgroundColor: "#FFFFFF",
     borderRadius: Radius.full,
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
-    paddingLeft: 14,
-    paddingRight: 5,
+    borderColor: Colors.light.borderStrong,
+    paddingLeft: 16,
+    paddingRight: 4,
     paddingVertical: 4,
   },
   inputCapsuleMultiline: {
@@ -220,22 +218,21 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: MIN_HEIGHT,
     maxHeight: MAX_HEIGHT,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: LINE_HEIGHT,
     color: "#121212",
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingTop: 11,
+    paddingBottom: 11,
     paddingHorizontal: 0,
     textAlignVertical: "top",
   },
   sendButton: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
-    marginBottom: 2,
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   sendButtonActive: {

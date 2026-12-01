@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, Bot, Calendar } from 'lucide-react-native';
@@ -12,6 +12,7 @@ interface CareerPulseCardProps {
   nextInterviewStage?: string;
   nextInterviewTime?: string;
   hunterDiscoveredCount?: number;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function CareerPulseCard({
@@ -20,6 +21,7 @@ export function CareerPulseCard({
   nextInterviewStage,
   nextInterviewTime,
   hunterDiscoveredCount = 0,
+  containerStyle,
 }: CareerPulseCardProps) {
   const handleOpenTracker = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -48,8 +50,8 @@ export function CareerPulseCard({
     : 'Open AI Hunter to discover new matching roles';
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
+    <View style={[styles.container, containerStyle]}>
+      <View style={[styles.card, containerStyle ? styles.cardStretch : null]}>
         <View style={styles.headerRow}>
           <Label style={styles.headerLabel}>Schedule & Pipeline</Label>
           <Text style={styles.headerSub}>Live Activity</Text>
@@ -127,6 +129,9 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.border,
     padding: 16,
     gap: 12,
+  },
+  cardStretch: {
+    flex: 1,
   },
   headerRow: {
     flexDirection: 'row',

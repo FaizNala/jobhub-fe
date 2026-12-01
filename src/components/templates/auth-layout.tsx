@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Briefcase } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
+import { BrandWordmark } from '@/components/atoms/brand-wordmark';
 import { DisplayText, Text } from '@/components/atoms/typography';
 import { AuthStorysetIllustration } from '@/components/atoms/auth-storyset-illustration';
 
@@ -35,15 +36,17 @@ export function AuthLayout({
   onSwitcherPress,
 }: AuthLayoutProps) {
   const { width } = useWindowDimensions();
-  const isWide = width >= 768;
+  const isWide = width >= 960;
+  const isTablet = width >= 768 && width < 960;
+  const wideIllustWidth = Math.min(420, Math.max(280, Math.round(width * 0.36)));
+  const wideIllustHeight = Math.round(wideIllustWidth * (896 / 1200));
+  const mobileIllustWidth = Math.min(240, Math.max(180, width - 80));
+  const mobileIllustHeight = Math.round(mobileIllustWidth * (896 / 1200));
 
   const renderFormContent = () => (
     <View style={styles.formContainer}>
-      {/* Brand Header */}
-      <View style={styles.brandRow}>
-        <View style={styles.brandDot} />
-        <DisplayText style={styles.brandName}>JobHub</DisplayText>
-      </View>
+      {/* Brand Header (matches Splash & Onboarding wordmark lockup) */}
+      <BrandWordmark size={22} />
 
       {/* Title & Subtitle */}
       <View style={styles.headerBlock}>
@@ -91,42 +94,55 @@ export function AuthLayout({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardContainer}>
         {isWide ? (
-          /* Wide Desktop/Tablet Split Layout */
-          <View style={styles.wideContainer}>
-            <View style={styles.wideFormSide}>{renderFormContent()}</View>
+          /* Wide Desktop Open Split Layout (>= 960px, pure white canvas) */
+          <View style={styles.wideOuter}>
+            <View style={styles.wideContainer}>
+              <View style={styles.wideFormSide}>{renderFormContent()}</View>
 
-            <View style={styles.wideIllustrationSide}>
-              <View style={styles.illustrationFrame}>
-                <AuthStorysetIllustration width={440} height={390} />
-                <View style={styles.illustrationTextGroup}>
-                  <View style={styles.illustrationBadge}>
-                    <Briefcase size={14} color="#121212" />
-                    <Text style={styles.illustrationBadgeText}>
-                      Built for modern professionals
+              <View style={styles.wideIllustrationSide}>
+                <View style={styles.illustrationFrame}>
+                  <AuthStorysetIllustration
+                    width={wideIllustWidth}
+                    height={wideIllustHeight}
+                  />
+                  <View style={styles.illustrationTextGroup}>
+                    <View style={styles.illustrationBadge}>
+                      <Briefcase size={14} color="#121212" />
+                      <Text style={styles.illustrationBadgeText}>
+                        Built for modern professionals
+                      </Text>
+                    </View>
+                    <DisplayText style={styles.illustrationTitle}>
+                      Your next career leap, organized.
+                    </DisplayText>
+                    <Text style={styles.illustrationSubtitle}>
+                      Track applications, tailor CVs, and bypass recruiter noise.
                     </Text>
                   </View>
-                  <DisplayText style={styles.illustrationTitle}>
-                    Your next career leap, organized.
-                  </DisplayText>
-                  <Text style={styles.illustrationSubtitle}>
-                    Track applications, tailor CVs, and bypass recruiter noise.
-                  </Text>
                 </View>
               </View>
             </View>
           </View>
         ) : (
-          /* Mobile Layout */
+          /* Mobile & Tablet Open White Canvas Layout (< 960px) */
           <ScrollView
             style={styles.mobileScrollView}
-            contentContainerStyle={styles.mobileScrollContent}
+            contentContainerStyle={[
+              styles.mobileScrollContent,
+              isTablet && styles.tabletScrollContent,
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <View style={styles.mobileIllustrationWrapper}>
-              <AuthStorysetIllustration width={220} height={195} />
-            </View>
+            <View style={styles.mobileColumn}>
+              <View style={styles.mobileIllustrationWrapper}>
+                <AuthStorysetIllustration
+                  width={mobileIllustWidth}
+                  height={mobileIllustHeight}
+                />
+              </View>
 
-            {renderFormContent()}
+              {renderFormContent()}
+            </View>
           </ScrollView>
         )}
       </KeyboardAvoidingView>
@@ -141,36 +157,52 @@ const styles = StyleSheet.create({
   },
   keyboardContainer: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  wideOuter: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 40,
+    paddingVertical: 24,
   },
   wideContainer: {
     flex: 1,
+    width: '100%',
+    maxWidth: 1080,
     flexDirection: 'row',
-    alignItems: 'stretch',
-    minHeight: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 56,
   },
   wideFormSide: {
     flex: 1,
-    maxWidth: 560,
-    paddingHorizontal: 64,
+    maxWidth: 440,
     justifyContent: 'center',
-    alignSelf: 'center',
     width: '100%',
   },
   wideIllustrationSide: {
-    flex: 1.2,
+    flex: 1.1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 48,
-    backgroundColor: '#F4F6F0',
-    borderLeftWidth: 1,
-    borderColor: Colors.light.border,
+    backgroundColor: '#FFFFFF',
   },
   illustrationFrame: {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 20,
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 460,
+  },
+  tabletScrollContent: {
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  mobileColumn: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
   },
   illustrationTextGroup: {
     alignItems: 'center',
@@ -208,41 +240,23 @@ const styles = StyleSheet.create({
   },
   mobileScrollView: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
   },
   mobileScrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 32,
+    paddingTop: 24,
     paddingBottom: 40,
-    maxWidth: 420,
     width: '100%',
-    alignSelf: 'center',
   },
   mobileIllustrationWrapper: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: 12,
   },
   formContainer: {
     width: '100%',
     gap: 16,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  brandDot: {
-    width: 8,
-    height: 8,
-    borderRadius: Radius.full,
-    backgroundColor: '#B8F23E',
-  },
-  brandName: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#121212',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
   },
   headerBlock: {
     gap: 6,

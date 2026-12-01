@@ -348,11 +348,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 2,
-    shadowColor: '#121212',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 4,
+    boxShadow: '0 3px 8px rgba(18, 18, 18, 0.12)',
   },
   trackStamp: {
     left: 20,

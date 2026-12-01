@@ -3,7 +3,7 @@ import { View, StyleSheet, Pressable } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { ArrowUpRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 import { Job } from '../jobs.types';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
@@ -51,11 +51,11 @@ export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
         <View style={styles.headerRow}>
           <View style={styles.companyInfo}>
             <CompanyLogo company={job.company} size={42} />
-            <View>
-              <Label style={[styles.companyName, isDarkHero && styles.textWhite]}>
+            <View style={styles.companyTextCol}>
+              <Label style={[styles.companyName, isDarkHero && styles.textWhite]} numberOfLines={1}>
                 {job.company}
               </Label>
-              <Body style={[styles.locationText, isDarkHero && styles.textMuted]}>
+              <Body style={[styles.locationText, isDarkHero && styles.textMuted]} numberOfLines={1}>
                 {job.location} · {job.workplaceType}
               </Body>
             </View>
@@ -113,31 +113,28 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
     borderColor: Colors.light.border,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    boxShadow: Shadows.card,
   },
   cardHero: {
     backgroundColor: '#121212',
     borderWidth: 1.5,
     borderColor: '#22241F',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 14,
-    elevation: 6,
+    boxShadow: Shadows.overlay,
   },
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10,
   },
   companyInfo: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  companyTextCol: {
+    flex: 1,
   },
   companyName: {
     fontSize: 15,

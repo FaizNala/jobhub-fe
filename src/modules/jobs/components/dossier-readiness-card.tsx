@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, FileCheck } from 'lucide-react-native';
@@ -10,12 +10,14 @@ interface DossierReadinessCardProps {
   candidateName?: string;
   atsScore?: number;
   summaryText?: string;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function DossierReadinessCard({
   candidateName,
   atsScore,
   summaryText,
+  containerStyle,
 }: DossierReadinessCardProps) {
   const handleOpenCv = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -34,8 +36,8 @@ export function DossierReadinessCard({
     'Master resume formatted for ATS readability across target roles. Open CV Studio to review or export.';
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
+    <View style={[styles.container, containerStyle]}>
+      <View style={[styles.card, containerStyle ? styles.cardStretch : null]}>
         <View style={styles.topRow}>
           <View style={styles.iconCircle}>
             <FileCheck size={19} color="#15803D" strokeWidth={2.2} />
@@ -78,6 +80,10 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.border,
     padding: 16,
     gap: 12,
+    justifyContent: 'space-between',
+  },
+  cardStretch: {
+    flex: 1,
   },
   topRow: {
     flexDirection: 'row',

@@ -130,9 +130,9 @@ export default function RegisterScreen() {
           accessibilityState={{ busy: isLoading, disabled: isLoading }}
           accessibilityLabel="Sign up">
           {isLoading ? (
-            <ActivityIndicator size="small" color="#121212" />
+            <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Text style={styles.submitButtonText}>Sign up</Text>
+            <Text style={styles.submitButtonText}>Create account</Text>
           )}
         </Pressable>
       </View>
@@ -151,18 +151,18 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#121212',
+    color: Colors.light.text,
   },
   input: {
     minHeight: 46,
     backgroundColor: '#F9FAF7',
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     borderRadius: Radius.sm,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
-    color: '#121212',
+    color: Colors.light.text,
   },
   passwordWrapper: {
     minHeight: 46,
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#F9FAF7',
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     borderRadius: Radius.sm,
     paddingLeft: 14,
     paddingRight: 4,
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: 10,
     fontSize: 15,
-    color: '#121212',
+    color: Colors.light.text,
   },
   eyeButton: {
     width: 44,
@@ -191,8 +191,8 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   submitButton: {
-    minHeight: 48,
-    backgroundColor: '#B8F23E',
+    minHeight: 50,
+    backgroundColor: Colors.light.darkAnchor,
     borderRadius: Radius.full,
     paddingVertical: 12,
     alignItems: 'center',
@@ -204,10 +204,10 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   submitButtonText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
-    color: '#121212',
-    letterSpacing: 0.2,
+    color: '#FFFFFF',
+    letterSpacing: -0.1,
   },
   pressedFade: {
     opacity: 0.8,

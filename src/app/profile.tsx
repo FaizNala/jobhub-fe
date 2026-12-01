@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,7 +27,8 @@ import {
   TrendingUp,
   User,
 } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Layout, Radius } from '@/constants/theme';
+import { useDockClearance } from '@/components/organisms/floating-dock';
 import { Body, Display, Heading, Label, Text } from '@/components/atoms/typography';
 import { CandidateAvatar } from '@/components/atoms/candidate-avatar';
 import { ProfileEditModal, useCandidateProfile } from '@/modules/cv-studio';
@@ -34,6 +36,10 @@ import { useAuth } from '@/modules/auth';
 import { usePipeline } from '@/modules/pipeline';
 
 export default function ProfileScreen() {
+  const { width } = useWindowDimensions();
+  const isWideGrid = width >= 860;
+  const dockClearance = useDockClearance();
+
   const { profile, isLoading, error, getProfile, updateProfile } = useCandidateProfile();
   const { user, isLoading: isAuthLoading, logout } = useAuth();
   const {
@@ -81,8 +87,8 @@ export default function ProfileScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}>
-        <View style={styles.contentWrapper}>
+        contentContainerStyle={{ paddingBottom: dockClearance }}>
+        <View style={[styles.contentWrapper, isWideGrid && styles.contentWrapperWide]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.badgeRow}>
@@ -161,102 +167,104 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <>
-              {/* Primary Identity Anchor Card (Obsidian Focal Point) */}
-              <View style={styles.profileCard}>
-                <CandidateAvatar size={64} name={displayName} tone="dark" />
+              <View style={isWideGrid ? styles.heroSplitRow : undefined}>
+                {/* Primary Identity Anchor Card (Obsidian Focal Point) */}
+                <View style={[styles.profileCard, isWideGrid && styles.profileCardWide]}>
+                  <CandidateAvatar size={64} name={displayName} tone="dark" />
 
-                <Heading style={styles.name}>{displayName}</Heading>
-                <Body style={styles.role}>{displayRole}</Body>
+                  <Heading style={styles.name}>{displayName}</Heading>
+                  <Body style={styles.role}>{displayRole}</Body>
 
-                {/* Location & Email */}
-                <View style={styles.metaRow}>
-                  <View style={styles.metaItem}>
-                    <MapPin size={12} color="#D1D5DB" />
-                    <Body style={styles.metaText}>{displayLocation}</Body>
-                  </View>
-                  <View style={styles.metaItem}>
-                    <Mail size={12} color="#D1D5DB" />
-                    <Body style={styles.metaText}>{displayEmail}</Body>
-                  </View>
-                </View>
-
-                <View style={styles.verifiedBadge}>
-                  <ShieldCheck size={13} color="#B8F23E" />
-                  <Label style={styles.verifiedText}>VERIFIED PROFILE</Label>
-                </View>
-              </View>
-
-              {/* Section: Target Roles & Career Preferences */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Heading style={styles.sectionTitle}>Job Preferences & Targets</Heading>
-                </View>
-
-                <View style={styles.preferencesCard}>
-                  {/* Target Roles */}
-                  <View style={styles.preferenceBlock}>
-                    <Label style={styles.preferenceLabel}>TARGET ROLES</Label>
-                    <View style={styles.chipsRow}>
-                      {targetRoles.length > 0 ? (
-                        targetRoles.map(role => (
-                          <View key={role} style={styles.roleChip}>
-                            <Briefcase size={12} color="#2F4F00" />
-                            <Body style={styles.roleChipText}>{role}</Body>
-                          </View>
-                        ))
-                      ) : (
-                        <Body style={styles.emptyPreferenceText}>
-                          No target roles specified yet
-                        </Body>
-                      )}
+                  {/* Location & Email */}
+                  <View style={styles.metaRow}>
+                    <View style={styles.metaItem}>
+                      <MapPin size={12} color="#D1D5DB" />
+                      <Body style={styles.metaText}>{displayLocation}</Body>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <Mail size={12} color="#D1D5DB" />
+                      <Body style={styles.metaText}>{displayEmail}</Body>
                     </View>
                   </View>
 
-                  {/* Work Model Preference */}
-                  <View style={styles.preferenceBlock}>
-                    <Label style={styles.preferenceLabel}>WORK MODEL PREFERENCE</Label>
-                    <View style={styles.chipsRow}>
-                      {workModels.length > 0 ? (
-                        workModels.map(model => (
-                          <View key={model} style={styles.modelChip}>
-                            <Body style={styles.modelChipText}>{model}</Body>
-                          </View>
-                        ))
-                      ) : (
-                        <Body style={styles.emptyPreferenceText}>
-                          Open to any work arrangement
-                        </Body>
-                      )}
-                    </View>
+                  <View style={styles.verifiedBadge}>
+                    <ShieldCheck size={13} color="#B8F23E" />
+                    <Label style={styles.verifiedText}>VERIFIED PROFILE</Label>
+                  </View>
+                </View>
+
+                {/* Section: Target Roles & Career Preferences */}
+                <View style={[styles.section, isWideGrid && styles.preferencesSectionWide]}>
+                  <View style={styles.sectionHeader}>
+                    <Heading style={styles.sectionTitle}>Job Preferences & Targets</Heading>
                   </View>
 
-                  {/* Target Locations */}
-                  <View style={styles.preferenceBlock}>
-                    <Label style={styles.preferenceLabel}>TARGET LOCATIONS</Label>
-                    <View style={styles.chipsRow}>
-                      {targetLocations.length > 0 ? (
-                        targetLocations.map(loc => (
-                          <View key={loc} style={styles.locationChip}>
-                            <MapPin size={11} color="#5A5D54" />
-                            <Body style={styles.locationChipText}>{loc}</Body>
-                          </View>
-                        ))
-                      ) : (
-                        <Body style={styles.emptyPreferenceText}>
-                          Open to any location or remote
-                        </Body>
-                      )}
+                  <View style={styles.preferencesCard}>
+                    {/* Target Roles */}
+                    <View style={styles.preferenceBlock}>
+                      <Label style={styles.preferenceLabel}>TARGET ROLES</Label>
+                      <View style={styles.chipsRow}>
+                        {targetRoles.length > 0 ? (
+                          targetRoles.map(role => (
+                            <View key={role} style={styles.roleChip}>
+                              <Briefcase size={12} color="#2F4F00" />
+                              <Body style={styles.roleChipText}>{role}</Body>
+                            </View>
+                          ))
+                        ) : (
+                          <Body style={styles.emptyPreferenceText}>
+                            No target roles specified yet
+                          </Body>
+                        )}
+                      </View>
                     </View>
-                  </View>
 
-                  {/* Expected Compensation */}
-                  <View style={[styles.preferenceBlock, styles.preferenceBlockLast]}>
-                    <Label style={styles.preferenceLabel}>EXPECTED COMPENSATION</Label>
-                    <View style={styles.compensationRow}>
-                      <Banknote size={15} color="#2F4F00" />
-                      <Heading style={styles.compensationValue}>
-                        {minCompensation || 'Open to discussion'}
-                      </Heading>
+                    {/* Work Model Preference */}
+                    <View style={styles.preferenceBlock}>
+                      <Label style={styles.preferenceLabel}>WORK MODEL PREFERENCE</Label>
+                      <View style={styles.chipsRow}>
+                        {workModels.length > 0 ? (
+                          workModels.map(model => (
+                            <View key={model} style={styles.modelChip}>
+                              <Body style={styles.modelChipText}>{model}</Body>
+                            </View>
+                          ))
+                        ) : (
+                          <Body style={styles.emptyPreferenceText}>
+                            Open to any work arrangement
+                          </Body>
+                        )}
+                      </View>
+                    </View>
+
+                    {/* Target Locations */}
+                    <View style={styles.preferenceBlock}>
+                      <Label style={styles.preferenceLabel}>TARGET LOCATIONS</Label>
+                      <View style={styles.chipsRow}>
+                        {targetLocations.length > 0 ? (
+                          targetLocations.map(loc => (
+                            <View key={loc} style={styles.locationChip}>
+                              <MapPin size={11} color="#5A5D54" />
+                              <Body style={styles.locationChipText}>{loc}</Body>
+                            </View>
+                          ))
+                        ) : (
+                          <Body style={styles.emptyPreferenceText}>
+                            Open to any location or remote
+                          </Body>
+                        )}
+                      </View>
+                    </View>
+
+                    {/* Expected Compensation */}
+                    <View style={[styles.preferenceBlock, styles.preferenceBlockLast]}>
+                      <Label style={styles.preferenceLabel}>EXPECTED COMPENSATION</Label>
+                      <View style={styles.compensationRow}>
+                        <Banknote size={15} color="#2F4F00" />
+                        <Heading style={styles.compensationValue}>
+                          {minCompensation || 'Open to discussion'}
+                        </Heading>
+                      </View>
                     </View>
                   </View>
                 </View>
@@ -462,13 +470,30 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  scrollContent: {
-    paddingBottom: 110,
-  },
   contentWrapper: {
     width: '100%',
-    maxWidth: 720,
+    maxWidth: Layout.maxWidthContent,
     alignSelf: 'center',
+  },
+  contentWrapperWide: {
+    maxWidth: Layout.maxWidthWide,
+    paddingHorizontal: 12,
+  },
+  heroSplitRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 16,
+    paddingHorizontal: 20,
+  },
+  profileCardWide: {
+    flex: 0.9,
+    marginHorizontal: 0,
+    justifyContent: 'center',
+  },
+  preferencesSectionWide: {
+    flex: 1.1,
+    paddingHorizontal: 0,
+    marginTop: 0,
   },
   header: {
     paddingHorizontal: 20,

@@ -341,10 +341,13 @@ const styles = StyleSheet.create({
   },
   stagesTrack: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   stageChip: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
+    minWidth: 96,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

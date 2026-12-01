@@ -455,11 +455,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 7,
     zIndex: 99,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 6,
+    boxShadow: '0 4px 10px rgba(0, 0, 0, 0.15)',
   },
   toastText: {
     color: '#B8F23E',
