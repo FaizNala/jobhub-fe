@@ -284,11 +284,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F4F6F0',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
+    borderColor: Colors.light.border,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   stagesSection: {
