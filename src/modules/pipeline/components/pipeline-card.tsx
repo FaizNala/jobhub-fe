@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, View, StyleSheet, Pressable, StyleProp, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { MapPin, Calendar, ArrowRight, FileText } from 'lucide-react-native';
+import { MapPin, Calendar, FileText } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { PipelineItem, PipelineStage } from '../pipeline.types';
 import { Job } from '@/modules/jobs/jobs.types';
@@ -168,11 +168,12 @@ export function PipelineCard({
               </Heading>
               <View style={styles.companyRow}>
                 <Body style={styles.companyName}>{job.company}</Body>
-                <View style={styles.dotSeparator} />
-                <MapPin size={11} color="#5A5D54" />
-                <Body style={styles.locationText} numberOfLines={1}>
-                  {job.location}
-                </Body>
+                <View style={styles.locationInline}>
+                  <MapPin size={11} color="#5A5D54" />
+                  <Body style={styles.locationText} numberOfLines={1}>
+                    {job.location}
+                  </Body>
+                </View>
               </View>
               {/* Salary directly under company and location */}
               <Body style={styles.salaryText}>{job.salary}</Body>
@@ -252,7 +253,6 @@ export function PipelineCard({
           accessibilityRole="button"
           accessibilityLabel={`Update progress for ${job.title}`}>
           <Label style={styles.advanceButtonText}>UPDATE STAGE</Label>
-          <ArrowRight size={13} color="#121212" strokeWidth={2.2} />
         </Pressable>
       </View>
     </View>
@@ -300,7 +300,8 @@ const styles = StyleSheet.create({
   companyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    columnGap: 8,
+    rowGap: 2,
     marginTop: 2,
     flexWrap: 'wrap',
   },
@@ -309,11 +310,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#5A5D54',
   },
-  dotSeparator: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: '#CCD2C0',
+  locationInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
   },
   locationText: {
     fontSize: 11,

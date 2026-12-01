@@ -69,6 +69,7 @@ export function HunterSessionDrawer({
     <Modal
       visible={visible}
       transparent
+      statusBarTranslucent
       animationType="fade"
       onRequestClose={onClose}>
       <View style={styles.modalOverlay}>
@@ -83,7 +84,10 @@ export function HunterSessionDrawer({
         <View
           style={[
             styles.drawerPanel,
-            { paddingTop: Math.max(insets.top + 12, 24) },
+            {
+              paddingTop: Math.max(insets.top + 12, 24),
+              paddingBottom: Math.max(insets.bottom + 12, 24),
+            },
           ]}>
           {/* Top Bar */}
           <View style={styles.drawerHeader}>
@@ -123,6 +127,13 @@ export function HunterSessionDrawer({
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.sessionListContent}>
+            {sessions.length === 0 ? (
+              <View style={styles.emptyState}>
+                <Body style={styles.emptyStateText}>
+                  No conversation history yet. Start a new chat above.
+                </Body>
+              </View>
+            ) : null}
             {sessions.map(session => {
               const isActive = session.id === activeSessionId;
 
@@ -189,7 +200,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18, 18, 18, 0.45)',
+    backgroundColor: 'rgba(18, 18, 18, 0.5)',
   },
   drawerPanel: {
     width: 300,
@@ -219,7 +230,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: '#F4F6F0',
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -241,7 +252,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: Radius.sm,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     backgroundColor: '#F4F6F0',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
@@ -255,6 +266,17 @@ const styles = StyleSheet.create({
     paddingTop: 4,
     paddingBottom: 24,
     gap: 4,
+  },
+  emptyState: {
+    paddingHorizontal: 12,
+    paddingVertical: 24,
+    alignItems: 'center',
+  },
+  emptyStateText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#5A5D54',
+    textAlign: 'center',
   },
   sessionRow: {
     flexDirection: 'row',

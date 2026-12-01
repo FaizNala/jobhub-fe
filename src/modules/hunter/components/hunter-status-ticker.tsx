@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#9CA3AF',
+    backgroundColor: Colors.light.borderStrong,
   },
   stepLabel: {
     fontSize: 12,

@@ -178,6 +178,7 @@ const styles = StyleSheet.create({
   },
   quickPill: {
     minHeight: 44,
+    maxWidth: 260,
     justifyContent: "center",
     backgroundColor: "#FFFFFF",
     borderRadius: Radius.full,

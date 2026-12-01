@@ -26,7 +26,9 @@ export const CvCertificationsSection: React.FC<CvCertificationsSectionProps> = (
           <Award size={15} color="#121212" />
           <Heading style={styles.sectionTitle}>Certifications & Licenses</Heading>
         </View>
-        <Label style={styles.countBadge}>{certifications.length} CREDENTIALS</Label>
+        <Label style={styles.countBadge}>
+          {certifications.length} {certifications.length === 1 ? 'CREDENTIAL' : 'CREDENTIALS'}
+        </Label>
       </View>
 
       <View style={styles.list}>
@@ -69,7 +71,7 @@ export const CvCertificationsSection: React.FC<CvCertificationsSectionProps> = (
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 28,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',

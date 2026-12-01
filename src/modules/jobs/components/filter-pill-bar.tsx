@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, Pressable, StyleSheet } from 'react-native';
+import { Platform, ScrollView, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Colors, Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
@@ -42,7 +42,15 @@ export function FilterPillBar({ selectedCategory, onSelectCategory }: FilterPill
             onPress={() => handleSelect(option.id)}
             accessibilityRole="button"
             accessibilityState={{ selected: isSelected }}
-            style={[styles.pill, isSelected ? styles.pillSelected : styles.pillDefault]}>
+            style={state => [
+              styles.pill,
+              isSelected ? styles.pillSelected : styles.pillDefault,
+              state.pressed && styles.pressedFade,
+              Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                ? styles.webFocusRing
+                : null,
+              Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
+            ]}>
             <Text style={[styles.pillText, isSelected ? styles.textSelected : styles.textDefault]}>
               {option.label}
             </Text>
@@ -60,6 +68,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   pill: {
+    minHeight: 44,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: Radius.full,
@@ -69,7 +78,7 @@ const styles = StyleSheet.create({
   },
   pillDefault: {
     backgroundColor: '#FFFFFF',
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
   pillSelected: {
     backgroundColor: Colors.light.primary,
@@ -86,4 +95,13 @@ const styles = StyleSheet.create({
   textSelected: {
     color: '#121212',
   },
+  pressedFade: {
+    opacity: 0.78,
+  },
+  webFocusRing: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#121212',
+    outlineOffset: 2,
+  } as any,
 });

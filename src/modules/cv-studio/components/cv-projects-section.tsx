@@ -24,7 +24,9 @@ export const CvProjectsSection: React.FC<CvProjectsSectionProps> = ({ projects }
           <Briefcase size={15} color="#121212" />
           <Heading style={styles.sectionTitle}>Featured Projects</Heading>
         </View>
-        <Label style={styles.countBadge}>{projects.length} PROJECTS</Label>
+        <Label style={styles.countBadge}>
+          {projects.length} {projects.length === 1 ? 'PROJECT' : 'PROJECTS'}
+        </Label>
       </View>
 
       <View style={styles.list}>
@@ -97,7 +99,7 @@ export const CvProjectsSection: React.FC<CvProjectsSectionProps> = ({ projects }
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 28,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',

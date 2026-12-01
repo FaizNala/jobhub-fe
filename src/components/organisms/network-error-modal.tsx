@@ -9,6 +9,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import { RefreshCw, WifiOff } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { DisplayText, Text } from '@/components/atoms/typography';
@@ -17,6 +19,8 @@ import { OfflineStorysetIllustration } from '@/components/atoms/offline-storyset
 
 export function NetworkErrorModal() {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const isDesktop = width >= 768;
 
   const {
@@ -58,7 +62,7 @@ export function NetworkErrorModal() {
     <Modal
       visible={isModalVisible}
       transparent
-      animationType="slide"
+      animationType={reducedMotion ? 'fade' : 'slide'}
       statusBarTranslucent
       onRequestClose={handleDismiss}>
       <View
@@ -66,7 +70,12 @@ export function NetworkErrorModal() {
           styles.overlay,
           isDesktop ? styles.overlayDesktop : styles.overlayMobile,
         ]}>
-        <View style={isDesktop ? styles.dialogCard : styles.bottomSheetCard}>
+        <View
+          style={
+            isDesktop
+              ? styles.dialogCard
+              : [styles.bottomSheetCard, { paddingBottom: Math.max(insets.bottom + 18, 28) }]
+          }>
           {/* Drag Handle (Mobile Bottom Sheet) */}
           {!isDesktop ? <View style={styles.dragHandle} /> : null}
 
@@ -102,12 +111,12 @@ export function NetworkErrorModal() {
               accessibilityLabel="Retry connection">
               {isRetrying ? (
                 <View style={styles.loadingRow}>
-                  <ActivityIndicator size="small" color="#121212" />
+                  <ActivityIndicator size="small" color="#FFFFFF" />
                   <Text style={styles.retryButtonText}>Checking network...</Text>
                 </View>
               ) : (
                 <View style={styles.loadingRow}>
-                  <RefreshCw size={15} color="#121212" strokeWidth={2.2} />
+                  <RefreshCw size={15} color="#FFFFFF" strokeWidth={2.2} />
                   <Text style={styles.retryButtonText}>Try again</Text>
                 </View>
               )}
@@ -136,13 +145,14 @@ export function NetworkErrorModal() {
 
 export function OfflineAmbientBanner() {
   const isOnline = useNetworkStore(state => state.isOnline);
+  const insets = useSafeAreaInsets();
 
   if (isOnline) {
     return null;
   }
 
   return (
-    <View style={styles.bannerContainer}>
+    <View style={[styles.bannerContainer, { top: Math.max(insets.top + 8, 10) }]}>
       <View style={styles.bannerContent}>
         <WifiOff size={13} color="#991B1B" strokeWidth={2.2} />
         <Text style={styles.bannerText}>Offline mode · Attempting to reconnect</Text>
@@ -166,6 +176,8 @@ const styles = StyleSheet.create({
   },
   bottomSheetCard: {
     width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,
@@ -175,7 +187,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.border,
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 42 : 28,
+    paddingBottom: 28,
     alignItems: 'center',
     gap: 16,
   },
@@ -223,7 +235,7 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     minHeight: 48,
-    backgroundColor: '#B8F23E',
+    backgroundColor: '#121212',
     borderRadius: Radius.full,
     paddingVertical: 12,
     alignItems: 'center',
@@ -241,7 +253,7 @@ const styles = StyleSheet.create({
   retryButtonText: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
     letterSpacing: 0.2,
   },
   dismissButton: {
@@ -259,7 +271,7 @@ const styles = StyleSheet.create({
   },
   bannerContainer: {
     position: 'absolute',
-    top: Platform.OS === 'web' ? 8 : 46,
+    top: 10,
     left: 0,
     right: 0,
     zIndex: 999,

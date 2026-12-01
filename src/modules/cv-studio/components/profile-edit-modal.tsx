@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import { Briefcase, Check, Plus, User, X } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { Body, Heading, Label, Text, TextInput } from '@/components/atoms/typography';
@@ -46,6 +48,8 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
   const [headline, setHeadline] = useState(profile?.headline ?? '');
   const [location, setLocation] = useState(profile?.location ?? '');
@@ -207,7 +211,8 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      statusBarTranslucent
+      animationType={reducedMotion ? 'fade' : 'slide'}
       onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable
@@ -225,7 +230,7 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
           {/* Header */}
           <View style={styles.sheetHeader}>
             <View style={styles.sheetTitleBlock}>
-              <Heading style={styles.sheetTitle}>EDIT PROFILE</Heading>
+              <Heading style={styles.sheetTitle}>Edit Profile</Heading>
               <Body style={styles.sheetSubtitle}>
                 Identity details & career search preferences
               </Body>
@@ -322,7 +327,7 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
                     style={[styles.input, styles.addTagInput]}
                     value={newRoleInput}
                     onChangeText={setNewRoleInput}
-                    placeholder="e.g. Operations Lead or Staff Engineer"
+                    placeholder="e.g. Staff Engineer"
                     placeholderTextColor="#5A5D54"
                     onSubmitEditing={() => handleAddRole()}
                     returnKeyType="done"
@@ -433,7 +438,7 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
                     style={[styles.input, styles.addTagInput]}
                     value={newLocationInput}
                     onChangeText={setNewLocationInput}
-                    placeholder="e.g. Remote (Global) or Singapore"
+                    placeholder="e.g. Singapore / Remote"
                     placeholderTextColor="#5A5D54"
                     onSubmitEditing={() => handleAddLocation()}
                     returnKeyType="done"
@@ -514,7 +519,11 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
           </ScrollView>
 
           {/* Action Footer */}
-          <View style={styles.sheetFooter}>
+          <View
+            style={[
+              styles.sheetFooter,
+              { paddingBottom: Math.max(insets.bottom + 14, 20) },
+            ]}>
             <Pressable
               onPress={handleSave}
               disabled={isSaving}
@@ -530,10 +539,10 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
               accessibilityState={{ busy: isSaving, disabled: isSaving }}
               accessibilityLabel="Save profile changes">
               {isSaving ? (
-                <ActivityIndicator size="small" color="#121212" />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Check size={16} color="#121212" />
+                  <Check size={16} color="#FFFFFF" />
                   <Text style={styles.saveButtonText}>SAVE PROFILE</Text>
                 </>
               )}
@@ -548,7 +557,7 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(18, 18, 18, 0.55)',
+    backgroundColor: 'rgba(18, 18, 18, 0.5)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
@@ -583,10 +592,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sheetTitle: {
-    fontSize: 14.5,
+    fontSize: 16.5,
     fontWeight: '800',
     color: '#121212',
-    letterSpacing: 0.4,
+    letterSpacing: -0.1,
   },
   sheetSubtitle: {
     fontSize: 12,
@@ -598,7 +607,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     backgroundColor: '#F4F6F0',
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -664,9 +673,9 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 44,
-    backgroundColor: '#F9FAF7',
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
     borderRadius: Radius.sm,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -708,9 +717,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: '#EFFCD3',
-    paddingLeft: 12,
+    paddingLeft: 14,
     paddingRight: 2,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: '#B8F23E',
   },
@@ -724,7 +733,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   suggestionsRow: {
@@ -737,11 +746,11 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: 'center',
     backgroundColor: '#F4F6F0',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   suggestionText: {
@@ -761,7 +770,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: Radius.full,
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     backgroundColor: '#F9FAF7',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
@@ -781,14 +790,14 @@ const styles = StyleSheet.create({
   sheetFooter: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
+    paddingBottom: 20,
     borderTopWidth: 1,
     borderTopColor: '#F4F6F0',
     backgroundColor: '#FFFFFF',
   },
   saveButton: {
     minHeight: 48,
-    backgroundColor: '#B8F23E',
+    backgroundColor: '#121212',
     paddingVertical: 12,
     borderRadius: Radius.full,
     flexDirection: 'row',
@@ -803,7 +812,7 @@ const styles = StyleSheet.create({
   saveButtonText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
     letterSpacing: 0.5,
   },
   pressedFade: {

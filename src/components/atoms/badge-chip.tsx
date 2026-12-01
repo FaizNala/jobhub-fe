@@ -36,10 +36,28 @@ export function BadgeChip({ label, variant = 'neutral', icon, style }: BadgeChip
           border: Colors.light.border,
           fontWeight: '500' as const,
         };
-      case 'neutral':
       case 'purple':
+        return {
+          bg: '#F3E8FF',
+          text: '#4C1D95',
+          border: 'transparent',
+          fontWeight: '600' as const,
+        };
       case 'yellow':
+        return {
+          bg: '#FEF3C7',
+          text: '#78350F',
+          border: 'transparent',
+          fontWeight: '600' as const,
+        };
       case 'coral':
+        return {
+          bg: '#FEE2E2',
+          text: '#991B1B',
+          border: 'transparent',
+          fontWeight: '600' as const,
+        };
+      case 'neutral':
       default:
         return {
           bg: Colors.light.tagBackground,

@@ -2,6 +2,8 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { X, BookmarkPlus, RotateCcw } from 'lucide-react-native';
+import { Colors } from '@/constants/theme';
+import { Text } from '@/components/atoms/typography';
 
 interface MatchDeckControlsProps {
   onPass: () => void;
@@ -40,12 +42,12 @@ export function MatchDeckControls({
 
   return (
     <View style={styles.controlsRow}>
-      {/* Compact Undo Icon */}
+      {/* Undo Action */}
       <Pressable
         onPress={handleUndo}
         disabled={undoDisabled}
         style={state => [
-          styles.undoBtn,
+          styles.controlItem,
           undoDisabled && styles.undoDisabledBtn,
           state.pressed && !undoDisabled && styles.pressedFade,
           Platform.OS === 'web' && (state as { focused?: boolean }).focused
@@ -58,11 +60,14 @@ export function MatchDeckControls({
         accessibilityRole="button"
         accessibilityState={{ disabled: undoDisabled }}
         accessibilityLabel="Undo last decision">
-        <RotateCcw
-          size={17}
-          color={undoDisabled ? '#9CA3AF' : '#5A5D54'}
-          strokeWidth={2.2}
-        />
+        <View style={styles.undoCircle}>
+          <RotateCcw
+            size={17}
+            color={undoDisabled ? '#5A5D54' : '#121212'}
+            strokeWidth={2.2}
+          />
+        </View>
+        <Text style={styles.controlLabel}>Undo</Text>
       </Pressable>
 
       {/* Quiet Pass Circular Button */}
@@ -70,9 +75,9 @@ export function MatchDeckControls({
         onPress={handlePass}
         disabled={disabled}
         style={state => [
-          styles.passBtn,
+          styles.controlItem,
           disabled && styles.disabledBtn,
-          state.pressed && !disabled && styles.passBtnPressed,
+          state.pressed && !disabled && styles.pressedFade,
           Platform.OS === 'web' && (state as { focused?: boolean }).focused
             ? styles.webFocusRing
             : null,
@@ -83,15 +88,22 @@ export function MatchDeckControls({
         accessibilityRole="button"
         accessibilityState={{ disabled }}
         accessibilityLabel="Pass this opportunity">
-        <X size={20} color="#5A5D54" strokeWidth={2.4} />
+        {state => (
+          <>
+            <View style={[styles.passCircle, state.pressed && !disabled && styles.passCirclePressed]}>
+              <X size={20} color="#5A5D54" strokeWidth={2.4} />
+            </View>
+            <Text style={styles.controlLabel}>Pass</Text>
+          </>
+        )}
       </Pressable>
 
-      {/* Quiet Obsidian Track Circular Button */}
+      {/* Obsidian Track Circular Button */}
       <Pressable
         onPress={handleTrack}
         disabled={disabled}
         style={state => [
-          styles.trackBtn,
+          styles.controlItem,
           disabled && styles.disabledBtn,
           state.pressed && !disabled && styles.pressedFade,
           Platform.OS === 'web' && (state as { focused?: boolean }).focused
@@ -104,7 +116,10 @@ export function MatchDeckControls({
         accessibilityRole="button"
         accessibilityState={{ disabled }}
         accessibilityLabel="Save to Tracker pipeline">
-        <BookmarkPlus size={20} color="#B8F23E" strokeWidth={2.3} />
+        <View style={styles.trackCircle}>
+          <BookmarkPlus size={20} color="#B8F23E" strokeWidth={2.3} />
+        </View>
+        <Text style={styles.controlLabelStrong}>Track</Text>
       </Pressable>
     </View>
   );
@@ -113,18 +128,35 @@ export function MatchDeckControls({
 const styles = StyleSheet.create({
   controlsRow: {
     flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 24,
+    paddingTop: 6,
+    paddingBottom: 2,
+  },
+  controlItem: {
+    minWidth: 52,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 18,
-    paddingTop: 6,
-    paddingBottom: 4,
+    gap: 4,
+    borderRadius: 12,
+  },
+  controlLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#5A5D54',
+  },
+  controlLabelStrong: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#121212',
   },
   disabledBtn: {
     opacity: 0.5,
   },
   undoDisabledBtn: {
-    opacity: 0.42,
-    backgroundColor: '#F8FAF6',
+    opacity: 0.45,
   },
   pressedFade: {
     opacity: 0.78,
@@ -135,31 +167,31 @@ const styles = StyleSheet.create({
     outlineColor: '#121212',
     outlineOffset: 2,
   } as any,
-  undoBtn: {
+  undoCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
     backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DCE1D5',
+    borderWidth: 1.5,
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  passBtn: {
+  passCircle: {
     width: 52,
     height: 52,
     borderRadius: 26,
     backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  passBtnPressed: {
+  passCirclePressed: {
     backgroundColor: '#FEE2E2',
     borderColor: '#B91C1C',
   },
-  trackBtn: {
+  trackCircle: {
     width: 52,
     height: 52,
     borderRadius: 26,

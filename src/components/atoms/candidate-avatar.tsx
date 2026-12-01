@@ -7,6 +7,7 @@ interface CandidateAvatarProps {
   size?: number;
   name?: string;
   tone?: 'light' | 'dark';
+  showStatusDot?: boolean;
 }
 
 function getInitials(name?: string): string {
@@ -24,6 +25,7 @@ export function CandidateAvatar({
   size = 44,
   name,
   tone = 'light',
+  showStatusDot = false,
 }: CandidateAvatarProps) {
   const initials = getInitials(name);
   const dotSize = Math.max(10, Math.round(size * 0.22));
@@ -65,18 +67,20 @@ export function CandidateAvatar({
         </Svg>
       )}
 
-      <View
-        style={[
-          styles.activeDot,
-          {
-            width: dotSize,
-            height: dotSize,
-            borderRadius: dotSize / 2,
-            borderColor: isDarkSurface ? '#121212' : '#FFFFFF',
-          },
-        ]}
-        accessibilityElementsHidden
-      />
+      {showStatusDot ? (
+        <View
+          style={[
+            styles.activeDot,
+            {
+              width: dotSize,
+              height: dotSize,
+              borderRadius: dotSize / 2,
+              borderColor: isDarkSurface ? '#121212' : '#FFFFFF',
+            },
+          ]}
+          accessibilityElementsHidden
+        />
+      ) : null}
     </View>
   );
 }

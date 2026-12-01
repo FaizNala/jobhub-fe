@@ -140,7 +140,7 @@ function DockButton({ tab, isActive, onPress }: DockButtonProps) {
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.85}
+            minimumFontScale={0.9}
             maxFontSizeMultiplier={1.15}
             style={[styles.heroText, isActive ? styles.heroTextActive : styles.labelInactive]}>
             {tab.label}
@@ -172,7 +172,7 @@ function DockButton({ tab, isActive, onPress }: DockButtonProps) {
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.85}
+          minimumFontScale={0.9}
           maxFontSizeMultiplier={1.15}
           style={[styles.tabLabel, isActive ? styles.labelActive : styles.labelInactive]}>
           {tab.label}
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     width: '100%',
-    fontSize: 10,
+    fontSize: 10.5,
     lineHeight: 14,
     letterSpacing: 0,
     textAlign: 'center',
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   heroCircle: {
     width: 38,
     height: 38,
-    borderRadius: 19,
+    borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   },
   heroText: {
     width: '100%',
-    fontSize: 10,
+    fontSize: 10.5,
     lineHeight: 14,
     letterSpacing: 0,
     textAlign: 'center',

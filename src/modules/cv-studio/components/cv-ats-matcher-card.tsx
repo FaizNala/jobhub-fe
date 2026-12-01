@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Platform, Pressable, View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Target, Check, Plus, Sparkles } from 'lucide-react-native';
 import { Colors, Radius, Shadows } from '@/constants/theme';
@@ -40,10 +40,8 @@ export const CvAtsMatcherCard: React.FC<CvAtsMatcherCardProps> = ({
       {/* Header */}
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleRow}>
-          <View style={styles.iconCircle}>
-            <Target size={14} color="#121212" />
-          </View>
-          <Heading style={styles.sectionTitle}>ATS BENCHMARK & GAP ANALYSIS</Heading>
+          <Target size={15} color="#121212" />
+          <Heading style={styles.sectionTitle}>ATS Benchmark & Gap Analysis</Heading>
         </View>
         <Label style={styles.countBadge}>TARGET ALIGNMENT</Label>
       </View>
@@ -57,13 +55,20 @@ export const CvAtsMatcherCard: React.FC<CvAtsMatcherCardProps> = ({
           {targetJobs.map(job => {
             const isSelected = job.id === selectedJobId;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={job.id}
                 onPress={() => handleSelectJob(job.id)}
-                activeOpacity={0.8}
-                style={[
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`Benchmark CV against ${job.title} at ${job.company}`}
+                style={state => [
                   styles.jobPill,
                   isSelected ? styles.jobPillActive : styles.jobPillInactive,
+                  state.pressed && styles.pressedFade,
+                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                    ? styles.webFocusRing
+                    : null,
+                  Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
                 ]}>
                 <Body
                   style={[
@@ -79,7 +84,7 @@ export const CvAtsMatcherCard: React.FC<CvAtsMatcherCardProps> = ({
                   ]}>
                   {job.title}
                 </Label>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </ScrollView>
@@ -189,7 +194,7 @@ export const CvAtsMatcherCard: React.FC<CvAtsMatcherCardProps> = ({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 20,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -202,24 +207,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  iconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 9999,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#121212',
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
   },
   countBadge: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     color: '#5A5D54',
     letterSpacing: 0.5,
@@ -229,11 +224,13 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   jobPill: {
-    paddingHorizontal: 14,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: Radius.md,
+    borderRadius: Radius.full,
     borderWidth: 1.5,
-    gap: 2,
+    gap: 1,
   },
   jobPillActive: {
     backgroundColor: '#121212',
@@ -241,7 +238,7 @@ const styles = StyleSheet.create({
   },
   jobPillInactive: {
     backgroundColor: '#FFFFFF',
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
   jobPillCompany: {
     fontSize: 12,
@@ -412,4 +409,13 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: '#343830',
   },
+  pressedFade: {
+    opacity: 0.8,
+  },
+  webFocusRing: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#121212',
+    outlineOffset: 2,
+  } as any,
 });

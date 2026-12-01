@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Colors, Radius } from '@/constants/theme';
@@ -75,8 +75,19 @@ export function PillButton({
         onPress={handlePress}
         disabled={disabled}
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
         accessibilityLabel={label}
-        style={getContainerStyle()}>
+        style={state => [
+          ...getContainerStyle(),
+          disabled && styles.disabledBg,
+          state.pressed && !disabled && styles.pressedFade,
+          Platform.OS === 'web' && (state as { focused?: boolean }).focused
+            ? styles.webFocusRing
+            : null,
+          Platform.OS === 'web'
+            ? ({ cursor: disabled ? 'not-allowed' : 'pointer' } as any)
+            : null,
+        ]}>
         {icon && iconPosition === 'left' ? icon : null}
         <Text style={[styles.textBase, getTextStyle()]}>{label}</Text>
         {icon && iconPosition === 'right' ? icon : null}
@@ -105,8 +116,20 @@ const styles = StyleSheet.create({
   outlineBg: {
     backgroundColor: 'transparent',
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
+  disabledBg: {
+    opacity: 0.55,
+  },
+  pressedFade: {
+    opacity: 0.84,
+  },
+  webFocusRing: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#121212',
+    outlineOffset: 2,
+  } as any,
   textBase: {
     fontSize: 14,
     fontWeight: '700',

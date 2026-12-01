@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import { X, Plus, Check } from 'lucide-react-native';
 import { Colors, Radius, Shadows } from '@/constants/theme';
 import { Heading, Body, Label, Text, TextInput } from '@/components/atoms/typography';
@@ -28,6 +30,8 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
   const [headline, setHeadline] = useState(profile?.headline ?? '');
   const [location, setLocation] = useState(profile?.location ?? '');
@@ -45,6 +49,18 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
       setSkills(profile.skills);
     }
   }, [profile, visible]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !visible) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSaving) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isSaving, onClose, visible]);
 
   const handleAddSkill = () => {
     const trimmed = newSkill.trim();
@@ -88,12 +104,15 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      statusBarTranslucent
+      animationType={reducedMotion ? 'fade' : 'slide'}
       onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={onClose}
+          onPress={() => {
+            if (!isSaving) onClose();
+          }}
           accessibilityRole="button"
           accessibilityLabel="Close profile modal"
         />
@@ -103,11 +122,12 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
           style={styles.sheetContainer}>
           <View style={styles.sheetHeader}>
             <View style={styles.sheetTitleBlock}>
-              <Heading style={styles.sheetTitle}>EDIT CANDIDATE DOSSIER</Heading>
+              <Heading style={styles.sheetTitle}>Edit Candidate Dossier</Heading>
               <Body style={styles.sheetSubtitle}>Update your primary career attributes</Body>
             </View>
             <Pressable
               onPress={onClose}
+              disabled={isSaving}
               style={({ pressed }) => [styles.closeButton, pressed && { opacity: 0.72 }]}
               accessibilityRole="button"
               accessibilityLabel="Close profile editor">
@@ -126,7 +146,7 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                 value={fullName}
                 onChangeText={setFullName}
                 placeholder="Alex Vance"
-                placeholderTextColor="#A0A59A"
+                placeholderTextColor="#5A5D54"
               />
             </View>
 
@@ -138,7 +158,7 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                 value={headline}
                 onChangeText={setHeadline}
                 placeholder="Senior Mobile Engineer & Systems Architect"
-                placeholderTextColor="#A0A59A"
+                placeholderTextColor="#5A5D54"
               />
             </View>
 
@@ -150,7 +170,7 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                 value={location}
                 onChangeText={setLocation}
                 placeholder="San Francisco, CA"
-                placeholderTextColor="#A0A59A"
+                placeholderTextColor="#5A5D54"
               />
             </View>
 
@@ -164,7 +184,7 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                 multiline
                 numberOfLines={3}
                 placeholder="Brief summary of your career focus and core technical competencies..."
-                placeholderTextColor="#A0A59A"
+                placeholderTextColor="#5A5D54"
                 textAlignVertical="top"
               />
             </View>
@@ -178,13 +198,20 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                   value={newSkill}
                   onChangeText={setNewSkill}
                   placeholder="e.g. Kotlin, SQLite, GraphQL"
-                  placeholderTextColor="#A0A59A"
+                  placeholderTextColor="#5A5D54"
                   onSubmitEditing={handleAddSkill}
                   returnKeyType="done"
                 />
                 <Pressable
                   onPress={handleAddSkill}
-                  style={({ pressed }) => [styles.addSkillButton, pressed && { opacity: 0.78 }]}
+                  style={state => [
+                    styles.addSkillButton,
+                    state.pressed && { opacity: 0.78 },
+                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                    Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
+                  ]}
                   accessibilityRole="button"
                   accessibilityLabel="Add skill tag">
                   <Plus size={16} color="#121212" />
@@ -198,11 +225,11 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
                     <Text style={styles.skillTagText}>{s}</Text>
                     <Pressable
                       onPress={() => handleRemoveSkill(s)}
-                      hitSlop={10}
+                      hitSlop={6}
                       style={({ pressed }) => [styles.skillRemoveButton, pressed && { opacity: 0.65 }]}
                       accessibilityRole="button"
                       accessibilityLabel={`Remove skill ${s}`}>
-                      <X size={12} color="#5A5D54" />
+                      <X size={13} color="#2F4F00" />
                     </Pressable>
                   </View>
                 ))}
@@ -211,19 +238,31 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
           </ScrollView>
 
           {/* Action Footer */}
-          <View style={styles.sheetFooter}>
+          <View
+            style={[
+              styles.sheetFooter,
+              { paddingBottom: Math.max(insets.bottom + 14, 20) },
+            ]}>
             <Pressable
               onPress={handleSave}
               disabled={isSaving}
-              style={({ pressed }) => [styles.saveButton, pressed && !isSaving && { opacity: 0.85 }]}
+              style={state => [
+                styles.saveButton,
+                isSaving && { opacity: 0.6 },
+                state.pressed && !isSaving && { opacity: 0.85 },
+                Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                  ? styles.webFocusRing
+                  : null,
+                Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
+              ]}
               accessibilityRole="button"
               accessibilityState={{ busy: isSaving, disabled: isSaving }}
               accessibilityLabel="Save dossier changes">
               {isSaving ? (
-                <ActivityIndicator size="small" color="#121212" />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <>
-                  <Check size={16} color="#121212" />
+                  <Check size={16} color="#FFFFFF" />
                   <Text style={styles.saveButtonText}>SAVE DOSSIER</Text>
                 </>
               )}
@@ -238,16 +277,19 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(18, 18, 18, 0.45)',
+    backgroundColor: 'rgba(18, 18, 18, 0.5)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,
     maxHeight: '85%',
     borderWidth: 1,
-    borderColor: '#E8ECDF',
+    borderColor: Colors.light.border,
     boxShadow: Shadows.sheet,
   },
   sheetHeader: {
@@ -264,10 +306,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sheetTitle: {
-    fontSize: 14,
+    fontSize: 16.5,
     fontWeight: '800',
     color: '#121212',
-    letterSpacing: 0.5,
+    letterSpacing: -0.1,
   },
   sheetSubtitle: {
     fontSize: 12,
@@ -277,6 +319,8 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
     backgroundColor: '#F4F6F0',
     alignItems: 'center',
     justifyContent: 'center',
@@ -298,8 +342,8 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 44,
-    backgroundColor: '#F9FAF7',
-    borderWidth: 1.5,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
     borderColor: Colors.light.borderStrong,
     borderRadius: Radius.sm,
     paddingHorizontal: 14,
@@ -320,8 +364,8 @@ const styles = StyleSheet.create({
   addSkillButton: {
     minHeight: 44,
     backgroundColor: '#B8F23E',
-    paddingHorizontal: 14,
-    borderRadius: Radius.sm,
+    paddingHorizontal: 16,
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -338,33 +382,39 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   skillTag: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     backgroundColor: '#EFFCD3',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingLeft: 12,
+    paddingRight: 4,
     borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: '#B8F23E',
   },
   skillTagText: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '700',
     color: '#2F4F00',
   },
   skillRemoveButton: {
-    padding: 2,
+    minWidth: 36,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: Radius.full,
   },
   sheetFooter: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
+    paddingBottom: 20,
     borderTopWidth: 1,
     borderTopColor: '#F4F6F0',
   },
   saveButton: {
-    backgroundColor: '#B8F23E',
+    minHeight: 48,
+    backgroundColor: '#121212',
     paddingVertical: 14,
     borderRadius: Radius.full,
     flexDirection: 'row',
@@ -375,7 +425,13 @@ const styles = StyleSheet.create({
   saveButtonText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
     letterSpacing: 0.5,
   },
+  webFocusRing: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#121212',
+    outlineOffset: 2,
+  } as any,
 });

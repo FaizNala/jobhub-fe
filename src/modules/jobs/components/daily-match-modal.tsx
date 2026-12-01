@@ -45,13 +45,7 @@ export function DailyMatchModal({
   visible,
   onClose,
   jobs,
-  matchScores = {
-    'job-1': 94,
-    'job-2': 88,
-    'job-3': 81,
-    'job-4': 92,
-    'job-5': 86,
-  },
+  matchScores = {},
 }: DailyMatchModalProps) {
   const reducedMotion = useReducedMotion();
 
@@ -241,8 +235,8 @@ export function DailyMatchModal({
     };
   });
 
-  const currentScore = currentJob ? (matchScores[currentJob.id] || 85) : 85;
-  const nextScore = nextJob ? (matchScores[nextJob.id] || 85) : 85;
+  const currentScore = currentJob ? matchScores[currentJob.id] : undefined;
+  const nextScore = nextJob ? matchScores[nextJob.id] : undefined;
 
   return (
     <Modal

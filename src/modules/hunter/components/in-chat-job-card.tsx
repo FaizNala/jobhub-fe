@@ -58,16 +58,17 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
         <View style={styles.headerLeft}>
           <CompanyLogo company={job.company} size={38} />
           <View style={styles.titleColumn}>
-            <Heading style={styles.jobTitle} numberOfLines={1}>
+            <Heading style={styles.jobTitle} numberOfLines={2}>
               {job.title}
             </Heading>
             <View style={styles.companyRow}>
               <Body style={styles.companyName}>{job.company}</Body>
-              <View style={styles.dotSeparator} />
-              <MapPin size={11} color="#5A5D54" />
-              <Body style={styles.locationText} numberOfLines={1}>
-                {job.location}
-              </Body>
+              <View style={styles.locationInline}>
+                <MapPin size={11} color="#5A5D54" />
+                <Body style={styles.locationText} numberOfLines={1}>
+                  {job.location}
+                </Body>
+              </View>
             </View>
           </View>
         </View>
@@ -118,7 +119,7 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
             accessibilityRole="button"
             accessibilityState={{ busy: isSaving, disabled: isSaving }}
             accessibilityLabel={`Save ${job.title} to pipeline`}>
-            <Bookmark size={14} color="#121212" />
+            <Bookmark size={14} color="#FFFFFF" />
             <Label style={styles.saveButtonText}>
               {isSaving ? 'SAVING...' : 'SAVE TO PIPELINE'}
             </Label>
@@ -166,19 +167,21 @@ const styles = StyleSheet.create({
   companyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    columnGap: 8,
+    rowGap: 2,
     marginTop: 2,
+    flexWrap: 'wrap',
   },
   companyName: {
     fontSize: 12,
     fontWeight: '600',
     color: '#5A5D54',
   },
-  dotSeparator: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: '#9CA3AF',
+  locationInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
   },
   locationText: {
     fontSize: 11.5,
@@ -186,14 +189,14 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   viewDetailIcon: {
-    width: 30,
-    height: 30,
+    width: 36,
+    height: 36,
     borderRadius: Radius.full,
     backgroundColor: '#F4F6F0',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
   metaRow: {
     flexDirection: 'row',
@@ -241,14 +244,12 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     minHeight: 44,
-    backgroundColor: '#B8F23E',
+    backgroundColor: '#121212',
     borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1,
-    borderColor: '#9ED42B',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   disabledBtn: {
@@ -258,7 +259,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '800',
     letterSpacing: 0.7,
-    color: '#121212',
+    color: '#FFFFFF',
   },
   savedIndicator: {
     minHeight: 44,

@@ -20,7 +20,9 @@ export const CvExperienceList: React.FC<CvExperienceListProps> = ({ experiences 
           <Briefcase size={15} color="#121212" />
           <Heading style={styles.sectionTitle}>Work Experience</Heading>
         </View>
-        <Label style={styles.countBadge}>{experiences.length} POSITIONS</Label>
+        <Label style={styles.countBadge}>
+          {experiences.length} {experiences.length === 1 ? 'POSITION' : 'POSITIONS'}
+        </Label>
       </View>
 
       <View style={styles.list}>
@@ -72,7 +74,7 @@ export const CvExperienceList: React.FC<CvExperienceListProps> = ({ experiences 
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 28,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',

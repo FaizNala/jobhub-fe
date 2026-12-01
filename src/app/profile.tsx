@@ -14,7 +14,6 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import {
   AlertCircle,
-  ArrowRight,
   Banknote,
   Bot,
   Briefcase,
@@ -99,9 +98,7 @@ export default function ProfileScreen() {
             </View>
 
             <View style={styles.titleRow}>
-              <Display style={styles.title}>
-                APPLICANT{'\n'}PROFILE
-              </Display>
+              <Display style={styles.title}>APPLICANT PROFILE</Display>
               {profile ? (
                 <Pressable
                   onPress={() => setIsEditModalVisible(true)}
@@ -382,7 +379,6 @@ export default function ProfileScreen() {
                         Master dossier with achievements & ATS keyword alignment.
                       </Body>
                     </View>
-                    <ArrowRight size={16} color="#121212" />
                   </Pressable>
 
                   <Pressable
@@ -406,7 +402,6 @@ export default function ProfileScreen() {
                         Targeted discovery across curated role feeds & career boards.
                       </Body>
                     </View>
-                    <ArrowRight size={16} color="#121212" />
                   </Pressable>
                 </View>
               </View>
@@ -517,6 +512,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
+    flexShrink: 1,
     fontSize: 11,
     fontWeight: '800',
     color: '#121212',
@@ -524,17 +520,23 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-end',
-    gap: 12,
+    columnGap: 12,
+    rowGap: 10,
   },
   title: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 160,
     fontSize: 26,
     lineHeight: 30,
     color: '#121212',
     fontWeight: '900',
   },
   editHeaderButton: {
+    flexShrink: 0,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
@@ -544,7 +546,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: Radius.full,
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   editHeaderText: {
@@ -723,15 +725,17 @@ const styles = StyleSheet.create({
     color: '#2F4F00',
   },
   modelChip: {
-    backgroundColor: '#121212',
+    backgroundColor: '#EFFCD3',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: '#B8F23E',
   },
   modelChipText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#2F4F00',
   },
   locationChip: {
     flexDirection: 'row',
@@ -742,7 +746,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
   locationChipText: {
     fontSize: 11,
@@ -794,7 +798,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     gap: 4,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
@@ -859,7 +863,7 @@ const styles = StyleSheet.create({
   },
   signOutSection: {
     paddingHorizontal: 20,
-    marginTop: 24,
+    marginTop: 28,
     alignItems: 'center',
     gap: 12,
   },

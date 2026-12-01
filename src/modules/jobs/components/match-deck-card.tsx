@@ -65,7 +65,7 @@ function DeckRadialScore({ score }: { score: number }) {
 
 export function MatchDeckCard({
   job,
-  score = 94,
+  score,
   onPressDetails,
 }: MatchDeckCardProps) {
   const handleDetailsPress = () => {
@@ -91,14 +91,13 @@ export function MatchDeckCard({
             </Heading>
             <View style={styles.companyRow}>
               <Text style={styles.companyName}>{job.company}</Text>
-              <Text style={styles.dotSeparator}>·</Text>
               <Text style={styles.locationText}>
                 {job.location} ({job.workplaceType})
               </Text>
             </View>
           </View>
 
-          <DeckRadialScore score={score} />
+          {typeof score === 'number' ? <DeckRadialScore score={score} /> : null}
         </View>
 
         {/* 3 & 4. Salary Pill & Tech Keyword Tags */}
@@ -130,7 +129,9 @@ export function MatchDeckCard({
           <View style={styles.bulletRow}>
             <CheckCircle2 size={13} color="#2F4F00" style={styles.bulletIcon} />
             <Body style={styles.bulletText}>
-              Strong profile match: {score}% alignment with your saved role preferences.
+              {typeof score === 'number'
+                ? `Profile alignment: ${score}% match with your saved preferences.`
+                : `Aligned with ${focusTags} focus areas in your dossier.`}
             </Body>
           </View>
 
@@ -222,7 +223,8 @@ const styles = StyleSheet.create({
   companyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    columnGap: 8,
+    rowGap: 2,
     flexWrap: 'wrap',
   },
   companyName: {
@@ -230,10 +232,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#121212',
     letterSpacing: -0.2,
-  },
-  dotSeparator: {
-    fontSize: 12,
-    color: '#9CA3AF',
   },
   locationText: {
     fontSize: 12,

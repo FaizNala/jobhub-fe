@@ -19,7 +19,9 @@ export const CvEducationSection: React.FC<CvEducationSectionProps> = ({ educatio
           <GraduationCap size={16} color="#121212" />
           <Heading style={styles.sectionTitle}>Education</Heading>
         </View>
-        <Label style={styles.countBadge}>{education.length} DEGREE</Label>
+        <Label style={styles.countBadge}>
+          {education.length} {education.length === 1 ? 'DEGREE' : 'DEGREES'}
+        </Label>
       </View>
 
       <View style={styles.list}>
@@ -64,7 +66,7 @@ export const CvEducationSection: React.FC<CvEducationSectionProps> = ({ educatio
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 28,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',

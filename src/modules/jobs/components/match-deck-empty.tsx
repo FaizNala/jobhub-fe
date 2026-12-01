@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowRight, Check, ChevronRight, RotateCcw } from 'lucide-react-native';
+import { Check, ChevronRight, RotateCcw } from 'lucide-react-native';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { Body, DisplayText, Heading, Label, Text } from '@/components/atoms/typography';
 import { Radius } from '@/constants/theme';
@@ -132,7 +132,6 @@ export function MatchDeckEmpty({
           accessibilityRole="button"
           accessibilityLabel="Open Job Tracker">
           <Text style={styles.trackerBtnText}>OPEN JOB TRACKER ({trackedCount})</Text>
-          <ArrowRight size={15} color="#121212" strokeWidth={2.4} />
         </Pressable>
 
         <View style={styles.secondaryRow}>
@@ -323,8 +322,8 @@ const styles = StyleSheet.create({
   trackerBtn: {
     width: '100%',
     height: 48,
-    backgroundColor: '#B8F23E',
-    borderRadius: 14,
+    backgroundColor: '#121212',
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -333,9 +332,9 @@ const styles = StyleSheet.create({
   },
   trackerBtnText: {
     fontSize: 12.5,
-    fontWeight: '900',
-    color: '#121212',
-    letterSpacing: 0.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.6,
   },
   secondaryRow: {
     flexDirection: 'row',

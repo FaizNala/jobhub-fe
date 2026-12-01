@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Check, Printer, Share2 } from 'lucide-react-native';
 import { Radius } from '@/constants/theme';
@@ -12,6 +12,8 @@ export interface CvDocumentPreviewProps {
 }
 
 export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({ profile }) => {
+  const { width } = useWindowDimensions();
+  const isCompactPhone = width < 480;
   const [exported, setExported] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -85,7 +87,9 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({ profile })
       ) : null}
 
       {/* Realistic ATS Document Paper Sheet */}
-      <View nativeID="ats-cv-paper" style={styles.paper}>
+      <View
+        nativeID="ats-cv-paper"
+        style={[styles.paper, isCompactPhone && styles.paperCompact]}>
         <View style={styles.docHeader}>
           <Heading style={styles.docName}>{profile.fullName}</Heading>
           <Body style={styles.docHeadline}>{profile.headline}</Body>
@@ -105,16 +109,16 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({ profile })
             <Heading style={styles.sectionHeading}>TECHNICAL & PROFESSIONAL SKILLS</Heading>
             <View style={styles.rule} />
             {hardOrFallbackSkills.length > 0 ? (
-              <View style={styles.skillRow}>
-                <Body style={styles.skillLabel}>Core & Technical Skills:</Body>
-                <Body style={styles.skillList}>{hardOrFallbackSkills.join(', ')}</Body>
-              </View>
+              <Body style={styles.skillList}>
+                <Body style={styles.skillLabel}>Core & Technical Skills: </Body>
+                {hardOrFallbackSkills.join(', ')}
+              </Body>
             ) : null}
             {profile.softSkills?.length > 0 ? (
-              <View style={styles.skillRow}>
-                <Body style={styles.skillLabel}>Leadership & Soft Skills:</Body>
-                <Body style={styles.skillList}>{profile.softSkills.join(', ')}</Body>
-              </View>
+              <Body style={styles.skillList}>
+                <Body style={styles.skillLabel}>Leadership & Soft Skills: </Body>
+                {profile.softSkills.join(', ')}
+              </Body>
             ) : null}
           </View>
         ) : null}
@@ -314,11 +318,14 @@ const styles = StyleSheet.create({
   },
   paper: {
     backgroundColor: '#FFFFFF',
-    borderRadius: Radius.sm,
+    borderRadius: Radius.md,
     padding: 26,
     borderWidth: 1.5,
     borderColor: '#E2E6DC',
     gap: 16,
+  },
+  paperCompact: {
+    padding: 18,
   },
   docHeader: {
     alignItems: 'center',
@@ -363,12 +370,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: '#2C3028',
   },
-  skillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 2,
-  },
   skillLabel: {
     fontSize: 11.5,
     fontWeight: '700',
@@ -376,8 +377,9 @@ const styles = StyleSheet.create({
   },
   skillList: {
     fontSize: 11.5,
+    lineHeight: 17,
     color: '#2C3028',
-    flex: 1,
+    marginTop: 3,
   },
   entryBlock: {
     gap: 2,

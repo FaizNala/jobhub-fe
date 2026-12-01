@@ -3,12 +3,14 @@ import {
   View,
   StyleSheet,
   Modal,
-  TouchableOpacity,
+  Pressable,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
   X,
@@ -26,7 +28,7 @@ import {
   ChevronLeft,
   ExternalLink,
 } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 import { Heading, Body, Label, Text, TextInput } from '@/components/atoms/typography';
 import {
   CandidateProfile,
@@ -128,6 +130,8 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = useState<TabKey>('identity');
   const [editingMode, setEditingMode] = useState<EditingMode>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -792,14 +796,61 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
     }
   };
 
+  const handleCancelEditor = () => {
+    setEditingMode(null);
+    setFormError(null);
+  };
+
+  const handleSaveCurrentEditor = () => {
+    if (!editingMode) return;
+    switch (editingMode.type) {
+      case 'experience':
+        handleSaveExperience();
+        break;
+      case 'project':
+        handleSaveProject();
+        break;
+      case 'education':
+        handleSaveEducation();
+        break;
+      case 'organization':
+        handleSaveOrganization();
+        break;
+      case 'certification':
+        handleSaveCertification();
+        break;
+    }
+  };
+
+  const getEditorSaveLabel = () => {
+    if (!editingMode) return 'Save Changes';
+    if (editingMode.id) return 'Save Changes';
+    switch (editingMode.type) {
+      case 'experience':
+        return 'Add Experience';
+      case 'project':
+        return 'Add Project';
+      case 'education':
+        return 'Add Education';
+      case 'organization':
+        return 'Add Organization';
+      case 'certification':
+        return 'Add Certification';
+    }
+  };
+
   if (!profile) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType={reducedMotion ? 'fade' : 'slide'}
+      onRequestClose={editingMode ? handleCancelEditor : onClose}>
       <View style={styles.overlay}>
-        <TouchableOpacity
+        <Pressable
           style={StyleSheet.absoluteFill}
-          activeOpacity={1}
           onPress={onClose}
           accessibilityLabel="Close CV builder modal"
         />
@@ -820,17 +871,21 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
               </View>
               <Body style={styles.sheetSubtitle}>{currentStep.description}</Body>
             </View>
-            <TouchableOpacity
+            <Pressable
               onPress={onClose}
               style={styles.closeBtn}
               accessibilityRole="button"
               accessibilityLabel="Close modal">
               <X size={18} color="#121212" />
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           {/* Segmented Stepper Progress Bar (Matching Match Deck) */}
-          <View style={styles.stepperProgressWrap}>
+          <View
+            style={[
+              styles.stepperProgressWrap,
+              editingMode && styles.stepperProgressWrapEditing,
+            ]}>
             <View style={styles.stepperSegmentsRow} accessibilityElementsHidden>
               {STEPS.map((step, idx) => {
                 const isDone = idx < currentStepIndex;
@@ -865,7 +920,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                   const count = getBadgeCount(step.id);
 
                   return (
-                    <TouchableOpacity
+                    <Pressable
                       key={step.id}
                       onPress={() => handleSelectStep(step.id)}
                       accessibilityRole="button"
@@ -922,7 +977,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                           </Text>
                         </View>
                       ) : null}
-                    </TouchableOpacity>
+                    </Pressable>
                   );
                 })}
               </ScrollView>
@@ -946,6 +1001,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
             {/* ============================================================== */}
             {activeTab === 'identity' ? (
               <View style={styles.tabContent}>
+                <View style={styles.editorBox}>
                 <View style={styles.inputGroup}>
                   <Label style={styles.inputLabel}>FULL NAME</Label>
                   <TextInput
@@ -1065,6 +1121,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                     textAlignVertical="top"
                   />
                 </View>
+                </View>
               </View>
             ) : null}
 
@@ -1073,34 +1130,34 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
             {/* ============================================================== */}
             {activeTab === 'skills' ? (
               <View style={styles.tabContent}>
+                <View style={styles.editorBox}>
                 <View style={styles.inputGroup}>
                   <Label style={styles.inputLabel}>TECHNICAL SKILLS (HARD SKILLS)</Label>
                   <View style={styles.addTagRow}>
                     <TextInput
-                      style={[styles.input, styles.flexInput]}
+                      style={[styles.input, styles.rowFlexInput]}
                       value={newHardSkill}
                       onChangeText={setNewHardSkill}
                       placeholder="e.g. Swift, Docker, GraphQL, Redis"
                       placeholderTextColor="#5A5D54"
                       onSubmitEditing={handleAddHardSkill}
                     />
-                    <TouchableOpacity
+                    <Pressable
                       onPress={handleAddHardSkill}
-                      style={styles.addTagBtn}
-                      activeOpacity={0.8}>
+                      style={styles.addTagBtn}>
                       <Plus size={14} color="#121212" />
-                      <Text style={styles.addTagBtnText}>ADD</Text>
-                    </TouchableOpacity>
+                      <Text style={styles.addTagBtnText}>Add</Text>
+                    </Pressable>
                   </View>
                   <View style={styles.chipsWrap}>
                     {hardSkills.map(s => (
                       <View key={s} style={styles.tagChip}>
                         <Text style={styles.tagText}>{s}</Text>
-                        <TouchableOpacity
+                        <Pressable
                           onPress={() => handleRemoveHardSkill(s)}
                           accessibilityLabel={`Remove ${s}`}>
                           <X size={12} color="#2F4F00" />
-                        </TouchableOpacity>
+                        </Pressable>
                       </View>
                     ))}
                   </View>
@@ -1110,33 +1167,33 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                   <Label style={styles.inputLabel}>SOFT SKILLS & LEADERSHIP</Label>
                   <View style={styles.addTagRow}>
                     <TextInput
-                      style={[styles.input, styles.flexInput]}
+                      style={[styles.input, styles.rowFlexInput]}
                       value={newSoftSkill}
                       onChangeText={setNewSoftSkill}
                       placeholder="e.g. Mentorship, Cross-functional Squads"
                       placeholderTextColor="#5A5D54"
                       onSubmitEditing={handleAddSoftSkill}
                     />
-                    <TouchableOpacity
+                    <Pressable
                       onPress={handleAddSoftSkill}
-                      style={styles.addTagBtn}
-                      activeOpacity={0.8}>
+                      style={styles.addTagBtn}>
                       <Plus size={14} color="#121212" />
-                      <Text style={styles.addTagBtnText}>ADD</Text>
-                    </TouchableOpacity>
+                      <Text style={styles.addTagBtnText}>Add</Text>
+                    </Pressable>
                   </View>
                   <View style={styles.chipsWrap}>
                     {softSkills.map(s => (
                       <View key={s} style={[styles.tagChip, styles.softTagChip]}>
                         <Text style={[styles.tagText, styles.softTagText]}>{s}</Text>
-                        <TouchableOpacity
+                        <Pressable
                           onPress={() => handleRemoveSoftSkill(s)}
                           accessibilityLabel={`Remove ${s}`}>
                           <X size={12} color="#5A5D54" />
-                        </TouchableOpacity>
+                        </Pressable>
                       </View>
                     ))}
                   </View>
+                </View>
                 </View>
               </View>
             ) : null}
@@ -1153,11 +1210,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       <Heading style={styles.editorTitle}>
                         {editingMode.id ? 'Edit Work Experience' : 'Add Work Experience'}
                       </Heading>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.cancelEditorIconBtn}>
-                        <X size={16} color="#5A5D54" />
-                      </TouchableOpacity>
+                      <Pressable
+                        onPress={handleCancelEditor}
+                        style={styles.cancelEditorBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back to list">
+                        <ChevronLeft size={14} color="#121212" />
+                        <Text style={styles.cancelEditorBtnText}>List</Text>
+                      </Pressable>
                     </View>
 
                     <View style={styles.inputGroup}>
@@ -1224,51 +1284,34 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <View key={idx} style={styles.bulletRow}>
                           <Text style={styles.bulletPointDot}>•</Text>
                           <Text style={styles.bulletRowText}>{b}</Text>
-                          <TouchableOpacity
+                          <Pressable
                             onPress={() => handleRemoveExpBullet(idx)}
                             style={styles.removeBulletBtn}
                             accessibilityLabel={`Delete bullet ${idx + 1}`}>
-                            <X size={13} color="#991B1B" />
-                          </TouchableOpacity>
+                            <X size={14} color="#5A5D54" />
+                          </Pressable>
                         </View>
                       ))}
 
                       {/* Add New Bullet Input */}
                       <View style={styles.addBulletInputRow}>
                         <TextInput
-                          style={[styles.input, styles.flexInput, { minHeight: 60 }]}
+                          style={[styles.input, { minHeight: 60 }]}
                           value={newBulletText}
                           onChangeText={setNewBulletText}
                           placeholder="e.g. Decreased app cold-start latency by 42% across 3M MAU by rearchitecting Hermes bundle initialization..."
                           placeholderTextColor="#5A5D54"
                           multiline
                         />
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleAddExpBullet}
-                          style={styles.addBulletBtn}
-                          activeOpacity={0.8}>
+                          style={styles.addBulletBtn}>
                           <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>ADD BULLET</Text>
-                        </TouchableOpacity>
+                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
+                        </Pressable>
                       </View>
                     </View>
 
-                    {/* Editor Footer Actions */}
-                    <View style={styles.editorActionRow}>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.editorCancelBtn}>
-                        <Text style={styles.editorCancelText}>Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleSaveExperience}
-                        style={styles.editorSaveBtn}>
-                        <Check size={15} color="#121212" strokeWidth={2.5} />
-                        <Text style={styles.editorSaveText}>
-                          {editingMode.id ? 'Save Changes' : 'Add Experience'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
                   </View>
                 ) : (
                   /* --- EXPERIENCE LIST VIEW --- */
@@ -1280,15 +1323,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                           {experiences.length} career positions documented
                         </Body>
                       </View>
-                      <TouchableOpacity
+                      <Pressable
                         onPress={handleStartAddExperience}
                         style={styles.addTagBtn}
-                        activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel="Add Work Experience">
                         <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>ADD</Text>
-                      </TouchableOpacity>
+                        <Text style={styles.addTagBtnText}>Add</Text>
+                      </Pressable>
                     </View>
 
                     {experiences.length === 0 ? (
@@ -1298,12 +1340,12 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <Body style={styles.emptyStateText}>
                           Add your employment history with quantified achievements in Google XYZ format.
                         </Body>
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleStartAddExperience}
                           style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#121212" />
+                          <Plus size={14} color="#FFFFFF" />
                           <Text style={styles.emptyStateBtnText}>Add First Experience</Text>
-                        </TouchableOpacity>
+                        </Pressable>
                       </View>
                     ) : (
                       experiences.map(e => (
@@ -1337,21 +1379,21 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
 
                           {/* Bottom Actions Row: Long Edit + Compact Delete */}
                           <View style={styles.cardActionsRow}>
-                            <TouchableOpacity
+                            <Pressable
                               onPress={() => handleStartEditExperience(e)}
                               style={styles.cardEditLongBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Edit ${e.role} at ${e.company}`}>
                               <Pencil size={13} color="#121212" />
                               <Text style={styles.cardEditLongText}>Edit</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
+                            </Pressable>
+                            <Pressable
                               onPress={() => handleRemoveExperience(e.id)}
                               style={styles.cardDeleteCompactBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Delete ${e.role} at ${e.company}`}>
                               <Trash2 size={14} color="#991B1B" />
-                            </TouchableOpacity>
+                            </Pressable>
                           </View>
                         </View>
                       ))
@@ -1373,11 +1415,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       <Heading style={styles.editorTitle}>
                         {editingMode.id ? 'Edit Project' : 'Add Project'}
                       </Heading>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.cancelEditorIconBtn}>
-                        <X size={16} color="#5A5D54" />
-                      </TouchableOpacity>
+                      <Pressable
+                        onPress={handleCancelEditor}
+                        style={styles.cancelEditorBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back to list">
+                        <ChevronLeft size={14} color="#121212" />
+                        <Text style={styles.cancelEditorBtnText}>List</Text>
+                      </Pressable>
                     </View>
 
                     <View style={styles.inputGroup}>
@@ -1418,30 +1463,29 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       <Label style={styles.inputLabel}>TOOLS, STACK OR METHODS (OPTIONAL)</Label>
                       <View style={styles.addTagRow}>
                         <TextInput
-                          style={[styles.input, styles.flexInput]}
+                          style={[styles.input, styles.rowFlexInput]}
                           value={newStackTag}
                           onChangeText={setNewStackTag}
                           placeholder="e.g. Figma, Excel, React Native, SQL"
                           placeholderTextColor="#5A5D54"
                           onSubmitEditing={handleAddProjStack}
                         />
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleAddProjStack}
-                          style={styles.addTagBtn}
-                          activeOpacity={0.8}>
+                          style={styles.addTagBtn}>
                           <Plus size={14} color="#121212" />
-                          <Text style={styles.addTagBtnText}>ADD</Text>
-                        </TouchableOpacity>
+                          <Text style={styles.addTagBtnText}>Add</Text>
+                        </Pressable>
                       </View>
                       <View style={styles.chipsWrap}>
                         {projStack.map(s => (
                           <View key={s} style={styles.tagChip}>
                             <Text style={styles.tagText}>{s}</Text>
-                            <TouchableOpacity
+                            <Pressable
                               onPress={() => handleRemoveProjStack(s)}
                               accessibilityLabel={`Remove tag ${s}`}>
                               <X size={12} color="#2F4F00" />
-                            </TouchableOpacity>
+                            </Pressable>
                           </View>
                         ))}
                       </View>
@@ -1462,51 +1506,34 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <View key={idx} style={styles.bulletRow}>
                           <Text style={styles.bulletPointDot}>•</Text>
                           <Text style={styles.bulletRowText}>{b}</Text>
-                          <TouchableOpacity
+                          <Pressable
                             onPress={() => handleRemoveProjBullet(idx)}
                             style={styles.removeBulletBtn}
                             accessibilityLabel={`Delete project bullet ${idx + 1}`}>
-                            <X size={13} color="#991B1B" />
-                          </TouchableOpacity>
+                            <X size={14} color="#5A5D54" />
+                          </Pressable>
                         </View>
                       ))}
 
                       {/* Add New Bullet Input */}
                       <View style={styles.addBulletInputRow}>
                         <TextInput
-                          style={[styles.input, styles.flexInput, { minHeight: 60 }]}
+                          style={[styles.input, { minHeight: 60 }]}
                           value={newProjBulletText}
                           onChangeText={setNewProjBulletText}
                           placeholder="e.g. Achieved 12,000+ GitHub stars and adoption by 3 YC-backed production apps by designing a zero-copy Hermes bridge..."
                           placeholderTextColor="#5A5D54"
                           multiline
                         />
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleAddProjBullet}
-                          style={styles.addBulletBtn}
-                          activeOpacity={0.8}>
+                          style={styles.addBulletBtn}>
                           <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>ADD BULLET</Text>
-                        </TouchableOpacity>
+                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
+                        </Pressable>
                       </View>
                     </View>
 
-                    {/* Actions */}
-                    <View style={styles.editorActionRow}>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.editorCancelBtn}>
-                        <Text style={styles.editorCancelText}>Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleSaveProject}
-                        style={styles.editorSaveBtn}>
-                        <Check size={15} color="#121212" strokeWidth={2.5} />
-                        <Text style={styles.editorSaveText}>
-                          {editingMode.id ? 'Save Changes' : 'Add Project'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
                   </View>
                 ) : (
                   /* --- PROJECT LIST VIEW --- */
@@ -1518,15 +1545,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                           {projects.length} engineering projects showcased
                         </Body>
                       </View>
-                      <TouchableOpacity
+                      <Pressable
                         onPress={handleStartAddProject}
                         style={styles.addTagBtn}
-                        activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel="Add Featured Project">
                         <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>ADD</Text>
-                      </TouchableOpacity>
+                        <Text style={styles.addTagBtnText}>Add</Text>
+                      </Pressable>
                     </View>
 
                     {projects.length === 0 ? (
@@ -1536,12 +1562,12 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <Body style={styles.emptyStateText}>
                           Showcase open source libraries, system architectures, and core contributions.
                         </Body>
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleStartAddProject}
                           style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#121212" />
+                          <Plus size={14} color="#FFFFFF" />
                           <Text style={styles.emptyStateBtnText}>Add First Project</Text>
-                        </TouchableOpacity>
+                        </Pressable>
                       </View>
                     ) : (
                       projects.map(p => (
@@ -1588,21 +1614,21 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
 
                           {/* Bottom Actions Row: Long Edit + Compact Delete */}
                           <View style={styles.cardActionsRow}>
-                            <TouchableOpacity
+                            <Pressable
                               onPress={() => handleStartEditProject(p)}
                               style={styles.cardEditLongBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Edit ${p.name}`}>
                               <Pencil size={13} color="#121212" />
                               <Text style={styles.cardEditLongText}>Edit</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
+                            </Pressable>
+                            <Pressable
                               onPress={() => handleRemoveProject(p.id)}
                               style={styles.cardDeleteCompactBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Delete ${p.name}`}>
                               <Trash2 size={14} color="#991B1B" />
-                            </TouchableOpacity>
+                            </Pressable>
                           </View>
                         </View>
                       ))
@@ -1624,11 +1650,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       <Heading style={styles.editorTitle}>
                         {editingMode.id ? 'Edit Education' : 'Add Education'}
                       </Heading>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.cancelEditorIconBtn}>
-                        <X size={16} color="#5A5D54" />
-                      </TouchableOpacity>
+                      <Pressable
+                        onPress={handleCancelEditor}
+                        style={styles.cancelEditorBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back to list">
+                        <ChevronLeft size={14} color="#121212" />
+                        <Text style={styles.cancelEditorBtnText}>List</Text>
+                      </Pressable>
                     </View>
 
                     <View style={styles.inputGroup}>
@@ -1706,50 +1735,34 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <View key={idx} style={styles.bulletRow}>
                           <Text style={styles.bulletPointDot}>•</Text>
                           <Text style={styles.bulletRowText}>{b}</Text>
-                          <TouchableOpacity
+                          <Pressable
                             onPress={() => handleRemoveEduBullet(idx)}
                             style={styles.removeBulletBtn}
                             accessibilityLabel={`Delete bullet ${idx + 1}`}>
-                            <X size={13} color="#991B1B" />
-                          </TouchableOpacity>
+                            <X size={14} color="#5A5D54" />
+                          </Pressable>
                         </View>
                       ))}
 
                       {/* Add New Bullet Input */}
                       <View style={styles.addBulletInputRow}>
                         <TextInput
-                          style={[styles.input, styles.flexInput, { minHeight: 60 }]}
+                          style={[styles.input, { minHeight: 60 }]}
                           value={newEduBulletText}
                           onChangeText={setNewEduBulletText}
                           placeholder="e.g. Dean’s Honor List (Top 5% of class) across all 8 academic semesters..."
                           placeholderTextColor="#5A5D54"
                           multiline
                         />
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleAddEduBullet}
-                          style={styles.addBulletBtn}
-                          activeOpacity={0.8}>
+                          style={styles.addBulletBtn}>
                           <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>ADD BULLET</Text>
-                        </TouchableOpacity>
+                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
+                        </Pressable>
                       </View>
                     </View>
 
-                    <View style={styles.editorActionRow}>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.editorCancelBtn}>
-                        <Text style={styles.editorCancelText}>Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleSaveEducation}
-                        style={styles.editorSaveBtn}>
-                        <Check size={15} color="#121212" strokeWidth={2.5} />
-                        <Text style={styles.editorSaveText}>
-                          {editingMode.id ? 'Save Changes' : 'Add Education'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
                   </View>
                 ) : (
                   /* --- EDUCATION LIST VIEW --- */
@@ -1761,15 +1774,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                           {education.length} academic degrees documented
                         </Body>
                       </View>
-                      <TouchableOpacity
+                      <Pressable
                         onPress={handleStartAddEducation}
                         style={styles.addTagBtn}
-                        activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel="Add Formal Education">
                         <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>ADD</Text>
-                      </TouchableOpacity>
+                        <Text style={styles.addTagBtnText}>Add</Text>
+                      </Pressable>
                     </View>
 
                     {education.length === 0 ? (
@@ -1779,12 +1791,12 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <Body style={styles.emptyStateText}>
                           Add your university degrees, coursework, or academic credentials.
                         </Body>
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleStartAddEducation}
                           style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#121212" />
+                          <Plus size={14} color="#FFFFFF" />
                           <Text style={styles.emptyStateBtnText}>Add First Degree</Text>
-                        </TouchableOpacity>
+                        </Pressable>
                       </View>
                     ) : (
                       education.map(ed => (
@@ -1819,21 +1831,21 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
 
                           {/* Bottom Actions Row: Long Edit + Compact Delete */}
                           <View style={styles.cardActionsRow}>
-                            <TouchableOpacity
+                            <Pressable
                               onPress={() => handleStartEditEducation(ed)}
                               style={styles.cardEditLongBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Edit ${ed.degree}`}>
                               <Pencil size={13} color="#121212" />
                               <Text style={styles.cardEditLongText}>Edit</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
+                            </Pressable>
+                            <Pressable
                               onPress={() => handleRemoveEducation(ed.id)}
                               style={styles.cardDeleteCompactBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Delete ${ed.degree}`}>
                               <Trash2 size={14} color="#991B1B" />
-                            </TouchableOpacity>
+                            </Pressable>
                           </View>
                         </View>
                       ))
@@ -1855,11 +1867,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       <Heading style={styles.editorTitle}>
                         {editingMode.id ? 'Edit Leadership & Org' : 'Add Leadership & Org'}
                       </Heading>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.cancelEditorIconBtn}>
-                        <X size={16} color="#5A5D54" />
-                      </TouchableOpacity>
+                      <Pressable
+                        onPress={handleCancelEditor}
+                        style={styles.cancelEditorBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back to list">
+                        <ChevronLeft size={14} color="#121212" />
+                        <Text style={styles.cancelEditorBtnText}>List</Text>
+                      </Pressable>
                     </View>
 
                     <View style={styles.inputGroup}>
@@ -1910,32 +1925,31 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <View key={idx} style={styles.bulletRow}>
                           <Text style={styles.bulletPointDot}>•</Text>
                           <Text style={styles.bulletRowText}>{b}</Text>
-                          <TouchableOpacity
+                          <Pressable
                             onPress={() => handleRemoveOrgBullet(idx)}
                             style={styles.removeBulletBtn}
                             accessibilityLabel={`Delete bullet ${idx + 1}`}>
-                            <X size={13} color="#991B1B" />
-                          </TouchableOpacity>
+                            <X size={14} color="#5A5D54" />
+                          </Pressable>
                         </View>
                       ))}
 
                       {/* Add New Bullet Input */}
                       <View style={styles.addBulletInputRow}>
                         <TextInput
-                          style={[styles.input, styles.flexInput, { minHeight: 60 }]}
+                          style={[styles.input, { minHeight: 60 }]}
                           value={newOrgBulletText}
                           onChangeText={setNewOrgBulletText}
                           placeholder="e.g. Hosted 6 technical panel sessions on React Native Architecture with 400+ mobile devs..."
                           placeholderTextColor="#5A5D54"
                           multiline
                         />
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleAddOrgBullet}
-                          style={styles.addBulletBtn}
-                          activeOpacity={0.8}>
+                          style={styles.addBulletBtn}>
                           <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>ADD BULLET</Text>
-                        </TouchableOpacity>
+                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
+                        </Pressable>
                       </View>
                     </View>
 
@@ -1950,21 +1964,6 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       />
                     </View>
 
-                    <View style={styles.editorActionRow}>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.editorCancelBtn}>
-                        <Text style={styles.editorCancelText}>Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleSaveOrganization}
-                        style={styles.editorSaveBtn}>
-                        <Check size={15} color="#121212" strokeWidth={2.5} />
-                        <Text style={styles.editorSaveText}>
-                          {editingMode.id ? 'Save Changes' : 'Add Organization'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
                   </View>
                 ) : (
                   /* --- ORGANIZATION LIST VIEW --- */
@@ -1976,15 +1975,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                           {organizations.length} activities documented
                         </Body>
                       </View>
-                      <TouchableOpacity
+                      <Pressable
                         onPress={handleStartAddOrganization}
                         style={styles.addTagBtn}
-                        activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel="Add Leadership & Community">
                         <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>ADD</Text>
-                      </TouchableOpacity>
+                        <Text style={styles.addTagBtnText}>Add</Text>
+                      </Pressable>
                     </View>
 
                     {organizations.length === 0 ? (
@@ -1994,12 +1992,12 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <Body style={styles.emptyStateText}>
                           Document open source leadership, meetup coordination, or tech advisory roles.
                         </Body>
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleStartAddOrganization}
                           style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#121212" />
+                          <Plus size={14} color="#FFFFFF" />
                           <Text style={styles.emptyStateBtnText}>Add Leadership Role</Text>
-                        </TouchableOpacity>
+                        </Pressable>
                       </View>
                     ) : (
                       organizations.map(o => (
@@ -2028,21 +2026,21 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
 
                           {/* Bottom Actions Row: Long Edit + Compact Delete */}
                           <View style={styles.cardActionsRow}>
-                            <TouchableOpacity
+                            <Pressable
                               onPress={() => handleStartEditOrganization(o)}
                               style={styles.cardEditLongBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Edit ${o.role}`}>
                               <Pencil size={13} color="#121212" />
                               <Text style={styles.cardEditLongText}>Edit</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
+                            </Pressable>
+                            <Pressable
                               onPress={() => handleRemoveOrganization(o.id)}
                               style={styles.cardDeleteCompactBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Delete ${o.role}`}>
                               <Trash2 size={14} color="#991B1B" />
-                            </TouchableOpacity>
+                            </Pressable>
                           </View>
                         </View>
                       ))
@@ -2064,11 +2062,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       <Heading style={styles.editorTitle}>
                         {editingMode.id ? 'Edit Certification' : 'Add Certification'}
                       </Heading>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.cancelEditorIconBtn}>
-                        <X size={16} color="#5A5D54" />
-                      </TouchableOpacity>
+                      <Pressable
+                        onPress={handleCancelEditor}
+                        style={styles.cancelEditorBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Back to list">
+                        <ChevronLeft size={14} color="#121212" />
+                        <Text style={styles.cancelEditorBtnText}>List</Text>
+                      </Pressable>
                     </View>
 
                     <View style={styles.inputGroup}>
@@ -2121,21 +2122,6 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                       </View>
                     </View>
 
-                    <View style={styles.editorActionRow}>
-                      <TouchableOpacity
-                        onPress={() => setEditingMode(null)}
-                        style={styles.editorCancelBtn}>
-                        <Text style={styles.editorCancelText}>Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={handleSaveCertification}
-                        style={styles.editorSaveBtn}>
-                        <Check size={15} color="#121212" strokeWidth={2.5} />
-                        <Text style={styles.editorSaveText}>
-                          {editingMode.id ? 'Save Changes' : 'Add Certification'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
                   </View>
                 ) : (
                   /* --- CERTIFICATION LIST VIEW --- */
@@ -2147,15 +2133,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                           {certifications.length} verified credentials
                         </Body>
                       </View>
-                      <TouchableOpacity
+                      <Pressable
                         onPress={handleStartAddCertification}
                         style={styles.addTagBtn}
-                        activeOpacity={0.85}
                         accessibilityRole="button"
                         accessibilityLabel="Add Certification">
                         <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>ADD</Text>
-                      </TouchableOpacity>
+                        <Text style={styles.addTagBtnText}>Add</Text>
+                      </Pressable>
                     </View>
 
                     {certifications.length === 0 ? (
@@ -2165,12 +2150,12 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <Body style={styles.emptyStateText}>
                           Add verified industry certifications, cloud licenses, or specialized credentials.
                         </Body>
-                        <TouchableOpacity
+                        <Pressable
                           onPress={handleStartAddCertification}
                           style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#121212" />
+                          <Plus size={14} color="#FFFFFF" />
                           <Text style={styles.emptyStateBtnText}>Add First Certificate</Text>
-                        </TouchableOpacity>
+                        </Pressable>
                       </View>
                     ) : (
                       certifications.map(c => (
@@ -2192,21 +2177,21 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
 
                           {/* Bottom Actions Row: Long Edit + Compact Delete */}
                           <View style={styles.cardActionsRow}>
-                            <TouchableOpacity
+                            <Pressable
                               onPress={() => handleStartEditCertification(c)}
                               style={styles.cardEditLongBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Edit ${c.name}`}>
                               <Pencil size={13} color="#121212" />
                               <Text style={styles.cardEditLongText}>Edit</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
+                            </Pressable>
+                            <Pressable
                               onPress={() => handleRemoveCertification(c.id)}
                               style={styles.cardDeleteCompactBtn}
                               accessibilityRole="button"
                               accessibilityLabel={`Delete ${c.name}`}>
                               <Trash2 size={14} color="#991B1B" />
-                            </TouchableOpacity>
+                            </Pressable>
                           </View>
                         </View>
                       ))
@@ -2217,70 +2202,94 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
             ) : null}
           </ScrollView>
 
-          {/* Stepper Footer Controls - Only visible when not in sub-editor */}
-          {!editingMode && (
-            <View style={styles.sheetFooter}>
+          {/* Docked Bottom Footer: Item Editor Actions OR Stepper Controls */}
+          <View
+            style={[
+              styles.sheetFooter,
+              { paddingBottom: Math.max(insets.bottom + 14, 20) },
+            ]}>
+            {editingMode ? (
               <View style={styles.footerNavRow}>
-                {currentStepIndex > 0 ? (
-                  <TouchableOpacity
-                    onPress={handlePrevStep}
-                    style={styles.backBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="Previous Step">
-                    <ChevronLeft size={16} color="#121212" strokeWidth={2.2} />
-                    <Text style={styles.backBtnText}>Back</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    onPress={onClose}
-                    style={styles.cancelBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="Cancel">
-                    <Text style={styles.cancelBtnText}>Cancel</Text>
-                  </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  onPress={handleNextStep}
-                  disabled={isSaving}
-                  style={styles.nextBtn}
+                <Pressable
+                  onPress={handleCancelEditor}
+                  style={styles.editorCancelBtn}
                   accessibilityRole="button"
-                  accessibilityLabel={
-                    isLastStep
-                      ? 'Save Dossier Changes'
-                      : `Next: ${nextStep?.fullTitle}`
-                  }>
-                  {isSaving ? (
-                    <ActivityIndicator size="small" color="#121212" />
-                  ) : (
-                    <>
-                      <Text style={styles.nextBtnText}>
-                        {isLastStep
-                          ? 'Save Dossier Changes'
-                          : `Next: ${nextStep?.label}`}
-                      </Text>
-                      {isLastStep ? (
-                        <Check size={16} color="#121212" strokeWidth={2.5} />
-                      ) : (
-                        <ArrowRight size={16} color="#121212" strokeWidth={2.5} />
-                      )}
-                    </>
-                  )}
-                </TouchableOpacity>
+                  accessibilityLabel="Cancel item edit">
+                  <Text style={styles.editorCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={handleSaveCurrentEditor}
+                  style={styles.editorSaveBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={getEditorSaveLabel()}>
+                  <Check size={16} color="#FFFFFF" strokeWidth={2.5} />
+                  <Text style={styles.editorSaveText}>{getEditorSaveLabel()}</Text>
+                </Pressable>
               </View>
+            ) : (
+              <>
+                <View style={styles.footerNavRow}>
+                  {currentStepIndex > 0 ? (
+                    <Pressable
+                      onPress={handlePrevStep}
+                      style={styles.backBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Previous Step">
+                      <ChevronLeft size={16} color="#121212" strokeWidth={2.2} />
+                      <Text style={styles.backBtnText}>Back</Text>
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={onClose}
+                      style={styles.cancelBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel="Cancel">
+                      <Text style={styles.cancelBtnText}>Cancel</Text>
+                    </Pressable>
+                  )}
 
-              {!isLastStep && (
-                <TouchableOpacity
-                  onPress={handleSave}
-                  disabled={isSaving}
-                  style={styles.quickSaveBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Save all changes and close">
-                  <Text style={styles.quickSaveText}>Save & Exit</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+                  <Pressable
+                    onPress={handleNextStep}
+                    disabled={isSaving}
+                    style={styles.nextBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isLastStep
+                        ? 'Save Dossier Changes'
+                        : `Next: ${nextStep?.fullTitle}`
+                    }>
+                    {isSaving ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Text style={styles.nextBtnText}>
+                          {isLastStep
+                            ? 'Save Dossier Changes'
+                            : `Next: ${nextStep?.label}`}
+                        </Text>
+                        {isLastStep ? (
+                          <Check size={16} color="#FFFFFF" strokeWidth={2.5} />
+                        ) : (
+                          <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
+                        )}
+                      </>
+                    )}
+                  </Pressable>
+                </View>
+
+                {!isLastStep && (
+                  <Pressable
+                    onPress={handleSave}
+                    disabled={isSaving}
+                    style={styles.quickSaveBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Save all changes and close">
+                    <Text style={styles.quickSaveText}>Save & Exit</Text>
+                  </Pressable>
+                )}
+              </>
+            )}
+          </View>
         </KeyboardAvoidingView>
       </View>
     </Modal>
@@ -2290,7 +2299,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(18, 18, 18, 0.55)',
+    backgroundColor: 'rgba(18, 18, 18, 0.5)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
@@ -2354,7 +2363,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#F4F6F0',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -2380,6 +2389,10 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 20,
     paddingBottom: 12,
+  },
+  stepperProgressWrapEditing: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
   },
   stepperSegmentsRow: {
     flex: 1,
@@ -2409,7 +2422,7 @@ const styles = StyleSheet.create({
   stepperTabsContainer: {
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#F4F6F0',
+    borderBottomColor: Colors.light.border,
   },
   stepperScrollView: {
     flexGrow: 0,
@@ -2497,6 +2510,7 @@ const styles = StyleSheet.create({
   },
   modalScroll: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
   },
   scrollBody: {
     paddingHorizontal: 20,
@@ -2529,9 +2543,10 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
   },
   input: {
-    backgroundColor: '#F9FAF7',
-    borderWidth: 1.5,
-    borderColor: '#E8ECDF',
+    minHeight: 44,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
     borderRadius: Radius.sm,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -2543,11 +2558,17 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   flexInput: {
+    flexGrow: 1,
+    minWidth: 220,
+  },
+  rowFlexInput: {
     flex: 1,
+    minWidth: 0,
   },
   rowInputs: {
     flexDirection: 'row',
-    gap: 10,
+    flexWrap: 'wrap',
+    gap: 12,
   },
   addTagRow: {
     flexDirection: 'row',
@@ -2556,9 +2577,9 @@ const styles = StyleSheet.create({
   addTagBtn: {
     minHeight: 44,
     backgroundColor: '#B8F23E',
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
@@ -2576,14 +2597,14 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   tagChip: {
-    minHeight: 36,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: '#EFFCD3',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: '#B8F23E',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -2635,11 +2656,11 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
   },
   emptyStateCard: {
-    backgroundColor: '#F9FAF7',
+    backgroundColor: '#FFFFFF',
     borderRadius: Radius.md,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#D8DCCF',
+    borderColor: Colors.light.border,
     padding: 24,
     alignItems: 'center',
     gap: 8,
@@ -2658,12 +2679,10 @@ const styles = StyleSheet.create({
   },
   emptyStateBtn: {
     minHeight: 44,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#121212',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: Radius.sm,
+    backgroundColor: '#121212',
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -2671,17 +2690,18 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   emptyStateBtnText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
   },
   cardItem: {
     backgroundColor: '#FFFFFF',
     borderRadius: Radius.md,
     borderWidth: 1,
-    borderColor: '#E8ECDF',
+    borderColor: Colors.light.border,
     padding: 14,
     gap: 10,
+    boxShadow: Shadows.card,
   },
   cardItemHeadingGroup: {
     flex: 1,
@@ -2731,14 +2751,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     minHeight: 44,
-    backgroundColor: '#F4F6F0',
-    borderRadius: Radius.sm,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.border,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   cardEditLongText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#121212',
   },
@@ -2747,10 +2767,10 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FEE2E2',
-    borderRadius: Radius.sm,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: Colors.light.border,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   cardBulletsContainer: {
@@ -2783,33 +2803,41 @@ const styles = StyleSheet.create({
 
   /* --- Sub-Editor Form Styles --- */
   editorBox: {
-    backgroundColor: '#F9FAF7',
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: '#E8ECDF',
-    padding: 16,
-    gap: 12,
+    backgroundColor: '#FFFFFF',
+    gap: 14,
   },
   editorHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#E8ECDF',
-    paddingBottom: 10,
+    borderBottomColor: Colors.light.border,
+    paddingBottom: 12,
+    gap: 10,
   },
   editorTitle: {
-    fontSize: 13.5,
+    flex: 1,
+    fontSize: 15,
     fontWeight: '800',
     color: '#121212',
   },
-  cancelEditorIconBtn: {
-    minWidth: 44,
+  cancelEditorBtn: {
     minHeight: 44,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
+    gap: 4,
+    paddingHorizontal: 14,
+    borderRadius: Radius.full,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  cancelEditorBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
   },
   bulletRow: {
     flexDirection: 'row',
@@ -2817,10 +2845,10 @@ const styles = StyleSheet.create({
     gap: 8,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E8ECDF',
+    borderColor: Colors.light.border,
     borderRadius: Radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
   bulletPointDot: {
     fontSize: 12,
@@ -2831,17 +2859,17 @@ const styles = StyleSheet.create({
   },
   bulletRowText: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#121212',
-    lineHeight: 16,
+    lineHeight: 17,
   },
   removeBulletBtn: {
     minWidth: 44,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -6,
-    marginRight: -6,
+    marginTop: -8,
+    marginRight: -8,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   addBulletInputRow: {
@@ -2850,73 +2878,67 @@ const styles = StyleSheet.create({
   },
   addBulletBtn: {
     minHeight: 44,
-    backgroundColor: '#B8F23E',
+    backgroundColor: '#EFFCD3',
+    borderWidth: 1,
+    borderColor: '#98D91C',
     paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: Radius.sm,
+    paddingHorizontal: 16,
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 6,
     alignSelf: 'flex-start',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   addBulletBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#121212',
-  },
-  editorActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#E8ECDF',
-    paddingTop: 12,
+    color: '#2F4F00',
   },
   editorCancelBtn: {
-    minHeight: 44,
+    minHeight: 48,
     justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: Radius.sm,
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: Radius.full,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   editorCancelText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#5A5D54',
   },
   editorSaveBtn: {
-    minHeight: 44,
+    flex: 1,
+    minHeight: 48,
     justifyContent: 'center',
-    backgroundColor: '#B8F23E',
-    paddingVertical: 10,
+    backgroundColor: '#121212',
+    paddingVertical: 12,
     paddingHorizontal: 18,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   editorSaveText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
   },
 
   /* --- Stepper Footer --- */
   sheetFooter: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
+    paddingBottom: 20,
     borderTopWidth: 1,
-    borderTopColor: '#F4F6F0',
+    borderTopColor: Colors.light.border,
     backgroundColor: '#FFFFFF',
     gap: 8,
   },
@@ -2933,10 +2955,10 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: Radius.sm,
-    backgroundColor: '#F4F6F0',
+    borderRadius: Radius.full,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   backBtnText: {
@@ -2950,10 +2972,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 16,
-    borderRadius: Radius.sm,
-    backgroundColor: '#F4F6F0',
+    borderRadius: Radius.full,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   cancelBtnText: {
@@ -2964,10 +2986,10 @@ const styles = StyleSheet.create({
   nextBtn: {
     flex: 1,
     minHeight: 48,
-    backgroundColor: Colors.light.primary,
+    backgroundColor: '#121212',
     paddingVertical: 12,
     paddingHorizontal: 16,
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2977,7 +2999,7 @@ const styles = StyleSheet.create({
   nextBtnText: {
     fontSize: 12.5,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
     letterSpacing: 0.3,
   },
   quickSaveBtn: {

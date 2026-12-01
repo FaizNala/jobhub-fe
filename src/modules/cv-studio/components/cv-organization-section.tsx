@@ -21,7 +21,9 @@ export const CvOrganizationSection: React.FC<CvOrganizationSectionProps> = ({
           <Users2 size={15} color="#121212" />
           <Heading style={styles.sectionTitle}>Leadership & Community</Heading>
         </View>
-        <Label style={styles.countBadge}>{organizations.length} ACTIVITIES</Label>
+        <Label style={styles.countBadge}>
+          {organizations.length} {organizations.length === 1 ? 'ACTIVITY' : 'ACTIVITIES'}
+        </Label>
       </View>
 
       <View style={styles.list}>
@@ -61,7 +63,7 @@ export const CvOrganizationSection: React.FC<CvOrganizationSectionProps> = ({
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 28,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Colors, Radius } from '@/constants/theme';
@@ -11,6 +11,7 @@ interface IconButtonProps {
   backgroundColor?: string;
   accessibilityLabel: string;
   style?: ViewStyle;
+  disabled?: boolean;
 }
 
 export function IconButton({
@@ -20,6 +21,7 @@ export function IconButton({
   backgroundColor = '#FFFFFF',
   accessibilityLabel,
   style,
+  disabled = false,
 }: IconButtonProps) {
   const scale = useSharedValue(1);
 
@@ -28,6 +30,7 @@ export function IconButton({
   }));
 
   const handlePressIn = () => {
+    if (disabled) return;
     scale.value = withSpring(0.9, { damping: 15, stiffness: 350 });
   };
 
@@ -36,6 +39,7 @@ export function IconButton({
   };
 
   const handlePress = () => {
+    if (disabled) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onPress();
   };
@@ -46,9 +50,11 @@ export function IconButton({
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={handlePress}
+        disabled={disabled}
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
         accessibilityLabel={accessibilityLabel}
-        style={[
+        style={state => [
           styles.button,
           {
             width: size,
@@ -56,6 +62,14 @@ export function IconButton({
             borderRadius: Radius.full,
             backgroundColor,
           },
+          disabled && styles.disabledBtn,
+          state.pressed && !disabled && styles.pressedBtn,
+          Platform.OS === 'web' && (state as { focused?: boolean }).focused
+            ? styles.webFocusRing
+            : null,
+          Platform.OS === 'web'
+            ? ({ cursor: disabled ? 'not-allowed' : 'pointer' } as any)
+            : null,
         ]}>
         {icon}
       </Pressable>
@@ -68,6 +82,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
+  disabledBtn: {
+    opacity: 0.5,
+  },
+  pressedBtn: {
+    opacity: 0.78,
+  },
+  webFocusRing: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#121212',
+    outlineOffset: 2,
+  } as any,
 });

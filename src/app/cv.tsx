@@ -94,7 +94,7 @@ export default function CvStudioScreen() {
             </View>
 
             <View style={styles.titleRow}>
-              <Display style={styles.title}>CV STUDIO &{"\n"}BUILDER</Display>
+              <Display style={styles.title}>CV STUDIO & BUILDER</Display>
 
               <Pressable
                 onPress={() => setIsEditModalVisible(true)}
@@ -363,6 +363,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: {
+    flexShrink: 1,
     fontSize: 11,
     fontWeight: "800",
     color: "#121212",
@@ -370,17 +371,23 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "flex-end",
-    gap: 12,
+    columnGap: 12,
+    rowGap: 10,
   },
   title: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 160,
     fontSize: 26,
     lineHeight: 30,
     color: "#121212",
     fontWeight: "900",
   },
   editHeaderButton: {
+    flexShrink: 0,
     minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
@@ -390,7 +397,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: Radius.full,
     borderWidth: 1.5,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
   },
   editHeaderText: {
     fontSize: 11,
@@ -472,7 +479,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: 18,
     marginHorizontal: 20,
-    marginTop: 18,
+    marginTop: 24,
     borderWidth: 1.5,
     borderColor: Colors.light.border,
     gap: 12,

@@ -4,13 +4,14 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Check, RotateCcw, X } from 'lucide-react-native';
 import { Body, Heading, Label, Text } from '@/components/atoms/typography';
-import { Radius } from '@/constants/theme';
+import { Colors, Radius } from '@/constants/theme';
 import {
   PipelineSortOption,
   PipelineWorkplaceFilter,
@@ -46,6 +47,8 @@ export function PipelineFilterModal({
   onReset,
   onClose,
 }: PipelineFilterModalProps) {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const [draftSort, setDraftSort] = useState<PipelineSortOption>(sortBy);
   const [draftWorkplace, setDraftWorkplace] =
     useState<PipelineWorkplaceFilter>(workplaceFilter);
@@ -85,15 +88,23 @@ export function PipelineFilterModal({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      statusBarTranslucent
+      animationType={reducedMotion ? 'fade' : 'slide'}
       onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
+        <Pressable
+          style={styles.backdrop}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close sort and filter options"
+        />
 
         <View style={styles.sheetContainer}>
-          <View style={styles.sheetContent}>
+          <View
+            style={[
+              styles.sheetContent,
+              { paddingBottom: Math.max(insets.bottom + 18, 28) },
+            ]}>
             <View style={styles.headerRow}>
               <View style={styles.headerTitleCol}>
                 <Heading style={styles.sheetTitle}>Sort & Filter</Heading>
@@ -239,11 +250,11 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18, 18, 18, 0.45)',
+    backgroundColor: 'rgba(18, 18, 18, 0.5)',
   },
   sheetContainer: {
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 520,
     alignSelf: 'center',
   },
   sheetContent: {
@@ -254,7 +265,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#E2E6DC',
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 32,
+    paddingBottom: 28,
     gap: 18,
   },
   headerRow: {
@@ -286,7 +297,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#F4F6F0',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -317,7 +328,7 @@ const styles = StyleSheet.create({
   },
   optionPillDefault: {
     backgroundColor: '#F8F9F5',
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
   },
   optionPillActive: {
     backgroundColor: '#B8F23E',
@@ -340,10 +351,10 @@ const styles = StyleSheet.create({
   },
   resetButton: {
     minHeight: 48,
-    paddingHorizontal: 16,
-    borderRadius: 14,
+    paddingHorizontal: 18,
+    borderRadius: Radius.full,
     borderWidth: 1.5,
-    borderColor: '#D8DEC9',
+    borderColor: Colors.light.borderStrong,
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
@@ -359,7 +370,7 @@ const styles = StyleSheet.create({
   applyButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 14,
+    borderRadius: Radius.full,
     backgroundColor: '#121212',
     alignItems: 'center',
     justifyContent: 'center',

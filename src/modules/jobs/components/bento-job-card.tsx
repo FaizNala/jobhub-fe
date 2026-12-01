@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Pressable } from 'react-native';
+import { Platform, View, StyleSheet, Pressable } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { ArrowUpRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
@@ -43,16 +43,23 @@ export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
         onPress={handlePress}
         accessibilityRole="button"
         accessibilityLabel={`${job.title} at ${job.company}`}
-        style={[
+        style={state => [
           styles.card,
           isDarkHero ? styles.cardHero : styles.cardLight,
+          Platform.OS === 'web' && (state as { focused?: boolean }).focused
+            ? (isDarkHero ? styles.webDarkFocusRing : styles.webFocusRing)
+            : null,
+          Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}>
-        {/* Header row: Real Brand Logo + Info + Arrow Button */}
+        {/* Header row: Role Title & Company + Real Brand Logo + Arrow */}
         <View style={styles.headerRow}>
           <View style={styles.companyInfo}>
             <CompanyLogo company={job.company} size={42} />
             <View style={styles.companyTextCol}>
-              <Label style={[styles.companyName, isDarkHero && styles.textWhite]} numberOfLines={1}>
+              <Heading style={[styles.jobTitle, isDarkHero && styles.textWhite]} numberOfLines={2}>
+                {job.title}
+              </Heading>
+              <Label style={[styles.companyName, isDarkHero && styles.textMuted]} numberOfLines={1}>
                 {job.company}
               </Label>
               <Body style={[styles.locationText, isDarkHero && styles.textMuted]} numberOfLines={1}>
@@ -64,16 +71,11 @@ export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
           <View style={[styles.actionCircle, isDarkHero ? styles.actionCircleHero : styles.actionCircleLight]}>
             <ArrowUpRight
               size={18}
-              color={isDarkHero ? '#121212' : '#121212'}
+              color="#121212"
               strokeWidth={2.4}
             />
           </View>
         </View>
-
-        {/* Job Title */}
-        <Heading style={[styles.jobTitle, isDarkHero && styles.textWhite]}>
-          {job.title}
-        </Heading>
 
         {/* Tags and Salary row */}
         <View style={styles.bottomRow}>
@@ -137,9 +139,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   companyName: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#121212',
+    color: '#5A5D54',
+    marginTop: 2,
   },
   locationText: {
     fontSize: 12,
@@ -179,4 +182,16 @@ const styles = StyleSheet.create({
   textMuted: {
     color: '#A0A49B',
   },
+  webFocusRing: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#121212',
+    outlineOffset: 2,
+  } as any,
+  webDarkFocusRing: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#B8F23E',
+    outlineOffset: 2,
+  } as any,
 });

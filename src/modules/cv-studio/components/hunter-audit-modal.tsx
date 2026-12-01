@@ -8,9 +8,11 @@ import {
   View,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { X, Bot, CheckCircle2, AlertCircle, ArrowRight, Sparkles } from 'lucide-react-native';
-import { Radius } from '@/constants/theme';
+import { X, Bot, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react-native';
+import { Colors, Radius } from '@/constants/theme';
 import { DisplayText, Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CvHealthMetrics } from '../cv.types';
 
@@ -25,6 +27,9 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
   metrics,
   onClose,
 }) => {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -46,7 +51,12 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType={reducedMotion ? 'fade' : 'slide'}
+      onRequestClose={onClose}>
       <View style={styles.overlay}>
         <Pressable
           style={StyleSheet.absoluteFill}
@@ -142,7 +152,11 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
           </ScrollView>
 
           {/* Action Footer */}
-          <View style={styles.footer}>
+          <View
+            style={[
+              styles.footer,
+              { paddingBottom: Math.max(insets.bottom + 14, 20) },
+            ]}>
             <Pressable
               onPress={handleLaunchHunterChat}
               style={state => [
@@ -155,9 +169,8 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
               ]}
               accessibilityRole="button"
               accessibilityLabel="Consult Hunter in chat">
-              <Bot size={16} color="#121212" />
+              <Bot size={16} color="#FFFFFF" />
               <Label style={styles.chatButtonText}>CONSULT HUNTER IN CHAT</Label>
-              <ArrowRight size={15} color="#121212" />
             </Pressable>
           </View>
         </View>
@@ -174,7 +187,7 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     width: '100%',
-    maxWidth: 540,
+    maxWidth: 520,
     alignSelf: 'center',
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: Radius.lg,
@@ -219,7 +232,7 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: '#F4F6F0',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -362,13 +375,13 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 16,
+    paddingBottom: 20,
     borderTopWidth: 1,
     borderTopColor: '#F4F6F0',
   },
   chatButton: {
     minHeight: 48,
-    backgroundColor: '#B8F23E',
+    backgroundColor: '#121212',
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: Radius.full,
@@ -380,7 +393,7 @@ const styles = StyleSheet.create({
   chatButtonText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#121212',
+    color: '#FFFFFF',
     letterSpacing: 0.5,
   },
   pressedFade: {

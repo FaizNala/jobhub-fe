@@ -7,7 +7,8 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from 'react-native-reanimated';
 import { ArrowLeft, Bookmark, MapPin } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Colors, Radius } from '@/constants/theme';
@@ -30,6 +31,8 @@ export function JobDetailModal({
   visible,
   onClose,
 }: JobDetailModalProps) {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const { allItems, create, remove, updateStage } = usePipeline();
 
   useEffect(() => {
@@ -48,6 +51,7 @@ export function JobDetailModal({
 
   const existingItem = allItems.find(i => i.job.id === job.id);
   const isSaved = Boolean(existingItem);
+  const interviewStages = job.interviewStages ?? [];
 
   const handleApply = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -70,10 +74,10 @@ export function JobDetailModal({
   return (
     <Modal
       visible={visible}
-      animationType="slide"
+      animationType={reducedMotion ? 'fade' : 'slide'}
       presentationStyle="pageSheet"
       onRequestClose={onClose}>
-      <SafeAreaView style={styles.modalContainer}>
+      <SafeAreaView style={styles.modalContainer} edges={['top', 'left', 'right']}>
         <View style={styles.sheetWrapper}>
           {/* Navigation Bar */}
           <View style={styles.navBar}>
@@ -118,12 +122,12 @@ export function JobDetailModal({
           <ScrollView
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}>
-            {/* Company Hero Card */}
+            {/* Role & Company Hero Card */}
             <View style={styles.heroCard}>
               <CompanyLogo company={job.company} size={56} />
 
-              <Heading style={styles.companyHeading}>{job.company}</Heading>
               <Display style={styles.titleDisplay}>{job.title}</Display>
+              <Heading style={styles.companyHeading}>{job.company}</Heading>
               <View style={styles.locationContainer}>
                 <MapPin size={13} color="#5A5D54" />
                 <Body style={styles.locationDetail}>
@@ -141,19 +145,38 @@ export function JobDetailModal({
             {/* Company Interview Stages Guide Section */}
             <View style={styles.sectionHeader}>
               <Heading style={styles.sectionTitle}>Interview Stages</Heading>
-              <BadgeChip label={`${job.interviewStages.length} Stages`} variant="neutral" />
+              <BadgeChip
+                label={
+                  interviewStages.length === 1
+                    ? '1 Stage'
+                    : `${interviewStages.length} Stages`
+                }
+                variant="neutral"
+              />
             </View>
 
-            <View style={styles.stagesList}>
-              {job.interviewStages.map(stage => (
-                <StageStepCard key={stage.stageNumber} stage={stage} />
-              ))}
-            </View>
+            {interviewStages.length > 0 ? (
+              <View style={styles.stagesList}>
+                {interviewStages.map(stage => (
+                  <StageStepCard key={stage.stageNumber} stage={stage} />
+                ))}
+              </View>
+            ) : (
+              <View style={styles.emptyStagesCard}>
+                <Body style={styles.emptyStagesText}>
+                  Interview stage details have not been published yet for this role.
+                </Body>
+              </View>
+            )}
           </ScrollView>
 
           {/* Bottom CTA Bar: Only when viewed outside tracker and role has not been applied */}
           {!existingItem ? (
-            <View style={styles.bottomBar}>
+            <View
+              style={[
+                styles.bottomBar,
+                { paddingBottom: Math.max(insets.bottom + 12, 16) },
+              ]}>
               <PillButton
                 label="APPLY FOR THIS ROLE"
                 variant="dark"
@@ -207,7 +230,7 @@ const styles = StyleSheet.create({
     height: 44,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
@@ -275,6 +298,20 @@ const styles = StyleSheet.create({
   stagesList: {
     paddingHorizontal: 20,
     gap: 12,
+  },
+  emptyStagesCard: {
+    marginHorizontal: 20,
+    padding: 16,
+    borderRadius: Radius.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  emptyStagesText: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: '#5A5D54',
+    textAlign: 'center',
   },
   bottomBar: {
     paddingHorizontal: 20,

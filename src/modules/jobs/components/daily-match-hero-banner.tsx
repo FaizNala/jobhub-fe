@@ -65,7 +65,7 @@ export function DailyMatchHeroBanner({
   onInspectTopJob,
   topJob,
   count = 0,
-  topScore = 94,
+  topScore,
 }: DailyMatchHeroBannerProps) {
   const roleTitle = topJob?.title || 'Curated Match Queue';
   const companyName = topJob?.company || 'Verified Employer';
@@ -95,14 +95,15 @@ export function DailyMatchHeroBanner({
             {roleTitle}
           </Heading>
           <View style={styles.companyRow}>
-            <CompanyLogo company={companyName} size={22} />
-            <Text style={styles.companyText}>{companyName}</Text>
-            <Text style={styles.dotSeparator}>·</Text>
+            <View style={styles.companyBrandPair}>
+              <CompanyLogo company={companyName} size={22} />
+              <Text style={styles.companyText}>{companyName}</Text>
+            </View>
             <Text style={styles.locationText}>{locationLabel}</Text>
           </View>
         </View>
 
-        <HeroDarkScoreRing score={topScore} />
+        {typeof topScore === 'number' ? <HeroDarkScoreRing score={topScore} /> : null}
       </View>
 
       {/* Salary & Top Skill Tags */}
@@ -247,17 +248,19 @@ const styles = StyleSheet.create({
   companyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    columnGap: 8,
+    rowGap: 2,
     flexWrap: 'wrap',
+  },
+  companyBrandPair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   companyText: {
     fontSize: 12.5,
     fontWeight: '700',
     color: '#FFFFFF',
-  },
-  dotSeparator: {
-    fontSize: 12,
-    color: '#9CA3AF',
   },
   locationText: {
     fontSize: 12,

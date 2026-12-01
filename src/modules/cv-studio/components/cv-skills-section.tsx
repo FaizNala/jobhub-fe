@@ -13,10 +13,8 @@ export const CvSkillsSection: React.FC<CvSkillsSectionProps> = ({ skills }) => {
     <View style={styles.container}>
       <View style={styles.sectionHeader}>
         <View style={styles.sectionTitleRow}>
-          <View style={styles.iconCircle}>
-            <Cpu size={14} color="#121212" />
-          </View>
-          <Heading style={styles.sectionTitle}>TECHNICAL INVENTORY</Heading>
+          <Cpu size={15} color="#121212" />
+          <Heading style={styles.sectionTitle}>Technical Inventory</Heading>
         </View>
         <Label style={styles.countBadge}>{skills.length} VERIFIED</Label>
       </View>
@@ -51,7 +49,7 @@ export const CvSkillsSection: React.FC<CvSkillsSectionProps> = ({ skills }) => {
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 20,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -75,13 +73,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontWeight: '800',
     color: '#121212',
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
   },
   countBadge: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     color: '#5A5D54',
     letterSpacing: 0.5,

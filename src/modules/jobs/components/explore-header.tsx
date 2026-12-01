@@ -46,6 +46,7 @@ const styles = StyleSheet.create({
   },
   userInfo: {
     flex: 1,
+    minWidth: 0,
     gap: 1,
   },
   greetingText: {

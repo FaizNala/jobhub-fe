@@ -4,15 +4,16 @@ import {
   View,
   StyleSheet,
   Pressable,
-  TouchableWithoutFeedback,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check, Trash2 } from 'lucide-react-native';
 import { PipelineItem, PipelineStage } from '../pipeline.types';
 import { Heading, Body, Label, TextInput } from '@/components/atoms/typography';
-import { Radius } from '@/constants/theme';
+import { Colors, Radius } from '@/constants/theme';
 
 interface PipelineStageModalProps {
   item: PipelineItem | null;
@@ -39,6 +40,8 @@ export function PipelineStageModal({
   onAddNote,
   onRemove,
 }: PipelineStageModalProps) {
+  const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const [selectedStage, setSelectedStage] = useState<PipelineStage>('shortlisted');
   const [noteText, setNoteText] = useState('');
 
@@ -89,17 +92,25 @@ export function PipelineStageModal({
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      statusBarTranslucent
+      animationType={reducedMotion ? 'fade' : 'slide'}
       onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <TouchableWithoutFeedback onPress={onClose}>
-          <View style={styles.backdrop} />
-        </TouchableWithoutFeedback>
+        <Pressable
+          style={styles.backdrop}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close stage update modal"
+        />
 
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.sheetContainer}>
-          <View style={styles.sheetContent}>
+          <View
+            style={[
+              styles.sheetContent,
+              { paddingBottom: Math.max(insets.bottom + 18, 28) },
+            ]}>
             {/* Header */}
             <View style={styles.headerRow}>
               <View style={styles.headerTitleCol}>
@@ -229,11 +240,11 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18, 18, 18, 0.45)',
+    backgroundColor: 'rgba(18, 18, 18, 0.5)',
   },
   sheetContainer: {
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 520,
     alignSelf: 'center',
   },
   sheetContent: {
@@ -244,7 +255,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#E2E6DC',
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 36,
+    paddingBottom: 28,
     gap: 16,
   },
   headerRow: {
@@ -277,7 +288,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E8ECDF',
+    borderColor: Colors.light.borderStrong,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   stagesSection: {
@@ -308,7 +319,7 @@ const styles = StyleSheet.create({
   },
   stagePillInactive: {
     backgroundColor: '#F8F9F5',
-    borderColor: '#E8ECDF',
+    borderColor: Colors.light.borderStrong,
   },
   stagePillPressed: {
     opacity: 0.85,
@@ -335,7 +346,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8F9F5',
     borderRadius: Radius.md,
     borderWidth: 1.5,
-    borderColor: '#E8ECDF',
+    borderColor: Colors.light.borderStrong,
     paddingHorizontal: 14,
     fontSize: 13,
     color: '#121212',

@@ -19,7 +19,9 @@ import { Body, Heading, Label } from '@/components/atoms/typography';
 import { useCandidateProfile, useCvHealth } from '@/modules/cv-studio';
 import { usePipeline } from '@/modules/pipeline';
 import {
+  buildJobMatchScoreMap,
   CareerPulseCard,
+  computeJobMatchScore,
   DailyMatchHeroBanner,
   DailyMatchModal,
   DossierReadinessCard,
@@ -58,6 +60,8 @@ export default function HomeScreen() {
 
   const candidateName = profile?.fullName || 'Candidate';
   const topJob = jobs[0];
+  const topScore = computeJobMatchScore(topJob, profile);
+  const matchScores = buildJobMatchScoreMap(jobs, profile);
   const scoutedCount = countsByStage.scouted ?? 0;
   const nextInterviewItem = allItems.find(item => item.stage === 'interviewing');
 
@@ -121,7 +125,7 @@ export default function HomeScreen() {
                 <DailyMatchHeroBanner
                   topJob={topJob}
                   count={jobs.length}
-                  topScore={94}
+                  topScore={topScore}
                   onInspectTopJob={() => setActiveJob(topJob)}
                   onOpenDeck={() => setIsDailyMatchVisible(true)}
                 />
@@ -178,6 +182,7 @@ export default function HomeScreen() {
         visible={isDailyMatchVisible}
         onClose={() => setIsDailyMatchVisible(false)}
         jobs={jobs}
+        matchScores={matchScores}
       />
 
       {/* 4. Single Job Detail Modal */}

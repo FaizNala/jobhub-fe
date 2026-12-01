@@ -87,6 +87,13 @@ export function HunterChatView() {
     createNewSession();
   };
 
+  const lastMessage = messages[messages.length - 1];
+  const hasInlinePromptsOnLastMsg = Boolean(
+    lastMessage?.role === 'agent' &&
+      lastMessage?.suggestedPrompts &&
+      lastMessage.suggestedPrompts.length > 0
+  );
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" />
@@ -222,7 +229,7 @@ export function HunterChatView() {
             onChangeText={setInputText}
             onSend={handleSend}
             isHunting={isHunting}
-            suggestedPrompts={suggestedPrompts}
+            suggestedPrompts={hasInlinePromptsOnLastMsg ? [] : suggestedPrompts}
             onSelectPrompt={handleSelectPrompt}
           />
         </View>
@@ -274,7 +281,7 @@ const styles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: Radius.sm,
+    borderRadius: Radius.full,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   headerIconButtonPressed: {

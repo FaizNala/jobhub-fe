@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
+import { Code2 } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 
@@ -15,9 +16,12 @@ export const CvSkillsCategorizedSection: React.FC<CvSkillsCategorizedSectionProp
   return (
     <View style={styles.container}>
       <View style={styles.sectionHeader}>
-        <Heading style={styles.sectionTitle}>Skills & Competencies</Heading>
+        <View style={styles.titleRow}>
+          <Code2 size={15} color="#121212" />
+          <Heading style={styles.sectionTitle}>Skills & Competencies</Heading>
+        </View>
         <Label style={styles.totalBadge}>
-          {hardSkills.length + softSkills.length} Skills
+          {hardSkills.length + softSkills.length} SKILLS
         </Label>
       </View>
 
@@ -55,13 +59,18 @@ export const CvSkillsCategorizedSection: React.FC<CvSkillsCategorizedSectionProp
 const styles = StyleSheet.create({
   container: {
     paddingHorizontal: 20,
-    marginTop: 32,
+    marginTop: 24,
   },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   sectionTitle: {
     fontSize: 13.5,
@@ -70,9 +79,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   totalBadge: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '700',
     color: '#5A5D54',
+    letterSpacing: 0.5,
   },
   card: {
     backgroundColor: '#FFFFFF',
