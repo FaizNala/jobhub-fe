@@ -101,14 +101,12 @@ interface PipelineCardProps {
   item: PipelineItem;
   onViewDetail: (job: Job) => void;
   onManageStage: (item: PipelineItem) => void;
-  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function PipelineCard({
   item,
   onViewDetail,
   onManageStage,
-  containerStyle,
 }: PipelineCardProps) {
   const { job, stage } = item;
 
@@ -144,7 +142,7 @@ export function PipelineCard({
   const stageMeta = getStageMeta(stage);
 
   return (
-    <View style={[styles.cardContainer, containerStyle]}>
+    <View style={styles.cardContainer}>
       {/* Clickable Header & Milestones to View Detail */}
       <Pressable
         onPress={handleCardPress}
@@ -264,64 +262,68 @@ const styles = StyleSheet.create({
     ...SurfacePresets.cardInteractive,
     borderRadius: Radius.md,
     padding: 16,
-    marginHorizontal: 20,
-    marginBottom: 12,
     gap: 12,
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
   },
   cardBodyPressable: {
     gap: 10,
+    flex: 1,
   },
   cardPressed: {
     opacity: 0.9,
   },
   topRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
     gap: 8,
   },
   headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 12,
     flex: 1,
+    minWidth: 0,
   },
   titleColumn: {
     flex: 1,
+    minWidth: 0,
   },
   jobTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#121212',
+    fontWeight: "700",
+    color: "#121212",
     lineHeight: 19,
   },
   companyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     columnGap: 8,
     rowGap: 2,
     marginTop: 2,
-    flexWrap: 'wrap',
+    flexWrap: "wrap",
   },
   companyName: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#5A5D54',
+    fontWeight: "600",
+    color: "#5A5D54",
   },
   locationInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 4,
     flexShrink: 1,
   },
   locationText: {
     fontSize: 11,
-    color: '#5A5D54',
+    color: "#5A5D54",
   },
   salaryText: {
     fontSize: 12.5,
-    fontWeight: '700',
-    color: '#121212',
+    fontWeight: "700",
+    color: "#121212",
     marginTop: 3,
   },
   stageBadge: {
@@ -329,17 +331,18 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: Radius.full,
     borderWidth: 1,
-    alignSelf: 'flex-start',
+    alignSelf: "flex-start",
+    flexShrink: 0,
   },
   stageBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 0.6,
   },
   milestoneRow: {
     ...SurfacePresets.inset,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -347,78 +350,79 @@ const styles = StyleSheet.create({
   },
   milestoneText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#2F4F00',
+    fontWeight: "600",
+    color: "#2F4F00",
   },
   milestoneTextMuted: {
     fontSize: 12,
-    color: '#5A5D54',
+    color: "#5A5D54",
   },
   noteSnippetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     paddingHorizontal: 2,
   },
   noteSnippetText: {
     fontSize: 12,
-    color: '#5A5D54',
-    fontStyle: 'italic',
+    color: "#5A5D54",
+    fontStyle: "italic",
     flex: 1,
   },
   cardFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
     borderTopWidth: 1,
-    borderTopColor: '#F0F3E9',
+    borderTopColor: "#F0F3E9",
     paddingTop: 12,
+    marginTop: "auto",
   },
   matchScoreWheelGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
   },
   scoreTextGroup: {
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   scoreLabelText: {
     fontSize: 10,
-    fontWeight: '800',
-    color: '#121212',
+    fontWeight: "800",
+    color: "#121212",
     letterSpacing: 0.5,
   },
   scoreSublabelText: {
     fontSize: 9.5,
-    fontWeight: '700',
+    fontWeight: "700",
     marginTop: 1,
   },
   wheelScoreText: {
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: -0.4,
   },
   advanceButton: {
     ...ControlPresets.secondaryOutline,
     minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     paddingHorizontal: 14,
   },
   advanceButtonPressed: {
-    backgroundColor: '#F4F6F0',
+    backgroundColor: "#F4F6F0",
   },
   advanceButtonText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: "800",
     letterSpacing: 0.6,
-    color: '#121212',
+    color: "#121212",
   },
   webFocusRing: {
     outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
+    outlineStyle: "solid",
+    outlineColor: "#121212",
     outlineOffset: 2,
   } as any,
 });

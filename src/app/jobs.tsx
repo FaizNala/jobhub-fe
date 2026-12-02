@@ -31,6 +31,8 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  StyleProp,
+  ViewStyle,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -57,7 +59,8 @@ const STAGE_LABELS: Record<string, string> = {
 
 export default function JobsScreen() {
   const { width } = useWindowDimensions();
-  const isWideGrid = width >= 860;
+  const isTablet = width >= 640;
+  const isDesktop = width >= 1024;
   const dockClearance = useDockClearance();
 
   const {
@@ -136,11 +139,11 @@ export default function JobsScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: dockClearance }}
+        contentContainerStyle={{ paddingBottom: dockClearance + 24 }}
       >
-        <View style={[styles.pageColumn, isWideGrid && styles.pageColumnWide]}>
+        <View style={[styles.pageColumn, isDesktop && styles.pageColumnDesktop, isTablet && !isDesktop && styles.pageColumnTablet]}>
           {/* Header Section */}
-          <View style={styles.header}>
+          <View style={[styles.header, isDesktop ? styles.headerDesktop : isTablet ? styles.headerTablet : styles.headerMobile]}>
             <View style={styles.badgeRow}>
               <View style={styles.iconCircle}>
                 <Briefcase size={15} color="#121212" strokeWidth={2.2} />
@@ -259,16 +262,23 @@ export default function JobsScreen() {
               </Pressable>
             </View>
           ) : visibleItems.length > 0 ? (
-            <View style={isWideGrid ? styles.cardsGrid : undefined}>
-              {visibleItems.map((item) => (
-                <PipelineCard
-                  key={item.id}
-                  item={item}
-                  onViewDetail={(j) => setDetailJob(j)}
-                  onManageStage={(i) => setManagingItem(i)}
-                  containerStyle={isWideGrid ? styles.cardGridItem : undefined}
-                />
-              ))}
+            <View style={styles.cardsGrid}>
+              {visibleItems.map((item) => {
+                const cardStyle: StyleProp<ViewStyle> = isDesktop
+                  ? { flex: 1, minWidth: 320 }
+                  : isTablet
+                    ? { flex: 1, minWidth: 320 }
+                    : { width: "100%" };
+                return (
+                  <View key={item.id} style={cardStyle}>
+                    <PipelineCard
+                      item={item}
+                      onViewDetail={(j) => setDetailJob(j)}
+                      onManageStage={(i) => setManagingItem(i)}
+                    />
+                  </View>
+                );
+              })}
             </View>
           ) : (
             <PipelineEmptyState
@@ -322,30 +332,39 @@ const styles = StyleSheet.create({
   },
   pageColumn: {
     width: "100%",
-    maxWidth: Layout.maxWidthContent,
+    maxWidth: 1200,
     alignSelf: "center",
+    paddingHorizontal: 16,
   },
-  pageColumnWide: {
-    maxWidth: Layout.maxWidthWide,
-    paddingHorizontal: 12,
+  pageColumnTablet: {
+    paddingHorizontal: 24,
+  },
+  pageColumnDesktop: {
+    paddingHorizontal: 32,
   },
   cardsGrid: {
+    display: "flex",
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: 20,
-    gap: 12,
+    gap: 16,
+    paddingHorizontal: 0,
   },
   cardGridItem: {
-    width: "48.8%",
-    flexGrow: 1,
-    marginHorizontal: 0,
-    marginBottom: 0,
+    flex: 1,
+    minWidth: 320,
   },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 14,
+    paddingVertical: 14,
     gap: 10,
+  },
+  headerMobile: {
+    paddingVertical: 12,
+  },
+  headerTablet: {
+    paddingVertical: 14,
+  },
+  headerDesktop: {
+    paddingVertical: 16,
   },
   badgeRow: {
     flexDirection: "row",
@@ -424,7 +443,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
     marginTop: 20,
     marginBottom: 10,
     gap: 8,

@@ -77,19 +77,32 @@ export function PipelineStageTabs({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     gap: 8,
-    paddingVertical: 4,
+    ...(Platform.OS === "web"
+      ? ({
+          display: "flex",
+          overflowX: "auto",
+          overflowY: "hidden",
+          scrollBehavior: "smooth",
+          WebkitOverflowScrolling: "touch",
+          scrollbarWidth: "none",
+          msOverflowStyle: "none",
+        } as any)
+      : {}),
   },
   pill: {
     minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: Radius.full,
     borderWidth: 1,
+    flexShrink: 0,
+    ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as any) : {}),
   },
   pillDefault: {
     ...ControlPresets.tabDefault,
@@ -102,44 +115,44 @@ const styles = StyleSheet.create({
   },
   pillText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: "700",
     letterSpacing: -0.2,
   },
   textDefault: {
     color: Colors.light.text,
   },
   textSelected: {
-    color: '#121212',
+    color: "#121212",
   },
   badge: {
     minWidth: 20,
     height: 20,
     borderRadius: 10,
     paddingHorizontal: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: "center",
+    justifyContent: "center",
   },
   badgeDefault: {
-    backgroundColor: '#EFF3E8',
+    backgroundColor: "#EFF3E8",
   },
   badgeSelected: {
-    backgroundColor: '#121212',
+    backgroundColor: "#121212",
   },
   badgeText: {
     fontSize: 10.5,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
   badgeTextDefault: {
-    color: '#5A5D54',
+    color: "#5A5D54",
   },
   badgeTextSelected: {
     color: Colors.light.primary,
   },
   webFocusRing: {
     outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
+    outlineStyle: "solid",
+    outlineColor: "#121212",
     outlineOffset: 2,
   } as any,
 });

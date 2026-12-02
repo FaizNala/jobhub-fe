@@ -33,6 +33,10 @@ import { CandidateAvatar } from '@/components/atoms/candidate-avatar';
 import { ProfileEditModal, useCandidateProfile } from '@/modules/cv-studio';
 import { useAuth } from '@/modules/auth';
 import { usePipeline } from '@/modules/pipeline';
+import { useIntegrationsContext } from '@/contexts/IntegrationsContext';
+import { IntegrationCard } from '@/components/molecules/IntegrationCard';
+import { IntegrationSheet } from '@/components/molecules/IntegrationSheet';
+import { IntegrationSkeleton } from '@/components/molecules/IntegrationSkeleton';
 
 export default function ProfileScreen() {
   const { width } = useWindowDimensions();
@@ -46,10 +50,19 @@ export default function ProfileScreen() {
     isLoading: isPipelineLoading,
     error: pipelineError,
   } = usePipeline();
+  const {
+    integrations,
+    isLoading: isIntegrationsLoading,
+    connect,
+    disconnect,
+    sync,
+  } = useIntegrationsContext();
 
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [selectedIntegration, setSelectedIntegration] = useState<any>(null);
+  const [isSheetVisible, setIsSheetVisible] = useState(false);
 
   const handleSignOut = async () => {
     if (isSigningOut) return;
@@ -352,6 +365,76 @@ export default function ProfileScreen() {
                 </View>
               </View>
 
+              {/* Section: Connected Integrations */}
+              <View style={styles.section}>
+                <View style={styles.sectionHeader}>
+                  <Heading style={styles.sectionTitle}>
+                    Integrations · {integrations.filter(i => i.status === 'connected').length}
+                  </Heading>
+                  <Pressable
+                    onPress={() => router.push('/integrations' as any)}
+                    style={state => [
+                      styles.viewTrackerBtn,
+                      state.pressed && styles.pressedFade,
+                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                        ? styles.webFocusRing
+                        : null,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Manage all integrations">
+                    <Body style={styles.viewTrackerLink}>Manage all</Body>
+                  </Pressable>
+                </View>
+
+                {isIntegrationsLoading ? (
+                  <View style={styles.integrationsGrid}>
+                    {[1, 2].map(idx => (
+                      <IntegrationSkeleton key={idx} />
+                    ))}
+                  </View>
+                ) : integrations.filter(i => i.status === 'connected').length > 0 ? (
+                  <View style={styles.integrationsGrid}>
+                    {integrations
+                      .filter(i => i.status === 'connected')
+                      .map(integration => (
+                        <IntegrationCard
+                          key={integration.id}
+                          integration={integration}
+                          onPress={() => {
+                            setSelectedIntegration(integration);
+                            setIsSheetVisible(true);
+                          }}
+                          onSync={(id: string) => sync(id as any)}
+                          onDisconnect={(id: string) => disconnect(id as any)}
+                        />
+                      ))}
+                  </View>
+                ) : (
+                  <View style={styles.emptyStateCard}>
+                    <View style={styles.emptyStateIcon}>
+                      <FileText size={28} color="#5A5D54" />
+                    </View>
+                    <Heading style={styles.emptyStateTitle}>No apps connected yet</Heading>
+                    <Body style={styles.emptyStateBody}>
+                      Connect your favorite tools to sync data and automate your job search.
+                    </Body>
+                    <Pressable
+                      onPress={() => router.push('/integrations' as any)}
+                      style={state => [
+                        styles.emptyStateButton,
+                        state.pressed && styles.emptyStateButtonPressed,
+                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                          ? styles.webFocusRing
+                          : null,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Connect an app">
+                      <Label style={styles.emptyStateButtonText}>Connect an app</Label>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+
               {/* Section: Career Preparation & Tools */}
               <View style={styles.section}>
                 <View style={styles.sectionHeader}>
@@ -456,6 +539,27 @@ export default function ProfileScreen() {
           await updateProfile(dto);
         }}
       />
+
+      {/* Integration Sheet */}
+      {selectedIntegration && (
+        <IntegrationSheet
+          integration={selectedIntegration}
+          visible={isSheetVisible}
+          onClose={() => setIsSheetVisible(false)}
+          onConnect={async () => {
+            await connect(selectedIntegration.id);
+          }}
+          onDisconnect={async () => {
+            await disconnect(selectedIntegration.id);
+          }}
+          onToggleFeature={async () => {
+            // No-op for profile view
+          }}
+          isConnecting={false}
+          isDisconnecting={false}
+          isSyncing={null}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -849,6 +953,57 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: '#5A5D54',
     lineHeight: 16,
+  },
+  integrationsGrid: {
+    gap: 10,
+  },
+  emptyStateCard: {
+    ...SurfacePresets.cardStatic,
+    borderRadius: Radius.md,
+    padding: 24,
+    alignItems: 'center',
+    gap: 12,
+  },
+  emptyStateIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: Radius.full,
+    backgroundColor: '#F4F6F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyStateTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#121212',
+    textAlign: 'center',
+  },
+  emptyStateBody: {
+    fontSize: 13,
+    color: '#5A5D54',
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  emptyStateButton: {
+    minHeight: 44,
+    minWidth: 140,
+    marginTop: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E6DC',
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  emptyStateButtonPressed: {
+    backgroundColor: '#F4F6F0',
+  },
+  emptyStateButtonText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#121212',
+    letterSpacing: 0.3,
   },
   signOutSection: {
     paddingHorizontal: 20,
