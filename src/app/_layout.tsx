@@ -26,6 +26,7 @@ import { NetworkListener } from '@/modules/network';
 import { NetworkErrorModal, OfflineAmbientBanner } from '@/components/organisms/network-error-modal';
 import { InteractiveSplashScreen } from '@/components/organisms/interactive-splash-screen';
 import { HYDRATION_FAILSAFE_MS, useOnboardingStore } from '@/modules/onboarding';
+import { IntegrationsProvider } from '@/contexts/IntegrationsContext';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -35,6 +36,7 @@ const DOCK_EXCLUDED_ROUTES = [
   '/auth',
   '/onboarding',
   '/setup-profile',
+  '/integrations',
 ] as const;
 
 export default function RootLayout() {
@@ -101,38 +103,41 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
       <ThemeProvider value={DefaultTheme}>
-        <View style={styles.rootContainer}>
-          <NetworkListener />
-          <OfflineAmbientBanner />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: Colors.light.background },
-              animation: 'none',
-            }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="jobs" />
-            <Stack.Screen name="agent" />
-            <Stack.Screen name="cv" />
-            <Stack.Screen name="profile" />
-            <Stack.Screen name="explore" />
-            <Stack.Screen name="login" />
-            <Stack.Screen name="register" />
-            <Stack.Screen name="onboarding" />
-            <Stack.Screen name="setup-profile" />
-            <Stack.Screen name="auth" />
-          </Stack>
-          {!isExcludedFromDock && <FloatingDock />}
-          <NetworkErrorModal />
+        <IntegrationsProvider>
+          <View style={styles.rootContainer}>
+            <NetworkListener />
+            <OfflineAmbientBanner />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: Colors.light.background },
+                animation: 'none',
+              }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="jobs" />
+              <Stack.Screen name="agent" />
+              <Stack.Screen name="cv" />
+              <Stack.Screen name="profile" />
+              <Stack.Screen name="integrations" />
+              <Stack.Screen name="explore" />
+              <Stack.Screen name="login" />
+              <Stack.Screen name="register" />
+              <Stack.Screen name="onboarding" />
+              <Stack.Screen name="setup-profile" />
+              <Stack.Screen name="auth" />
+            </Stack>
+            {!isExcludedFromDock && <FloatingDock />}
+            <NetworkErrorModal />
 
-          {/* Minimalist Splash Screen with Zero-Flicker Gatekeeper */}
-          {isSplashActive && (
-            <InteractiveSplashScreen
-              isReady={isHydrated && areFontsReady}
-              onFinish={() => setIsSplashActive(false)}
-            />
-          )}
-        </View>
+            {/* Minimalist Splash Screen with Zero-Flicker Gatekeeper */}
+            {isSplashActive && (
+              <InteractiveSplashScreen
+                isReady={isHydrated && areFontsReady}
+                onFinish={() => setIsSplashActive(false)}
+              />
+            )}
+          </View>
+        </IntegrationsProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
   );
