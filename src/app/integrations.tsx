@@ -257,7 +257,10 @@ export default function IntegrationsScreen() {
                       <Heading style={styles.sectionTitle}>
                         {`Connected · ${grouped.connected.length}`}
                       </Heading>
-                      <View style={styles.grid}>
+                      <View style={[
+                        styles.grid,
+                        (isTablet || isDesktop) && styles.gridTablet,
+                      ]}>
                         {grouped.connected.map(integration => (
                           <View
                             key={integration.id}
@@ -290,7 +293,10 @@ export default function IntegrationsScreen() {
                       <Heading style={styles.sectionTitle}>
                         {`Needs attention · ${grouped.needsAttention.length}`}
                       </Heading>
-                      <View style={styles.grid}>
+                      <View style={[
+                        styles.grid,
+                        (isTablet || isDesktop) && styles.gridTablet,
+                      ]}>
                         {grouped.needsAttention.map(integration => (
                           <View
                             key={integration.id}
@@ -318,7 +324,10 @@ export default function IntegrationsScreen() {
                       <Heading style={styles.sectionTitle}>
                         {`Available · ${grouped.available.length}`}
                       </Heading>
-                      <View style={styles.grid}>
+                      <View style={[
+                        styles.grid,
+                        (isTablet || isDesktop) && styles.gridTablet,
+                      ]}>
                         {grouped.available.map(integration => (
                           <View
                             key={integration.id}
@@ -346,7 +355,10 @@ export default function IntegrationsScreen() {
                       <Heading style={styles.sectionTitle}>
                         {`Coming soon · ${grouped.soon.length}`}
                       </Heading>
-                      <View style={styles.grid}>
+                      <View style={[
+                        styles.grid,
+                        (isTablet || isDesktop) && styles.gridTablet,
+                      ]}>
                         {grouped.soon.map(integration => (
                           <View
                             key={integration.id}
@@ -371,7 +383,10 @@ export default function IntegrationsScreen() {
 
               {/* Show flat list for other tabs */}
               {activeTab !== 'all' ? (
-                <View style={styles.grid}>
+                <View style={[
+                  styles.grid,
+                  (isTablet || isDesktop) && styles.gridTablet,
+                ]}>
                   {filteredIntegrations.map(integration => (
                     <View
                       key={integration.id}
@@ -599,14 +614,27 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web'
       ? ({
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(calc(50% - 6px), 1fr))',
+          gridTemplateColumns: '1fr',
           gap: 12,
         } as any)
       : {}),
   },
+  gridTablet: {
+    ...(Platform.OS === 'web'
+      ? ({
+          gridTemplateColumns: 'repeat(2, 1fr)',
+        } as any)
+      : {}),
+  },
+  gridDesktop: {
+    ...(Platform.OS === 'web'
+      ? ({
+          gridTemplateColumns: 'repeat(2, 1fr)',
+        } as any)
+      : {}),
+  },
   cardWrapper: {
-    flexBasis: 'calc(50% - 6px)',
-    flexGrow: 1,
+    flexBasis: '100%',
     minWidth: 0,
     ...(Platform.OS === 'web'
       ? { flexBasis: 'auto' }

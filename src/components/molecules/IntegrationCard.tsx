@@ -118,8 +118,7 @@ export function IntegrationCard({
           <View style={styles.textContent}>
             <Heading style={styles.name}>{integration.name}</Heading>
             <Body
-              style={styles.description}
-              numberOfLines={2}>
+              style={styles.description}>
               {integration.description}
             </Body>
             {lastSyncedText && (
