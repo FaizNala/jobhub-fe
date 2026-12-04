@@ -133,6 +133,15 @@ export default function JobsScreen() {
     setWorkplaceFilter("all");
   };
 
+  const desktopCardWidth =
+    Platform.OS !== "web" && isDesktop
+      ? Math.floor((Math.min(width, 1200) - 64 - 32) / 3)
+      : undefined;
+  const tabletCardWidth =
+    Platform.OS !== "web" && isTablet && !isDesktop
+      ? Math.floor((width - 48 - 16) / 2)
+      : undefined;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
@@ -262,13 +271,28 @@ export default function JobsScreen() {
               </Pressable>
             </View>
           ) : visibleItems.length > 0 ? (
-            <View style={styles.cardsGrid}>
+            <View
+              style={[
+                styles.cardsGrid,
+                isDesktop
+                  ? styles.cardsGridDesktop
+                  : isTablet
+                    ? styles.cardsGridTablet
+                    : null,
+              ]}
+            >
               {visibleItems.map((item) => {
                 const cardStyle: StyleProp<ViewStyle> = isDesktop
-                  ? { flex: 1, minWidth: 320 }
+                  ? [
+                      styles.cardGridItemDesktop,
+                      desktopCardWidth ? { width: desktopCardWidth } : null,
+                    ]
                   : isTablet
-                    ? { flex: 1, minWidth: 320 }
-                    : { width: "100%" };
+                    ? [
+                        styles.cardGridItemTablet,
+                        tabletCardWidth ? { width: tabletCardWidth } : null,
+                      ]
+                    : styles.cardGridItemMobile;
                 return (
                   <View key={item.id} style={cardStyle}>
                     <PipelineCard
@@ -349,9 +373,36 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingHorizontal: 0,
   },
-  cardGridItem: {
-    flex: 1,
-    minWidth: 320,
+  cardsGridTablet: {
+    ...(Platform.OS === "web"
+      ? ({
+          display: "grid",
+          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+          gap: 16,
+        } as any)
+      : null),
+  },
+  cardsGridDesktop: {
+    ...(Platform.OS === "web"
+      ? ({
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: 16,
+        } as any)
+      : null),
+  },
+  cardGridItemMobile: {
+    width: "100%",
+  },
+  cardGridItemTablet: {
+    width: "100%",
+    minWidth: 0,
+    minHeight: 260,
+  },
+  cardGridItemDesktop: {
+    width: "100%",
+    minWidth: 0,
+    minHeight: 260,
   },
   header: {
     paddingVertical: 14,
