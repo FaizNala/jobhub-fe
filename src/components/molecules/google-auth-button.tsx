@@ -41,7 +41,8 @@ function getGoogleClientConfig() {
 
 function GoogleMark() {
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" accessibilityElementsHidden>
+    <View accessibilityElementsHidden>
+      <Svg width={18} height={18} viewBox="0 0 24 24">
       <Path
         fill="#4285F4"
         d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97Z"
@@ -58,7 +59,8 @@ function GoogleMark() {
         fill="#EA4335"
         d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.02 2.86 1.01 7.01l3.995 3.14C5.99 7.2 8.75 4.75 12 4.75Z"
       />
-    </Svg>
+      </Svg>
+    </View>
   );
 }
 

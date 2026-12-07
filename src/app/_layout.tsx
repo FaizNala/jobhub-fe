@@ -63,7 +63,7 @@ export default function RootLayout() {
   const isHydrated = useOnboardingStore((state) => state.isHydrated);
   const hasCompletedWalkthrough = useOnboardingStore((state) => state.hasCompletedWalkthrough);
   const setHydrated = useOnboardingStore((state) => state.setHydrated);
-  const { isAuthenticated, isHydrated: isAuthHydrated } = useAuth();
+  const { isAuthenticated, isHydrated: isAuthHydrated, needsProfileSetup } = useAuth();
   const isBootReady = isHydrated && isAuthHydrated;
 
   const [isSplashActive, setIsSplashActive] = useState(true);
@@ -135,7 +135,9 @@ export default function RootLayout() {
                 <Stack.Screen name="onboarding" />
               </Stack.Protected>
 
-              <Stack.Protected guard={!isBootReady || !isAuthenticated} redirectTo="/">
+              <Stack.Protected
+                guard={!isBootReady || !isAuthenticated}
+                redirectTo={needsProfileSetup ? '/setup-profile' : '/'}>
                 <Stack.Screen name="login" />
                 <Stack.Screen name="register" />
                 <Stack.Screen name="auth" />

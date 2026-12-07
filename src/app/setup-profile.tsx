@@ -19,6 +19,7 @@ import {
   CandidateProfile,
   useOnboardingStore,
 } from '@/modules/onboarding';
+import { useAuthStore } from '@/modules/auth';
 import { cvService } from '@/modules/cv-studio';
 
 interface ChipOptionProps {
@@ -192,6 +193,7 @@ export default function SetupProfileScreen() {
     } catch {
       // Local onboarding store already persisted; avoid blocking workspace entry when offline
     } finally {
+      useAuthStore.getState().clearProfileSetupNeeded();
       setIsSaving(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/');
@@ -210,6 +212,7 @@ export default function SetupProfileScreen() {
   const handleSkipSetup = () => {
     if (isSaving) return;
     Haptics.selectionAsync().catch(() => {});
+    useAuthStore.getState().clearProfileSetupNeeded();
     router.replace('/');
   };
 

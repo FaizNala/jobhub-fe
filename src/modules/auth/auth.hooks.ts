@@ -10,6 +10,7 @@ export function useAuth() {
       isAuthenticated: Boolean(state.user),
       isHydrated: state.isHydrated,
       isLoading: state.isLoading,
+      needsProfileSetup: state.needsProfileSetup,
       error: state.error,
       login: state.login,
       register: state.register,

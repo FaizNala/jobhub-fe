@@ -24,6 +24,7 @@ export interface AuthState {
   token: string | null;
   isHydrated: boolean;
   isLoading: boolean;
+  needsProfileSetup: boolean;
   error: string | null;
 
   hydrate: () => Promise<void>;
@@ -36,6 +37,7 @@ export interface AuthState {
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   clearSession: () => Promise<void>;
+  clearProfileSetupNeeded: () => void;
   clearError: () => void;
 }
 
@@ -56,7 +58,8 @@ function applySessionPayload(payload: AuthSessionPayload, existingToken: string 
 export const useAuthStore = create<AuthState>((set, get) => {
   async function authenticate(
     request: () => Promise<ApiResponse<AuthSessionPayload>>,
-    fallbackError: string
+    fallbackError: string,
+    needsSetup: (res: ApiResponse<AuthSessionPayload>) => boolean
   ): Promise<ApiResponse<AuthSessionPayload>> {
     set({ isLoading: true, error: null });
     try {
@@ -66,6 +69,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
       set({
         ...applySessionPayload(res.data, get().token),
+        needsProfileSetup: needsSetup(res),
         isHydrated: true,
         isLoading: false,
       });
@@ -94,6 +98,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         subscription: null,
         wallet: null,
         token: null,
+        needsProfileSetup: false,
         isHydrated: true,
         isLoading: false,
       });
@@ -107,6 +112,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     token: null,
     isHydrated: false,
     isLoading: false,
+    needsProfileSetup: false,
     error: null,
 
     hydrate: async () => {
@@ -149,20 +155,26 @@ export const useAuthStore = create<AuthState>((set, get) => {
     register: async (dto) => {
       const res = await authenticate(
         () => authService.register(dto),
-        'Unable to create your account.'
+        'Unable to create your account.',
+        () => true
       );
       return res.data;
     },
 
     login: async (dto) => {
-      const res = await authenticate(() => authService.login(dto), 'Unable to sign in.');
+      const res = await authenticate(
+        () => authService.login(dto),
+        'Unable to sign in.',
+        () => false
+      );
       return res.data;
     },
 
     loginWithGoogle: async (dto) => {
       const res = await authenticate(
         () => authService.loginWithGoogle(dto),
-        'Google authentication failed.'
+        'Google authentication failed.',
+        (r) => r.status === 201
       );
       return {
         payload: res.data,
@@ -205,10 +217,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
         subscription: null,
         wallet: null,
         token: null,
+        needsProfileSetup: false,
         isHydrated: true,
         isLoading: false,
       });
     },
+
+    clearProfileSetupNeeded: () => set({ needsProfileSetup: false }),
 
     clearError: () => set({ error: null }),
   };
