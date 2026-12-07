@@ -26,6 +26,8 @@ import { NetworkListener } from '@/modules/network';
 import { NetworkErrorModal, OfflineAmbientBanner } from '@/components/organisms/network-error-modal';
 import { InteractiveSplashScreen } from '@/components/organisms/interactive-splash-screen';
 import { HYDRATION_FAILSAFE_MS, useOnboardingStore } from '@/modules/onboarding';
+import { useAuth, useAuthStore } from '@/modules/auth';
+import { apiClient } from '@/services/api/api-client';
 import { IntegrationsProvider } from '@/contexts/IntegrationsContext';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -59,7 +61,10 @@ export default function RootLayout() {
   const areFontsReady = fontsLoaded || Boolean(fontError);
 
   const isHydrated = useOnboardingStore((state) => state.isHydrated);
+  const hasCompletedWalkthrough = useOnboardingStore((state) => state.hasCompletedWalkthrough);
   const setHydrated = useOnboardingStore((state) => state.setHydrated);
+  const { isAuthenticated, isHydrated: isAuthHydrated, needsProfileSetup } = useAuth();
+  const isBootReady = isHydrated && isAuthHydrated;
 
   const [isSplashActive, setIsSplashActive] = useState(true);
 
@@ -100,6 +105,17 @@ export default function RootLayout() {
     };
   }, [setHydrated]);
 
+  // 3. Hydrate bearer token session and clear state if API rejects it as 401
+  useEffect(() => {
+    apiClient.setUnauthorizedHandler(() => {
+      useAuthStore.getState().clearSession().catch(() => {});
+    });
+    useAuthStore.getState().hydrate().catch(() => {});
+    return () => {
+      apiClient.setUnauthorizedHandler(null);
+    };
+  }, []);
+
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
       <ThemeProvider value={DefaultTheme}>
@@ -113,18 +129,32 @@ export default function RootLayout() {
                 contentStyle: { backgroundColor: Colors.light.background },
                 animation: 'none',
               }}>
-              <Stack.Screen name="index" />
-              <Stack.Screen name="jobs" />
-              <Stack.Screen name="agent" />
-              <Stack.Screen name="cv" />
-              <Stack.Screen name="profile" />
-              <Stack.Screen name="integrations" />
-              <Stack.Screen name="explore" />
-              <Stack.Screen name="login" />
-              <Stack.Screen name="register" />
-              <Stack.Screen name="onboarding" />
-              <Stack.Screen name="setup-profile" />
-              <Stack.Screen name="auth" />
+              <Stack.Protected
+                guard={!isBootReady || !hasCompletedWalkthrough}
+                redirectTo={isAuthenticated ? '/' : '/login'}>
+                <Stack.Screen name="onboarding" />
+              </Stack.Protected>
+
+              <Stack.Protected
+                guard={!isBootReady || !isAuthenticated}
+                redirectTo={needsProfileSetup ? '/setup-profile' : '/'}>
+                <Stack.Screen name="login" />
+                <Stack.Screen name="register" />
+                <Stack.Screen name="auth" />
+              </Stack.Protected>
+
+              <Stack.Protected
+                guard={!isBootReady || isAuthenticated}
+                redirectTo={hasCompletedWalkthrough ? '/login' : '/onboarding'}>
+                <Stack.Screen name="index" />
+                <Stack.Screen name="jobs" />
+                <Stack.Screen name="agent" />
+                <Stack.Screen name="cv" />
+                <Stack.Screen name="profile" />
+                <Stack.Screen name="integrations" />
+                <Stack.Screen name="explore" />
+                <Stack.Screen name="setup-profile" />
+              </Stack.Protected>
             </Stack>
             {!isExcludedFromDock && <FloatingDock />}
             <NetworkErrorModal />
@@ -132,7 +162,7 @@ export default function RootLayout() {
             {/* Minimalist Splash Screen with Zero-Flicker Gatekeeper */}
             {isSplashActive && (
               <InteractiveSplashScreen
-                isReady={isHydrated && areFontsReady}
+                isReady={isHydrated && isAuthHydrated && areFontsReady}
                 onFinish={() => setIsSplashActive(false)}
               />
             )}

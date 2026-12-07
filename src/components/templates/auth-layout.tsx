@@ -21,6 +21,7 @@ export interface AuthLayoutProps {
   subtitle: string;
   errorMessage?: string | null;
   children: React.ReactNode;
+  socialAuth?: React.ReactNode;
   switcherText: string;
   switcherActionLabel: string;
   onSwitcherPress: () => void;
@@ -31,6 +32,7 @@ export function AuthLayout({
   subtitle,
   errorMessage,
   children,
+  socialAuth,
   switcherText,
   switcherActionLabel,
   onSwitcherPress,
@@ -65,6 +67,18 @@ export function AuthLayout({
 
       {/* Form Fields & Submit Button */}
       {children}
+
+      {/* Optional OAuth Section */}
+      {socialAuth ? (
+        <>
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
+          {socialAuth}
+        </>
+      ) : null}
 
       {/* Switcher */}
       <View style={styles.switchRow}>
@@ -314,6 +328,22 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#121212',
     textDecorationLine: 'underline',
+  },
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 2,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.light.border,
+  },
+  dividerText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.light.textSecondary,
   },
   pressedFade: {
     opacity: 0.78,

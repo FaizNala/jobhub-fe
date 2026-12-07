@@ -12,16 +12,22 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { Text, TextInput } from '@/components/atoms/typography';
 import { AuthLayout } from '@/components/templates/auth-layout';
+import { GoogleAuthButton } from '@/components/molecules/google-auth-button';
+import { useAuth } from '@/modules/auth';
+import { extractApiErrorMessage } from '@/services/api/api-client';
 
 export default function RegisterScreen() {
+  const { register, isLoading } = useAuth();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const handleSubmit = async () => {
+    const trimmedName = name.trim();
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
       setErrorMessage('Please enter both email and password.');
@@ -31,16 +37,25 @@ export default function RegisterScreen() {
       setErrorMessage('Please enter a valid email address.');
       return;
     }
+    if (password.length < 8) {
+      setErrorMessage('Password must be at least 8 characters.');
+      return;
+    }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setIsLoading(true);
     setErrorMessage(null);
 
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await register({
+        name: trimmedName || undefined,
+        email: trimmedEmail,
+        password,
+      });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/setup-profile');
-    }, 350);
+    } catch (err) {
+      setErrorMessage(extractApiErrorMessage(err, 'Unable to create account right now.'));
+    }
   };
 
   const handleGoToLogin = () => {
@@ -53,13 +68,38 @@ export default function RegisterScreen() {
       title="Create account"
       subtitle="Get started with clean, noise-free professional job hunting."
       errorMessage={errorMessage}
+      socialAuth={
+        <GoogleAuthButton
+          disabled={isLoading}
+          onSuccess={(isNewUser) => router.replace(isNewUser ? '/setup-profile' : '/')}
+          onError={(msg) => setErrorMessage(msg)}
+        />
+      }
       switcherText="Already have an account?"
       switcherActionLabel="Sign in"
       onSwitcherPress={handleGoToLogin}>
       <View style={styles.fields}>
         <View style={styles.field}>
+          <Text style={styles.label}>Full name (optional)</Text>
+          <TextInput
+            style={styles.input}
+            value={name}
+            onChangeText={text => {
+              setName(text);
+              if (errorMessage) setErrorMessage(null);
+            }}
+            placeholder="Alex Vance"
+            placeholderTextColor="#5A5D54"
+            autoCapitalize="words"
+            returnKeyType="next"
+            onSubmitEditing={() => emailInputRef.current?.focus()}
+          />
+        </View>
+
+        <View style={styles.field}>
           <Text style={styles.label}>Email address</Text>
           <TextInput
+            ref={emailInputRef}
             style={styles.input}
             value={email}
             onChangeText={text => {

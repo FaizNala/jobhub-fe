@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Redirect } from 'expo-router';
 import { AlertCircle } from 'lucide-react-native';
 import { Colors, Layout, Radius } from '@/constants/theme';
 import { useDockClearance } from '@/components/organisms/floating-dock';
@@ -30,17 +29,14 @@ import {
   MiniAppGateway,
   useJobs,
 } from '@/modules/jobs';
-import { useOnboardingStore } from '@/modules/onboarding';
+import { useAuth } from '@/modules/auth';
 
 export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const isWideGrid = width >= 860;
   const dockClearance = useDockClearance();
 
-  const isHydrated = useOnboardingStore(state => state.isHydrated);
-  const hasCompletedWalkthrough = useOnboardingStore(
-    state => state.hasCompletedWalkthrough
-  );
+  const { user } = useAuth();
 
   const { jobs, activeJob, isLoading, error, setActiveJob, refresh } = useJobs();
   const { profile, refresh: refreshProfile } = useCandidateProfile();
@@ -53,12 +49,7 @@ export default function HomeScreen() {
 
   const [isDailyMatchVisible, setIsDailyMatchVisible] = useState(false);
 
-  // First-time cold launch: redirect to onboarding once storage is hydrated
-  if (isHydrated && !hasCompletedWalkthrough) {
-    return <Redirect href="/onboarding" />;
-  }
-
-  const candidateName = profile?.fullName || 'Candidate';
+  const candidateName = user?.name || profile?.fullName || 'Candidate';
   const topJob = jobs[0];
   const topScore = computeJobMatchScore(topJob, profile);
   const matchScores = buildJobMatchScoreMap(jobs, profile);

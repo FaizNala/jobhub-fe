@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { Platform } from 'react-native';
+import { apiClient } from '@/services/api/api-client';
 
 export interface NetworkModalConfig {
   title: string;
@@ -55,9 +56,8 @@ export const useNetworkStore = create<NetworkState>((set, get) => ({
     }
 
     try {
-      // Direct lightweight connectivity probe
-      const res = await fetch('https://httpbin.org/status/200', {
-        method: 'HEAD',
+      const res = await fetch(`${apiClient.getBaseUrl()}/api/version`, {
+        method: 'GET',
         cache: 'no-store',
       });
       const online = res.ok;

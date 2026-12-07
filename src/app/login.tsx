@@ -12,12 +12,15 @@ import { Eye, EyeOff } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { Text, TextInput } from '@/components/atoms/typography';
 import { AuthLayout } from '@/components/templates/auth-layout';
+import { GoogleAuthButton } from '@/components/molecules/google-auth-button';
+import { useAuth } from '@/modules/auth';
+import { extractApiErrorMessage } from '@/services/api/api-client';
 
 export default function LoginScreen() {
+  const { login, isLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -33,14 +36,15 @@ export default function LoginScreen() {
     }
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setIsLoading(true);
     setErrorMessage(null);
 
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await login({ email: trimmedEmail, password });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/');
-    }, 350);
+    } catch (err) {
+      setErrorMessage(extractApiErrorMessage(err, 'Unable to sign in. Please check your credentials.'));
+    }
   };
 
   const handleGoToRegister = () => {
@@ -53,6 +57,13 @@ export default function LoginScreen() {
       title="Welcome back"
       subtitle="Sign in to access your applications and career pipeline."
       errorMessage={errorMessage}
+      socialAuth={
+        <GoogleAuthButton
+          disabled={isLoading}
+          onSuccess={() => router.replace('/')}
+          onError={(msg) => setErrorMessage(msg)}
+        />
+      }
       switcherText="Don't have an account?"
       switcherActionLabel="Sign up"
       onSwitcherPress={handleGoToRegister}>
