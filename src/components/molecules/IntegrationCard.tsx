@@ -92,7 +92,7 @@ export function IntegrationCard({
     <>
       <View
         style={[styles.card, isComingSoon && styles.cardDisabled]}
-        accessibilityRole="group"
+        role="group"
         accessibilityLabel={`${integration.name}: ${integration.description}`}>
         {/* Main Row: Icon + Text Content (Pressable) */}
         <Pressable
