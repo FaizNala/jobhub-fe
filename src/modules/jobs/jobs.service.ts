@@ -1,13 +1,14 @@
 import { apiClient } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
-import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto } from './jobs.types';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
+import { ApiVacancy, mapApiVacancyToJob, mapJobDtoToApiPayload } from './jobs.mapper';
+import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto } from './jobs.types';
 
 export const jobsService = {
   /**
    * Fetch all jobs from backend gateway with optional category/search filters
    */
-  getAll: async (params?: GetJobsQuery): Promise<ApiResponse<Job[]>> => {
+  getAll: async (params?: GetJobsQuery, signal?: AbortSignal): Promise<ApiResponse<Job[]>> => {
     if (apiClient.getMockMode()) {
       await new Promise(r => setTimeout(r, 60));
       let result = [...MOCK_JOBS];
@@ -37,7 +38,8 @@ export const jobsService = {
       };
     }
 
-    return apiClient.get<Job[]>('/api/v1/jobs', {
+    const response = await apiClient.get<ApiVacancy[]>('/api/v1/jobs', {
+      signal,
       params: {
         category: params?.category,
         search: params?.search,
@@ -45,6 +47,10 @@ export const jobsService = {
         offset: params?.offset,
       },
     });
+    return {
+      ...response,
+      data: Array.isArray(response.data) ? response.data.map(mapApiVacancyToJob) : [],
+    };
   },
 
   /**
@@ -60,7 +66,11 @@ export const jobsService = {
       return { success: true, status: 200, data: found };
     }
 
-    return apiClient.get<Job>(`/api/v1/jobs/${id}`);
+    const response = await apiClient.get<ApiVacancy>(`/api/v1/jobs/${id}`);
+    return {
+      ...response,
+      data: mapApiVacancyToJob(response.data),
+    };
   },
 
   /**
@@ -74,7 +84,14 @@ export const jobsService = {
       return { success: true, status: 201, data: newJob };
     }
 
-    return apiClient.post<Job, CreateJobDto>('/api/v1/jobs', dto);
+    const response = await apiClient.post<ApiVacancy, Record<string, unknown>>(
+      '/api/v1/jobs',
+      mapJobDtoToApiPayload(dto)
+    );
+    return {
+      ...response,
+      data: mapApiVacancyToJob(response.data),
+    };
   },
 
   /**
@@ -89,7 +106,14 @@ export const jobsService = {
       return { success: true, status: 200, data: MOCK_JOBS[index] };
     }
 
-    return apiClient.put<Job, UpdateJobDto>(`/api/v1/jobs/${id}`, dto);
+    const response = await apiClient.put<ApiVacancy, Record<string, unknown>>(
+      `/api/v1/jobs/${id}`,
+      mapJobDtoToApiPayload(dto)
+    );
+    return {
+      ...response,
+      data: mapApiVacancyToJob(response.data),
+    };
   },
 
   /**

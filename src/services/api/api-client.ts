@@ -1,49 +1,16 @@
+import { fetch as expoFetch } from 'expo/fetch';
 import { ApiResponse, RequestOptions } from './api.types';
+import { ApiRequestError } from './api-utils';
 
-export class ApiRequestError extends Error {
-  public readonly status: number;
-  public readonly errors?: Record<string, string[]>;
-  public readonly data: unknown;
-
-  constructor(
-    status: number,
-    message: string,
-    data?: unknown,
-    errors?: Record<string, string[]>
-  ) {
-    super(message);
-    this.name = 'ApiRequestError';
-    this.status = status;
-    this.errors = errors;
-    this.data = data;
-  }
-}
-
-export function extractApiErrorMessage(err: unknown, fallback = 'Something went wrong.'): string {
-  if (!err || typeof err !== 'object') {
-    return fallback;
-  }
-
-  const record = err as {
-    message?: unknown;
-    errors?: Record<string, string[]>;
-    data?: { errors?: Record<string, string[]> };
-  };
-  const fieldErrors = record.errors ?? record.data?.errors;
-  if (fieldErrors) {
-    for (const messages of Object.values(fieldErrors)) {
-      if (Array.isArray(messages) && messages[0]) {
-        return messages[0];
-      }
-    }
-  }
-
-  if (typeof record.message === 'string' && record.message.trim().length > 0) {
-    return record.message;
-  }
-
-  return fallback;
-}
+export {
+  ApiRequestError,
+  camelize,
+  extractApiErrorMessage,
+  parseApiTimestamp,
+  pickOption,
+  snakize,
+  toNumericApiId,
+} from './api-utils';
 
 function resolveDefaultBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
@@ -54,9 +21,10 @@ function resolveDefaultBaseUrl(): string {
 class ApiGatewayClient {
   private baseUrl: string = resolveDefaultBaseUrl();
   private authToken: string | null = null;
-  private isMockMode: boolean = process.env.EXPO_PUBLIC_MOCK_MODE !== 'false';
+  private isMockMode: boolean = process.env.EXPO_PUBLIC_MOCK_MODE === 'true';
   private isAuthMock: boolean =
     process.env.EXPO_PUBLIC_MOCK_AUTH === 'true' || process.env.EXPO_PUBLIC_MOCK_MODE === 'all';
+  private isHunterMock: boolean = process.env.EXPO_PUBLIC_MOCK_HUNTER !== 'false';
   private unauthorizedHandler: (() => void) | null = null;
 
   public setBaseUrl(url: string) {
@@ -89,6 +57,10 @@ class ApiGatewayClient {
 
   public setAuthMockMode(enabled: boolean) {
     this.isAuthMock = enabled;
+  }
+
+  public isHunterMockMode(): boolean {
+    return this.isHunterMock;
   }
 
   public setUnauthorizedHandler(handler: (() => void) | null) {
@@ -136,13 +108,24 @@ class ApiGatewayClient {
     const url = this.buildUrl(endpoint, options?.params);
     const timeoutMs = options?.timeoutMs ?? 15000;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+    const externalSignal = options?.signal;
+    const onExternalAbort = () => controller?.abort(externalSignal?.reason);
+
+    if (controller && externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort(externalSignal.reason);
+      } else {
+        externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+    }
+
     const timer =
       controller && timeoutMs > 0
         ? setTimeout(() => controller.abort(), timeoutMs)
         : undefined;
 
     try {
-      const response = await fetch(url, {
+      const response = await expoFetch(url, {
         method,
         headers: this.getHeaders(options?.headers),
         body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -152,6 +135,9 @@ class ApiGatewayClient {
       return await this.handleResponse<T>(response);
     } finally {
       if (timer) clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
   }
 

@@ -1,16 +1,13 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React from 'react';
 import {
   View,
   Pressable,
   StyleSheet,
   Modal,
   Platform,
-  useWindowDimensions,
-  TouchableOpacity,
 } from 'react-native';
-import { MoreVertical } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
-import { Label, Body } from '@/components/atoms/typography';
+import { Radius } from '@/constants/theme';
+import { Body } from '@/components/atoms/typography';
 
 interface IntegrationMenuProps {
   visible: boolean;
@@ -32,9 +29,6 @@ export function IntegrationMenu({
   isSyncing,
   isDisconnecting,
 }: IntegrationMenuProps) {
-  const [menuPosition, setMenuPosition] = useState({ x: 0, y: 0 });
-  const { width: screenWidth } = useWindowDimensions();
-
   const handleSyncNow = async () => {
     await onSyncNow();
     onClose();

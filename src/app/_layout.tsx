@@ -18,6 +18,7 @@ import {
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { View, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { FloatingDock } from '@/components/organisms/floating-dock';
@@ -28,6 +29,7 @@ import { InteractiveSplashScreen } from '@/components/organisms/interactive-spla
 import { HYDRATION_FAILSAFE_MS, useOnboardingStore } from '@/modules/onboarding';
 import { useAuth, useAuthStore } from '@/modules/auth';
 import { apiClient } from '@/services/api/api-client';
+import { queryClient } from '@/services/api/query-client';
 import { IntegrationsProvider } from '@/contexts/IntegrationsContext';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -118,7 +120,8 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
-      <ThemeProvider value={DefaultTheme}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={DefaultTheme}>
         <IntegrationsProvider>
           <View style={styles.rootContainer}>
             <NetworkListener />
@@ -169,6 +172,7 @@ export default function RootLayout() {
           </View>
         </IntegrationsProvider>
       </ThemeProvider>
+      </QueryClientProvider>
     </GestureHandlerRootView>
   );
 }

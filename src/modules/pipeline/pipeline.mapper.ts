@@ -1,0 +1,67 @@
+import { camelize, parseApiTimestamp, pickOption, toNumericApiId } from '@/services/api/api-utils';
+import { ApiVacancy, mapApiVacancyToJob } from '@/modules/jobs/jobs.mapper';
+import { Job } from '@/modules/jobs/jobs.types';
+import { CreatePipelineItemDto, PipelineItem, PipelineStage } from './pipeline.types';
+
+export type ApiPipelineItem = Record<string, unknown> & {
+  id?: number | string;
+  vacancy_id?: number | string;
+  vacancy?: ApiVacancy | null;
+  updated_at?: string | number | null;
+  created_at?: string | number | null;
+};
+
+const VALID_STAGES = new Set<PipelineStage>([
+  'scouted',
+  'shortlisted',
+  'applied',
+  'interviewing',
+  'offered',
+  'rejected',
+]);
+
+function fallbackJobFromId(vacancyId: number | string): Job {
+  return {
+    id: String(vacancyId ?? ''),
+    title: 'Saved Role',
+    company: 'Unknown',
+    companyInitial: 'J',
+    location: 'Remote',
+    workplaceType: 'Remote',
+    employmentType: 'Full-time',
+    salary: '',
+    category: 'tech',
+    tags: [],
+    cardVariant: 'default',
+    interviewStages: [],
+  };
+}
+
+export function mapApiPipelineItem(raw: ApiPipelineItem, fallbackJob?: Job): PipelineItem {
+  const data = camelize<Partial<PipelineItem> & { vacancyId?: number | string }>(raw);
+  const vacancyId = raw.vacancy_id ?? data.vacancyId ?? '';
+  const job = raw.vacancy
+    ? mapApiVacancyToJob(raw.vacancy)
+    : fallbackJob ?? fallbackJobFromId(vacancyId);
+
+  return {
+    id: String(data.id ?? ''),
+    job,
+    stage: pickOption(data.stage, VALID_STAGES, 'shortlisted'),
+    appliedDate: data.appliedDate,
+    nextInterviewDate: data.nextInterviewDate,
+    notes: Array.isArray(data.notes) ? data.notes : [],
+    atsScore: typeof data.atsScore === 'number' ? data.atsScore : undefined,
+    updatedAt: parseApiTimestamp(raw.updated_at ?? raw.created_at),
+  };
+}
+
+export function mapCreatePipelineDtoToPayload(dto: CreatePipelineItemDto) {
+  const resolvedId = toNumericApiId(dto.job.id);
+  return {
+    vacancy_id: resolvedId,
+    job_id: resolvedId,
+    stage: dto.stage,
+    notes: dto.notes,
+  };
+}

@@ -1,6 +1,14 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
-import { cvService, calculateCvHealth } from './cv.service';
-import { CandidateProfile, ATSMatchResult, UpdateProfileDto, CvHealthMetrics } from './cv.types';
+import { useCallback, useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { extractApiErrorMessage } from '@/services/api/api-client';
+import { queryKeys } from '@/services/api/query-client';
+import { calculateCvHealth, cvService } from './cv.service';
+import type {
+  ATSMatchResult,
+  CandidateProfile,
+  CvHealthMetrics,
+  UpdateProfileDto,
+} from './cv.types';
 
 export function useCvHealth(profile: CandidateProfile | null): CvHealthMetrics | null {
   return useMemo(() => {
@@ -10,78 +18,67 @@ export function useCvHealth(profile: CandidateProfile | null): CvHealthMetrics |
 }
 
 export function useCandidateProfile() {
-  const [profile, setProfile] = useState<CandidateProfile | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const qc = useQueryClient();
+
+  const query = useQuery({
+    queryKey: queryKeys.cv.profile(),
+    queryFn: async ({ signal }) => (await cvService.getProfile(signal)).data,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (dto: UpdateProfileDto) => (await cvService.updateProfile(dto)).data,
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.cv.profile(), updated);
+    },
+  });
 
   const getProfile = useCallback(async (): Promise<CandidateProfile | null> => {
-    setIsLoading(true);
-    setError(null);
     try {
-      const res = await cvService.getProfile();
-      setProfile(res.data);
-      return res.data;
-    } catch (err: any) {
-      setError(err.message || 'Failed to load profile');
+      return await qc.fetchQuery({
+        queryKey: queryKeys.cv.profile(),
+        queryFn: async ({ signal }) => (await cvService.getProfile(signal)).data,
+        staleTime: 0,
+      });
+    } catch {
       return null;
-    } finally {
-      setIsLoading(false);
     }
-  }, []);
+  }, [qc]);
 
-  const updateProfile = useCallback(async (dto: UpdateProfileDto): Promise<CandidateProfile> => {
-    setIsLoading(true);
-    try {
-      const res = await cvService.updateProfile(dto);
-      setProfile(res.data);
-      return res.data;
-    } catch (err: any) {
-      setError(err.message || 'Failed to update profile');
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    getProfile();
-  }, [getProfile]);
+  const activeError = query.error ?? updateMutation.error;
 
   return {
-    profile,
-    isLoading,
-    error,
+    profile: query.data ?? null,
+    isLoading: query.isPending || query.isRefetching || updateMutation.isPending,
+    error: activeError ? extractApiErrorMessage(activeError, 'Failed to load profile') : null,
     getProfile,
-    updateProfile,
+    updateProfile: updateMutation.mutateAsync,
     refresh: getProfile,
   };
 }
 
 export function useATSMatcher() {
-  const [atsResult, setAtsResult] = useState<ATSMatchResult | null>(null);
-  const [isCalculating, setIsCalculating] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
+  const { data, isPending, error, mutateAsync, reset } = useMutation({
+    mutationFn: async (jobId: string) => (await cvService.calculateATS({ jobId })).data,
+  });
 
-  const calculateATS = useCallback(async (jobId: string): Promise<ATSMatchResult | null> => {
-    setIsCalculating(true);
-    setError(null);
-    try {
-      const res = await cvService.calculateATS({ jobId });
-      setAtsResult(res.data);
-      return res.data;
-    } catch (err: any) {
-      setError(err.message || 'Failed to calculate ATS score');
-      return null;
-    } finally {
-      setIsCalculating(false);
-    }
-  }, []);
+  const calculateATS = useCallback(
+    async (jobId: string): Promise<ATSMatchResult | null> => {
+      try {
+        return await mutateAsync(jobId);
+      } catch {
+        return null;
+      }
+    },
+    [mutateAsync]
+  );
 
   return {
-    atsResult,
-    isCalculating,
-    error,
+    atsResult: data ?? null,
+    isCalculating: isPending,
+    error: error
+      ? extractApiErrorMessage(error, 'Failed to calculate ATS score')
+      : null,
     calculateATS,
-    clearResult: () => setAtsResult(null),
+    clearResult: reset,
   };
 }

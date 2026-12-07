@@ -13,7 +13,9 @@ export function useHunterChat() {
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
 
   const activeSessionIdRef = useRef(activeSessionId);
-  activeSessionIdRef.current = activeSessionId;
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId;
+  }, [activeSessionId]);
 
   const latestMessageReqRef = useRef(0);
 

@@ -1,128 +1,121 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useShallow } from 'zustand/react/shallow';
+import { extractApiErrorMessage } from '@/services/api/api-client';
+import { queryKeys } from '@/services/api/query-client';
 import { pipelineService } from './pipeline.service';
-import {
+import { usePipelineStore } from './pipeline.store';
+import type {
+  CreatePipelineItemDto,
+  GetPipelineQuery,
   PipelineItem,
   PipelineStage,
-  GetPipelineQuery,
-  CreatePipelineItemDto,
 } from './pipeline.types';
 
+function mergeUpdatedItem(prev: PipelineItem[], updated: PipelineItem): PipelineItem[] {
+  const existing = prev.find((item) => item.id === updated.id);
+  const resolvedItem =
+    existing && updated.job.company === 'Unknown' ? { ...updated, job: existing.job } : updated;
+
+  if (!existing) {
+    return [resolvedItem, ...prev];
+  }
+  return prev.map((item) => (item.id === updated.id ? resolvedItem : item));
+}
+
 export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
-  const [items, setItems] = useState<PipelineItem[]>([]);
-  const [selectedStage, setSelectedStage] = useState<PipelineStage | 'all'>(initialStage);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const { selectedStage, setSelectedStage } = usePipelineStore(
+    useShallow((s) => ({
+      selectedStage: s.selectedStage,
+      setSelectedStage: s.setSelectedStage,
+    }))
+  );
+
+  useEffect(() => {
+    if (initialStage !== 'all' && usePipelineStore.getState().selectedStage !== initialStage) {
+      usePipelineStore.getState().setSelectedStage(initialStage);
+    }
+  }, [initialStage]);
+
+  const query = useQuery({
+    queryKey: queryKeys.pipeline.all,
+    queryFn: async ({ signal }) => (await pipelineService.getAll(undefined, signal)).data,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async (dto: CreatePipelineItemDto) => (await pipelineService.create(dto)).data,
+    onSuccess: (created) => {
+      qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
+        mergeUpdatedItem(prev ?? [], created)
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+    },
+  });
+
+  const updateStageMutation = useMutation({
+    mutationFn: async ({ id, stage }: { id: string; stage: PipelineStage }) =>
+      (await pipelineService.updateStage(id, stage)).data,
+    onSuccess: (updated) => {
+      qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
+        mergeUpdatedItem(prev ?? [], updated)
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+    },
+  });
+
+  const addNoteMutation = useMutation({
+    mutationFn: async ({ id, note }: { id: string; note: string }) =>
+      (await pipelineService.addNote(id, note)).data,
+    onSuccess: (updated) => {
+      qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
+        mergeUpdatedItem(prev ?? [], updated)
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await pipelineService.delete(id);
+      return id;
+    },
+    onSuccess: (id) => {
+      qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
+        (prev ?? []).filter((item) => item.id !== id)
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+    },
+  });
 
   const getAll = useCallback(
-    async (
-      params?: GetPipelineQuery,
-      options?: { silent?: boolean },
-    ): Promise<PipelineItem[]> => {
-      if (!options?.silent) {
-        setIsLoading(true);
-      }
-      setError(null);
+    async (_params?: GetPipelineQuery, _options?: { silent?: boolean }): Promise<PipelineItem[]> => {
       try {
-        const res = await pipelineService.getAll(params);
-        setItems(res.data);
-        return res.data;
-      } catch (err: any) {
-        const msg = err.message || 'Failed to fetch pipeline from gateway';
-        setError(msg);
+        return await qc.fetchQuery({
+          queryKey: queryKeys.pipeline.all,
+          queryFn: async ({ signal }) => (await pipelineService.getAll(undefined, signal)).data,
+          staleTime: 0,
+        });
+      } catch {
         return [];
-      } finally {
-        if (!options?.silent) {
-          setIsLoading(false);
-        }
       }
     },
-    [],
+    [qc]
   );
 
   const getById = useCallback(async (id: string): Promise<PipelineItem | null> => {
-    setIsLoading(true);
     try {
-      const res = await pipelineService.getById(id);
-      return res.data;
-    } catch (err: any) {
-      setError(err.message || `Failed to fetch pipeline item ${id}`);
+      return (await pipelineService.getById(id)).data;
+    } catch {
       return null;
-    } finally {
-      setIsLoading(false);
     }
   }, []);
 
-  const create = useCallback(async (dto: CreatePipelineItemDto): Promise<PipelineItem> => {
-    setIsLoading(true);
-    try {
-      const res = await pipelineService.create(dto);
-      setItems(prev => {
-        const idx = prev.findIndex(i => i.id === res.data.id);
-        if (idx !== -1) {
-          const updated = [...prev];
-          updated[idx] = res.data;
-          return updated;
-        }
-        return [res.data, ...prev];
-      });
-      return res.data;
-    } catch (err: any) {
-      setError(err.message || 'Failed to add item to pipeline');
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const items = useMemo(() => query.data ?? [], [query.data]);
 
-  const updateStage = useCallback(async (id: string, stage: PipelineStage): Promise<PipelineItem> => {
-    // Optimistic UI update
-    setItems(prev =>
-      prev.map(item => (item.id === id ? { ...item, stage, updatedAt: Date.now() } : item))
-    );
-
-    try {
-      const res = await pipelineService.updateStage(id, stage);
-      setItems(prev => prev.map(item => (item.id === id ? res.data : item)));
-      return res.data;
-    } catch (err: any) {
-      setError(err.message || 'Failed to update stage');
-      await getAll({ stage: selectedStage }); // rollback
-      throw err;
-    }
-  }, [getAll, selectedStage]);
-
-  const addNote = useCallback(async (id: string, note: string): Promise<PipelineItem> => {
-    try {
-      const res = await pipelineService.addNote(id, note);
-      setItems(prev => prev.map(item => (item.id === id ? res.data : item)));
-      return res.data;
-    } catch (err: any) {
-      setError(err.message || 'Failed to add note');
-      throw err;
-    }
-  }, []);
-
-  const remove = useCallback(async (id: string): Promise<void> => {
-    // Optimistic UI update
-    setItems(prev => prev.filter(item => item.id !== id));
-    try {
-      await pipelineService.delete(id);
-    } catch (err: any) {
-      setError(err.message || 'Failed to delete pipeline item');
-      await getAll({ stage: selectedStage });
-      throw err;
-    }
-  }, [getAll, selectedStage]);
-
-  // Initial fetch
-  useEffect(() => {
-    getAll();
-  }, [getAll]);
-
-  // Filtered views
   const filteredItems = useMemo(() => {
     if (selectedStage === 'all') return items;
-    return items.filter(item => item.stage === selectedStage);
+    return items.filter((item) => item.stage === selectedStage);
   }, [items, selectedStage]);
 
   const countsByStage = useMemo(() => {
@@ -143,20 +136,28 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     return counts;
   }, [items]);
 
+  const refresh = useCallback(() => getAll({ stage: selectedStage }), [getAll, selectedStage]);
+  const activeError =
+    query.error ??
+    createMutation.error ??
+    updateStageMutation.error ??
+    addNoteMutation.error ??
+    removeMutation.error;
+
   return {
     items: filteredItems,
     allItems: items,
     selectedStage,
-    isLoading,
-    error,
+    isLoading: query.isPending || query.isRefetching || createMutation.isPending,
+    error: activeError ? extractApiErrorMessage(activeError, 'Failed to fetch pipeline from gateway') : null,
     countsByStage,
     getAll,
     getById,
-    create,
-    updateStage,
-    addNote,
-    remove,
+    create: createMutation.mutateAsync,
+    updateStage: (id: string, stage: PipelineStage) => updateStageMutation.mutateAsync({ id, stage }),
+    addNote: (id: string, note: string) => addNoteMutation.mutateAsync({ id, note }),
+    remove: removeMutation.mutateAsync,
     setSelectedStage,
-    refresh: () => getAll({ stage: selectedStage }),
+    refresh,
   };
 }

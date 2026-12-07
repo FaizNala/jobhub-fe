@@ -5,7 +5,7 @@ import {
   Label,
   Text,
 } from "@/components/atoms/typography";
-import { Colors, ControlPresets, Layout, Radius } from "@/constants/theme";
+import { Colors, ControlPresets, Radius } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
 import { Job, JobDetailModal } from "@/modules/jobs";
 import {

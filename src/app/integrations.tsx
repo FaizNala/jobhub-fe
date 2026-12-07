@@ -12,12 +12,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { Colors, Radius, SurfacePresets, Layout, ControlPresets } from '@/constants/theme';
+import { Colors, ControlPresets } from '@/constants/theme';
 import { useDockClearance } from '@/components/organisms/floating-dock';
-import { Display, Label, Heading, Body, Text } from '@/components/atoms/typography';
+import { Display, Heading, Body, Text } from '@/components/atoms/typography';
 import { IntegrationCard } from '@/components/molecules/IntegrationCard';
 import { IntegrationSheet } from '@/components/molecules/IntegrationSheet';
-import { IntegrationSkeleton } from '@/components/molecules/IntegrationSkeleton';
 import { useIntegrationsContext } from '@/contexts/IntegrationsContext';
 
 type TabType = 'all' | 'connected' | 'available' | 'soon';

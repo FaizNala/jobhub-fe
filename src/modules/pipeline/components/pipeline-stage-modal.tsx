@@ -32,7 +32,17 @@ const STAGES: { id: PipelineStage; label: string; desc: string }[] = [
   { id: 'offered', label: 'Offer', desc: 'Offer received' },
 ];
 
-export function PipelineStageModal({
+export function PipelineStageModal(props: PipelineStageModalProps) {
+  if (!props.visible || !props.item) return null;
+  return (
+    <PipelineStageModalBody
+      key={`${props.item.id}-${props.item.stage}`}
+      {...props}
+    />
+  );
+}
+
+function PipelineStageModalBody({
   item,
   visible,
   onClose,
@@ -42,15 +52,10 @@ export function PipelineStageModal({
 }: PipelineStageModalProps) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const [selectedStage, setSelectedStage] = useState<PipelineStage>('shortlisted');
+  const [selectedStage, setSelectedStage] = useState<PipelineStage>(
+    item?.stage ?? 'shortlisted'
+  );
   const [noteText, setNoteText] = useState('');
-
-  useEffect(() => {
-    if (item) {
-      setSelectedStage(item.stage);
-      setNoteText('');
-    }
-  }, [item]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;

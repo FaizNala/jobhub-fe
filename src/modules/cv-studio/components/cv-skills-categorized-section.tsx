@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Code2 } from 'lucide-react-native';
-import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 
 export interface CvSkillsCategorizedSectionProps {

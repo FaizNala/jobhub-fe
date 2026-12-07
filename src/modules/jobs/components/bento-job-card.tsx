@@ -23,11 +23,11 @@ export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.97, { damping: 14, stiffness: 300 });
+    scale.set(withSpring(0.97, { damping: 14, stiffness: 300 }));
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 14, stiffness: 300 });
+    scale.set(withSpring(1, { damping: 14, stiffness: 300 }));
   };
 
   const handlePress = () => {

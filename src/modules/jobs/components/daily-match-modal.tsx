@@ -21,7 +21,7 @@ import * as Haptics from 'expo-haptics';
 import { Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
 import { Job } from '../jobs.types';
-import { pipelineService } from '@/modules/pipeline';
+import { usePipeline } from '@/modules/pipeline';
 import { MatchDeckCard } from './match-deck-card';
 import { MatchDeckControls } from './match-deck-controls';
 import { MatchDeckEmpty } from './match-deck-empty';
@@ -51,7 +51,13 @@ export function DailyMatchModal({
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [history, setHistory] = useState<{ id: string; action: 'pass' | 'track' }[]>([]);
-  const [trackedCount, setTrackedCount] = useState(0);
+  const {
+    allItems: pipelineItems,
+    create: createPipelineItem,
+    remove: removePipelineItem,
+    getAll: fetchPipelineItems,
+  } = usePipeline();
+  const trackedCount = pipelineItems.length;
   const [activeJobDetail, setActiveJobDetail] = useState<Job | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
   const [isAnimatingExit, setIsAnimatingExit] = useState(false);
@@ -78,24 +84,12 @@ export function DailyMatchModal({
 
   useEffect(() => {
     frontDragX.set(0);
-    setIsAnimatingExit(false);
   }, [currentIndex, frontDragX]);
 
   useEffect(() => {
     if (!visible) return;
-    let active = true;
-    pipelineService
-      .getAll()
-      .then(res => {
-        if (active && Array.isArray(res.data)) {
-          setTrackedCount(res.data.length);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [visible]);
+    fetchPipelineItems(undefined, { silent: true }).catch(() => {});
+  }, [fetchPipelineItems, visible]);
 
   useEffect(() => {
     return () => {
@@ -124,16 +118,13 @@ export function DailyMatchModal({
 
       if (direction === 'right') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        pipelineService
-          .create({
-            job: currentJob,
-            stage: 'shortlisted',
-            notes: ['Saved from Daily Match Deck'],
-          })
-          .catch(() => {});
+        createPipelineItem({
+          job: currentJob,
+          stage: 'shortlisted',
+          notes: ['Saved from Daily Match Deck'],
+        }).catch(() => {});
 
         setHistory(prev => [...prev, { id: currentJob.id, action: 'track' }]);
-        setTrackedCount(prev => prev + 1);
         showToast(`Saved ${currentJob.company} to Tracker`);
       } else {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -143,7 +134,7 @@ export function DailyMatchModal({
       setCurrentIndex(prev => prev + 1);
       setIsAnimatingExit(false);
     },
-    [currentJob, showToast],
+    [createPipelineItem, currentJob, showToast],
   );
 
   const handlePass = useCallback(() => {
@@ -160,11 +151,14 @@ export function DailyMatchModal({
     if (history.length === 0 || isAnimatingExit) return;
     const lastEntry = history[history.length - 1];
     if (lastEntry?.action === 'track') {
-      setTrackedCount(prev => Math.max(0, prev - 1));
+      const existing = pipelineItems.find(item => item.job.id === lastEntry.id);
+      if (existing) {
+        removePipelineItem(existing.id).catch(() => {});
+      }
     }
     setHistory(prev => prev.slice(0, -1));
     setCurrentIndex(prev => Math.max(0, prev - 1));
-  }, [history, isAnimatingExit]);
+  }, [history, isAnimatingExit, pipelineItems, removePipelineItem]);
 
   const handleResetDeck = useCallback(() => {
     setCurrentIndex(0);

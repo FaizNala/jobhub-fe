@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
+import { onlineManager } from '@tanstack/react-query';
 import { useNetworkStore } from './network.store';
 
 export function NetworkListener() {
@@ -9,10 +10,12 @@ export function NetworkListener() {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const handleOnline = () => {
         setIsOnline(true);
+        onlineManager.setOnline(true);
       };
 
       const handleOffline = () => {
         setIsOnline(false);
+        onlineManager.setOnline(false);
       };
 
       const handleShowModal = (e: any) => {
@@ -26,6 +29,7 @@ export function NetworkListener() {
       // Initial check
       if (typeof navigator !== 'undefined') {
         setIsOnline(navigator.onLine);
+        onlineManager.setOnline(navigator.onLine);
       }
 
       return () => {
