@@ -44,7 +44,7 @@ export default function ProfileScreen() {
   const dockClearance = useDockClearance();
 
   const { profile, isLoading, error, getProfile, updateProfile } = useCandidateProfile();
-  const { user, isLoading: isAuthLoading, logout } = useAuth();
+  const { user, subscription, wallet, isLoading: isAuthLoading, logout } = useAuth();
   const {
     countsByStage,
     isLoading: isPipelineLoading,
@@ -79,10 +79,13 @@ export default function ProfileScreen() {
     }
   };
 
-  const displayName = profile?.fullName || user?.name || 'Candidate Profile';
+  const displayName = user?.name || profile?.fullName || 'Candidate Profile';
   const displayRole = profile?.headline || 'Professional headline not set';
   const displayLocation = profile?.location || 'Location not specified';
-  const displayEmail = profile?.contact?.email || user?.email || 'No email linked';
+  const displayEmail = user?.email || profile?.contact?.email || 'No email linked';
+  const planBadgeLabel = subscription
+    ? `${subscription.planName.toUpperCase()} PLAN · ${wallet?.availableCredits ?? 0} CREDITS`
+    : 'VERIFIED PROFILE';
 
   const targetRoles = profile?.preferences?.targetRoles ?? [];
   const workModels = profile?.preferences?.workModels ?? [];
@@ -199,7 +202,7 @@ export default function ProfileScreen() {
 
                   <View style={styles.verifiedBadge}>
                     <ShieldCheck size={13} color="#B8F23E" />
-                    <Label style={styles.verifiedText}>VERIFIED PROFILE</Label>
+                    <Label style={styles.verifiedText}>{planBadgeLabel}</Label>
                   </View>
                 </View>
 
