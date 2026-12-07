@@ -1,12 +1,20 @@
-﻿import { apiClient } from '@/services/api/api-client';
+import { apiClient } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
+import { MOCK_JOBS } from '@/constants/mock-jobs';
+import {
+  ApiATSMatchResult,
+  ApiCandidateProfile,
+  mapApiATSMatchToResult,
+  mapApiProfileToCandidateProfile,
+  mapCalculateATSDtoToPayload,
+  mapUpdateProfileDtoToPayload,
+} from './cv.mapper';
 import {
   CandidateProfile,
   ATSMatchResult,
   UpdateProfileDto,
   CalculateATSDto,
 } from './cv.types';
-import { MOCK_JOBS } from '@/constants/mock-jobs';
 
 let MOCK_PROFILE: CandidateProfile = {
   id: 'cand-1',
@@ -323,13 +331,17 @@ export const cvService = {
   /**
    * Fetch candidate master profile from gateway
    */
-  getProfile: async (): Promise<ApiResponse<CandidateProfile>> => {
+  getProfile: async (signal?: AbortSignal): Promise<ApiResponse<CandidateProfile>> => {
     if (apiClient.getMockMode()) {
       await new Promise(r => setTimeout(r, 40));
       return { success: true, status: 200, data: { ...MOCK_PROFILE } };
     }
 
-    return apiClient.get<CandidateProfile>('/api/v1/cv/profile');
+    const response = await apiClient.get<ApiCandidateProfile>('/api/v1/cv/profile', { signal });
+    return {
+      ...response,
+      data: mapApiProfileToCandidateProfile(response.data),
+    };
   },
 
   /**
@@ -346,7 +358,14 @@ export const cvService = {
       return { success: true, status: 200, data: { ...MOCK_PROFILE } };
     }
 
-    return apiClient.put<CandidateProfile, UpdateProfileDto>('/api/v1/cv/profile', dto);
+    const response = await apiClient.put<ApiCandidateProfile, Record<string, unknown>>(
+      '/api/v1/cv/profile',
+      mapUpdateProfileDtoToPayload(dto)
+    );
+    return {
+      ...response,
+      data: mapApiProfileToCandidateProfile(response.data),
+    };
   },
 
   /**
@@ -390,7 +409,14 @@ export const cvService = {
       };
     }
 
-    return apiClient.post<ATSMatchResult, CalculateATSDto>('/api/v1/cv/calculate-ats', dto);
+    const response = await apiClient.post<
+      ApiATSMatchResult,
+      ReturnType<typeof mapCalculateATSDtoToPayload>
+    >('/api/v1/cv/calculate-ats', mapCalculateATSDtoToPayload(dto));
+    return {
+      ...response,
+      data: mapApiATSMatchToResult(response.data),
+    };
   },
 };
 

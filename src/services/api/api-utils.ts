@@ -1,0 +1,108 @@
+export class ApiRequestError extends Error {
+  public readonly status: number;
+  public readonly errors?: Record<string, string[]>;
+  public readonly data: unknown;
+
+  constructor(
+    status: number,
+    message: string,
+    data?: unknown,
+    errors?: Record<string, string[]>
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.errors = errors;
+    this.data = data;
+  }
+}
+
+export function extractApiErrorMessage(err: unknown, fallback = 'Something went wrong.'): string {
+  if (!err || typeof err !== 'object') {
+    return fallback;
+  }
+
+  const record = err as {
+    message?: unknown;
+    errors?: Record<string, string[]>;
+    data?: { errors?: Record<string, string[]> };
+  };
+  const fieldErrors = record.errors ?? record.data?.errors;
+  if (fieldErrors) {
+    for (const messages of Object.values(fieldErrors)) {
+      if (Array.isArray(messages) && messages[0]) {
+        return messages[0];
+      }
+    }
+  }
+
+  if (typeof record.message === 'string' && record.message.trim().length > 0) {
+    return record.message;
+  }
+
+  return fallback;
+}
+
+export function parseApiTimestamp(value?: string | number | null): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    if (!Number.isNaN(parsed)) {
+      return parsed;
+    }
+  }
+  return Date.now();
+}
+
+export function toNumericApiId(id: string | number): number {
+  const numericId = Number.parseInt(String(id), 10);
+  return Number.isFinite(numericId) && numericId > 0 ? numericId : 0;
+}
+
+export function pickOption<T extends string>(
+  value: unknown,
+  allowed: ReadonlySet<T>,
+  fallback: T
+): T {
+  return typeof value === 'string' && allowed.has(value as T) ? (value as T) : fallback;
+}
+
+const toCamelKey = (key: string) =>
+  key.replace(/_([a-z0-9])/g, (_, ch: string) => ch.toUpperCase());
+
+const toSnakeKey = (key: string) =>
+  key.replace(/[A-Z]/g, (ch) => `_${ch.toLowerCase()}`);
+
+export function camelize<T = unknown>(input: unknown): T {
+  if (Array.isArray(input)) {
+    return input.map((item) => camelize(item)) as T;
+  }
+  if (input && typeof input === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(input)) {
+      if (val !== null && val !== undefined) {
+        out[toCamelKey(key)] = camelize(val);
+      }
+    }
+    return out as T;
+  }
+  return input as T;
+}
+
+export function snakize(input: unknown): unknown {
+  if (Array.isArray(input)) {
+    return input.map((item) => snakize(item));
+  }
+  if (input && typeof input === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(input)) {
+      if (val !== undefined) {
+        out[toSnakeKey(key)] = snakize(val);
+      }
+    }
+    return out;
+  }
+  return input;
+}

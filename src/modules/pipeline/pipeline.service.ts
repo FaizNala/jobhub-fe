@@ -1,5 +1,11 @@
 import { apiClient } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
+import { MOCK_JOBS } from '@/constants/mock-jobs';
+import {
+  ApiPipelineItem,
+  mapApiPipelineItem,
+  mapCreatePipelineDtoToPayload,
+} from './pipeline.mapper';
 import {
   PipelineItem,
   PipelineStage,
@@ -8,7 +14,6 @@ import {
   UpdatePipelineStageDto,
   AddPipelineNoteDto,
 } from './pipeline.types';
-import { MOCK_JOBS } from '@/constants/mock-jobs';
 
 // In-memory mock store for frontend offline mode
 let MOCK_PIPELINE_ITEMS: PipelineItem[] = [
@@ -46,7 +51,7 @@ export const pipelineService = {
   /**
    * Fetch all pipeline items from backend gateway
    */
-  getAll: async (params?: GetPipelineQuery): Promise<ApiResponse<PipelineItem[]>> => {
+  getAll: async (params?: GetPipelineQuery, signal?: AbortSignal): Promise<ApiResponse<PipelineItem[]>> => {
     if (apiClient.getMockMode()) {
       await new Promise(r => setTimeout(r, 60));
       let items = [...MOCK_PIPELINE_ITEMS];
@@ -56,9 +61,14 @@ export const pipelineService = {
       return { success: true, status: 200, data: items };
     }
 
-    return apiClient.get<PipelineItem[]>('/api/v1/pipeline', {
+    const response = await apiClient.get<ApiPipelineItem[]>('/api/v1/pipeline', {
+      signal,
       params: { stage: params?.stage },
     });
+    return {
+      ...response,
+      data: Array.isArray(response.data) ? response.data.map((item) => mapApiPipelineItem(item)) : [],
+    };
   },
 
   /**
@@ -72,7 +82,11 @@ export const pipelineService = {
       return { success: true, status: 200, data: found };
     }
 
-    return apiClient.get<PipelineItem>(`/api/v1/pipeline/${id}`);
+    const response = await apiClient.get<ApiPipelineItem>(`/api/v1/pipeline/${id}`);
+    return {
+      ...response,
+      data: mapApiPipelineItem(response.data),
+    };
   },
 
   /**
@@ -100,7 +114,14 @@ export const pipelineService = {
       return { success: true, status: 201, data: newItem };
     }
 
-    return apiClient.post<PipelineItem, CreatePipelineItemDto>('/api/v1/pipeline', dto);
+    const response = await apiClient.post<
+      ApiPipelineItem,
+      ReturnType<typeof mapCreatePipelineDtoToPayload>
+    >('/api/v1/pipeline', mapCreatePipelineDtoToPayload(dto));
+    return {
+      ...response,
+      data: mapApiPipelineItem(response.data, dto.job),
+    };
   },
 
   /**
@@ -132,7 +153,14 @@ export const pipelineService = {
       return { success: true, status: 200, data: updated };
     }
 
-    return apiClient.put<PipelineItem, UpdatePipelineStageDto>(`/api/v1/pipeline/${id}/stage`, { stage });
+    const response = await apiClient.put<ApiPipelineItem, UpdatePipelineStageDto>(
+      `/api/v1/pipeline/${id}/stage`,
+      { stage }
+    );
+    return {
+      ...response,
+      data: mapApiPipelineItem(response.data),
+    };
   },
 
   /**
@@ -154,7 +182,14 @@ export const pipelineService = {
       return { success: true, status: 200, data: updated };
     }
 
-    return apiClient.post<PipelineItem, AddPipelineNoteDto>(`/api/v1/pipeline/${id}/notes`, { note });
+    const response = await apiClient.post<ApiPipelineItem, AddPipelineNoteDto>(
+      `/api/v1/pipeline/${id}/notes`,
+      { note }
+    );
+    return {
+      ...response,
+      data: mapApiPipelineItem(response.data),
+    };
   },
 
   /**

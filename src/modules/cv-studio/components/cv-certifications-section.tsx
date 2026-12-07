@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, View, StyleSheet, Pressable, Linking } from 'react-native';
 import { Award, ExternalLink } from 'lucide-react-native';
-import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { CertificationItem } from '../cv.types';
 

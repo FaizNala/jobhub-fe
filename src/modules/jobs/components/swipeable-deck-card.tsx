@@ -1,5 +1,5 @@
 import React, { forwardRef, useImperativeHandle } from 'react';
-import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { Text } from '@/components/atoms/typography';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {

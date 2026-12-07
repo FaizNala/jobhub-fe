@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { apiClient, ApiRequestError, extractApiErrorMessage } from '@/services/api/api-client';
+import { queryClient } from '@/services/api/query-client';
 import { ApiResponse } from '@/services/api/api.types';
+import { useJobsStore } from '@/modules/jobs/jobs.store';
+import { usePipelineStore } from '@/modules/pipeline/pipeline.store';
 import { authService } from './auth.service';
 import {
   clearStoredAuthToken,
@@ -41,6 +44,12 @@ export interface AuthState {
   clearError: () => void;
 }
 
+function resetDomainStores() {
+  useJobsStore.getState().reset();
+  usePipelineStore.getState().reset();
+  queryClient.clear();
+}
+
 function applySessionPayload(payload: AuthSessionPayload, existingToken: string | null) {
   const nextToken = payload.token ?? existingToken;
   if (nextToken) {
@@ -64,6 +73,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     set({ isLoading: true, error: null });
     try {
       const res = await request();
+      resetDomainStores();
       if (res.data.token) {
         await setStoredAuthToken(res.data.token);
       }
@@ -93,6 +103,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     } finally {
       await clearStoredAuthToken();
       apiClient.setAuthToken(null);
+      resetDomainStores();
       set({
         user: null,
         subscription: null,
@@ -212,6 +223,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     clearSession: async () => {
       await clearStoredAuthToken();
       apiClient.setAuthToken(null);
+      resetDomainStores();
       set({
         user: null,
         subscription: null,

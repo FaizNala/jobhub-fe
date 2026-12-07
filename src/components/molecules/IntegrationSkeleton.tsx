@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 
 const styles = StyleSheet.create({
   skeletonCard: {

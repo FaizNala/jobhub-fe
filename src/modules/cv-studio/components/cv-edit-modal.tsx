@@ -24,7 +24,17 @@ export interface CvEditModalProps {
   onSave: (dto: UpdateProfileDto) => Promise<void>;
 }
 
-export const CvEditModal: React.FC<CvEditModalProps> = ({
+export const CvEditModal: React.FC<CvEditModalProps> = (props) => {
+  if (!props.visible || !props.profile) return null;
+  return (
+    <CvEditModalBody
+      key={`${props.profile.id}-${props.profile.updatedAt}`}
+      {...props}
+    />
+  );
+};
+
+const CvEditModalBody: React.FC<CvEditModalProps> = ({
   visible,
   profile,
   onClose,
@@ -39,16 +49,6 @@ export const CvEditModal: React.FC<CvEditModalProps> = ({
   const [skills, setSkills] = useState<string[]>(profile?.skills ?? []);
   const [newSkill, setNewSkill] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (profile) {
-      setFullName(profile.fullName);
-      setHeadline(profile.headline);
-      setLocation(profile.location);
-      setSummary(profile.summary);
-      setSkills(profile.skills);
-    }
-  }, [profile, visible]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;

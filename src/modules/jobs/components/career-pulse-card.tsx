@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'rea
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, Bot, Calendar } from 'lucide-react-native';
-import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 import { DisplayText, Label, Text } from '@/components/atoms/typography';
 
 interface CareerPulseCardProps {

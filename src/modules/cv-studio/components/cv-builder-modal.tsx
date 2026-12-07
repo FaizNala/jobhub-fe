@@ -18,15 +18,12 @@ import {
   Trash2,
   Pencil,
   Check,
-  User,
   Briefcase,
-  Cpu,
   GraduationCap,
   Users2,
   Award,
   ArrowRight,
   ChevronLeft,
-  ExternalLink,
 } from 'lucide-react-native';
 import { Colors, ControlPresets, Radius, Shadows } from '@/constants/theme';
 import { Heading, Body, Label, Text, TextInput } from '@/components/atoms/typography';
@@ -124,7 +121,17 @@ type EditingMode =
   | { type: 'certification'; id?: string }
   | null;
 
-export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
+export const CvBuilderModal: React.FC<CvBuilderModalProps> = (props) => {
+  if (!props.visible) return null;
+  return (
+    <CvBuilderModalBody
+      key={`${props.profile?.id ?? 'new'}-${props.profile?.updatedAt ?? 0}`}
+      {...props}
+    />
+  );
+};
+
+const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   visible,
   profile,
   onClose,
@@ -137,25 +144,24 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // 1. Identity & Contacts
-  const [fullName, setFullName] = useState('');
-  const [headline, setHeadline] = useState('');
-  const [location, setLocation] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [portfolio, setPortfolio] = useState('');
-  const [github, setGithub] = useState('');
-  const [linkedin, setLinkedin] = useState('');
-  const [summary, setSummary] = useState('');
+  const [fullName, setFullName] = useState(profile?.fullName || '');
+  const [headline, setHeadline] = useState(profile?.headline || '');
+  const [location, setLocation] = useState(profile?.location || '');
+  const [email, setEmail] = useState(profile?.contact?.email || '');
+  const [phone, setPhone] = useState(profile?.contact?.phone || '');
+  const [portfolio, setPortfolio] = useState(profile?.contact?.portfolio || '');
+  const [github, setGithub] = useState(profile?.contact?.github || '');
+  const [linkedin, setLinkedin] = useState(profile?.contact?.linkedin || '');
+  const [summary, setSummary] = useState(profile?.summary || '');
 
-  // 2. Skills
-  const [hardSkills, setHardSkills] = useState<string[]>([]);
+  const [hardSkills, setHardSkills] = useState<string[]>(
+    profile?.hardSkills || profile?.skills || []
+  );
   const [newHardSkill, setNewHardSkill] = useState('');
-  const [softSkills, setSoftSkills] = useState<string[]>([]);
+  const [softSkills, setSoftSkills] = useState<string[]>(profile?.softSkills || []);
   const [newSoftSkill, setNewSoftSkill] = useState('');
 
-  // 3. Work Experiences
-  const [experiences, setExperiences] = useState<WorkExperience[]>([]);
+  const [experiences, setExperiences] = useState<WorkExperience[]>(profile?.experiences || []);
   const [expRole, setExpRole] = useState('');
   const [expCompany, setExpCompany] = useState('');
   const [expPeriod, setExpPeriod] = useState('');
@@ -163,8 +169,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
   const [expBullets, setExpBullets] = useState<string[]>([]);
   const [newBulletText, setNewBulletText] = useState('');
 
-  // 4. Projects
-  const [projects, setProjects] = useState<ProjectItem[]>([]);
+  const [projects, setProjects] = useState<ProjectItem[]>(profile?.projects || []);
   const [projName, setProjName] = useState('');
   const [projRole, setProjRole] = useState('');
   const [projPeriod, setProjPeriod] = useState('');
@@ -174,8 +179,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
   const [projBullets, setProjBullets] = useState<string[]>([]);
   const [newProjBulletText, setNewProjBulletText] = useState('');
 
-  // 5. Education
-  const [education, setEducation] = useState<Education[]>([]);
+  const [education, setEducation] = useState<Education[]>(profile?.education || []);
   const [eduSchool, setEduSchool] = useState('');
   const [eduDegree, setEduDegree] = useState('');
   const [eduField, setEduField] = useState('');
@@ -184,8 +188,9 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
   const [eduBullets, setEduBullets] = useState<string[]>([]);
   const [newEduBulletText, setNewEduBulletText] = useState('');
 
-  // 6. Organizations
-  const [organizations, setOrganizations] = useState<OrganizationItem[]>([]);
+  const [organizations, setOrganizations] = useState<OrganizationItem[]>(
+    profile?.organizations || []
+  );
   const [orgName, setOrgName] = useState('');
   const [orgRole, setOrgRole] = useState('');
   const [orgPeriod, setOrgPeriod] = useState('');
@@ -193,36 +198,13 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
   const [orgBullets, setOrgBullets] = useState<string[]>([]);
   const [newOrgBulletText, setNewOrgBulletText] = useState('');
 
-  // 7. Certifications
-  const [certifications, setCertifications] = useState<CertificationItem[]>([]);
+  const [certifications, setCertifications] = useState<CertificationItem[]>(
+    profile?.certifications || []
+  );
   const [certName, setCertName] = useState('');
   const [certIssuer, setCertIssuer] = useState('');
   const [certDate, setCertDate] = useState('');
   const [certUrl, setCertUrl] = useState('');
-
-  // Load profile data on open
-  useEffect(() => {
-    if (profile) {
-      setFullName(profile.fullName || '');
-      setHeadline(profile.headline || '');
-      setLocation(profile.location || '');
-      setEmail(profile.contact?.email || '');
-      setPhone(profile.contact?.phone || '');
-      setPortfolio(profile.contact?.portfolio || '');
-      setGithub(profile.contact?.github || '');
-      setLinkedin(profile.contact?.linkedin || '');
-      setSummary(profile.summary || '');
-      setHardSkills(profile.hardSkills || profile.skills || []);
-      setSoftSkills(profile.softSkills || []);
-      setExperiences(profile.experiences || []);
-      setProjects(profile.projects || []);
-      setEducation(profile.education || []);
-      setOrganizations(profile.organizations || []);
-      setCertifications(profile.certifications || []);
-      setEditingMode(null);
-      setFormError(null);
-    }
-  }, [profile, visible]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;
@@ -1727,7 +1709,7 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = ({
                         <Text style={styles.charCount}>{eduBullets.length} bullets added</Text>
                       </View>
                       <Body style={styles.fieldHint}>
-                        e.g. Dean's Honor List, Capstone Thesis, Research Fellow, or relevant coursework.
+                        e.g. Dean&apos;s Honor List, Capstone Thesis, Research Fellow, or relevant coursework.
                       </Body>
 
                       {/* Current Bullets List */}

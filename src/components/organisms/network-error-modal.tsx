@@ -12,7 +12,7 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
 import { RefreshCw, WifiOff } from 'lucide-react-native';
-import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { DisplayText, Text } from '@/components/atoms/typography';
 import { useNetworkStore } from '@/modules/network';
 import { OfflineStorysetIllustration } from '@/components/atoms/offline-storyset-illustration';

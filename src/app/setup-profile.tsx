@@ -21,6 +21,7 @@ import {
 } from '@/modules/onboarding';
 import { useAuthStore } from '@/modules/auth';
 import { cvService } from '@/modules/cv-studio';
+import { queryClient, queryKeys } from '@/services/api/query-client';
 
 interface ChipOptionProps {
   label: string;
@@ -189,7 +190,8 @@ export default function SetupProfileScreen() {
         mergedProfile,
         existingCvRes.data
       );
-      await cvService.updateProfile(dto);
+      const updatedRes = await cvService.updateProfile(dto);
+      queryClient.setQueryData(queryKeys.cv.profile(), updatedRes.data);
     } catch {
       // Local onboarding store already persisted; avoid blocking workspace entry when offline
     } finally {
@@ -364,7 +366,7 @@ export default function SetupProfileScreen() {
               <View style={styles.stepSection}>
                 <DisplayText style={styles.stepTitle}>How do you prefer to work?</DisplayText>
                 <Text style={styles.stepSubtitle}>
-                  JobHub automatically filters out positions that don't match your policy.
+                  JobHub automatically filters out positions that don&apos;t match your policy.
                 </Text>
 
                 <Text style={styles.groupLabel}>WORK ARRANGEMENT</Text>

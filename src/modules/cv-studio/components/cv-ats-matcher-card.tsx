@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Target, Check, Plus, Sparkles } from 'lucide-react-native';
-import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
+import { ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { ATSMatchResult } from '../cv.types';
 

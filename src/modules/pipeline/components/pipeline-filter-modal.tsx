@@ -39,7 +39,17 @@ const WORKPLACE_OPTIONS: { id: PipelineWorkplaceFilter; label: string }[] = [
   { id: 'On-Site', label: 'On-Site' },
 ];
 
-export function PipelineFilterModal({
+export function PipelineFilterModal(props: PipelineFilterModalProps) {
+  if (!props.visible) return null;
+  return (
+    <PipelineFilterModalBody
+      key={`${props.sortBy}-${props.workplaceFilter}`}
+      {...props}
+    />
+  );
+}
+
+function PipelineFilterModalBody({
   visible,
   sortBy,
   workplaceFilter,
@@ -52,13 +62,6 @@ export function PipelineFilterModal({
   const [draftSort, setDraftSort] = useState<PipelineSortOption>(sortBy);
   const [draftWorkplace, setDraftWorkplace] =
     useState<PipelineWorkplaceFilter>(workplaceFilter);
-
-  useEffect(() => {
-    if (visible) {
-      setDraftSort(sortBy);
-      setDraftWorkplace(workplaceFilter);
-    }
-  }, [sortBy, visible, workplaceFilter]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;

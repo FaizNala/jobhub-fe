@@ -52,7 +52,7 @@ export function MatchDeckEmpty({
           <Label style={styles.recapEyebrow}>DECK COMPLETE</Label>
         </View>
 
-        <Heading style={styles.recapTitle}>Today's Triage Summary</Heading>
+        <Heading style={styles.recapTitle}>Today&apos;s Triage Summary</Heading>
 
         <View style={styles.metricsRow}>
           <View style={styles.metricBlock}>

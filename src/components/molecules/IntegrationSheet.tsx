@@ -19,7 +19,7 @@ import {
   X,
   Check,
 } from 'lucide-react-native';
-import { Colors, Radius, ControlPresets } from '@/constants/theme';
+import { Radius } from '@/constants/theme';
 import { Label, Heading, Body, Text } from '@/components/atoms/typography';
 import { Integration } from '@/modules/integrations/types';
 
@@ -294,7 +294,7 @@ function ConfirmDisconnectModal({
         <View style={styles.confirmDialog}>
           <Heading style={styles.confirmTitle}>Disconnect {integrationName}?</Heading>
           <Body style={styles.confirmBody}>
-            You'll stop receiving updates from {integrationName}. You can reconnect anytime.
+            You&apos;ll stop receiving updates from {integrationName}. You can reconnect anytime.
           </Body>
           <View style={styles.confirmActions}>
             <Pressable

@@ -1,0 +1,25 @@
+import { QueryClient } from '@tanstack/react-query';
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000,
+      gcTime: 5 * 60_000,
+      retry: 1,
+    },
+  },
+});
+
+export const queryKeys = {
+  jobs: {
+    all: ['jobs'] as const,
+    list: (category: string, search: string) => ['jobs', category, search] as const,
+  },
+  pipeline: {
+    all: ['pipeline'] as const,
+  },
+  cv: {
+    all: ['cv'] as const,
+    profile: () => ['cv', 'profile'] as const,
+  },
+};

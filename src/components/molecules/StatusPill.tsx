@@ -1,7 +1,7 @@
 import React from 'react';
-import { View, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { AlertCircle } from 'lucide-react-native';
-import { Colors, Radius } from '@/constants/theme';
+import { Radius } from '@/constants/theme';
 import { Label, Text } from '@/components/atoms/typography';
 import { IntegrationStatus } from '@/modules/integrations/types';
 

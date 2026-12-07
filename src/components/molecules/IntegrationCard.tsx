@@ -9,7 +9,7 @@ import {
   MessageSquare,
   MoreVertical,
 } from 'lucide-react-native';
-import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { Radius, SurfacePresets } from '@/constants/theme';
 import { Body, Heading, Label } from '@/components/atoms/typography';
 import { Integration } from '@/modules/integrations/types';
 import { StatusPill } from './StatusPill';

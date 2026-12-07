@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { ApiRequestError, extractApiErrorMessage } from '../../services/api/api-client';
+import { ApiRequestError, extractApiErrorMessage } from '../../services/api/api-utils';
 import { mapAuthResult } from './auth.mapper';
 
 describe('mapAuthResult', () => {

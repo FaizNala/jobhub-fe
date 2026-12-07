@@ -31,11 +31,11 @@ export function IconButton({
 
   const handlePressIn = () => {
     if (disabled) return;
-    scale.value = withSpring(0.9, { damping: 15, stiffness: 350 });
+    scale.set(withSpring(0.9, { damping: 15, stiffness: 350 }));
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 350 });
+    scale.set(withSpring(1, { damping: 15, stiffness: 350 }));
   };
 
   const handlePress = () => {

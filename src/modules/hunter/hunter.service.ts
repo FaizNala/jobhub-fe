@@ -122,7 +122,7 @@ export const hunterService = {
    * Fetch all hunting conversation sessions
    */
   getSessions: async (): Promise<ApiResponse<HunterSession[]>> => {
-    if (apiClient.getMockMode()) {
+    if (apiClient.isHunterMockMode()) {
       await new Promise(r => setTimeout(r, 40));
       return { success: true, status: 200, data: MOCK_SESSIONS.map(s => ({ ...s })) };
     }
@@ -134,7 +134,7 @@ export const hunterService = {
    * Fetch messages for a specific hunting session
    */
   getSessionMessages: async (sessionId: string): Promise<ApiResponse<HunterMessage[]>> => {
-    if (apiClient.getMockMode()) {
+    if (apiClient.isHunterMockMode()) {
       await new Promise(r => setTimeout(r, 40));
       const msgs = MOCK_SESSION_MESSAGES[sessionId] || [createWelcomeMessage()];
       return { success: true, status: 200, data: [...msgs] };
@@ -147,7 +147,7 @@ export const hunterService = {
    * Create a new hunting session thread
    */
   createSession: async (dto?: CreateSessionDto): Promise<ApiResponse<HunterSession>> => {
-    if (apiClient.getMockMode()) {
+    if (apiClient.isHunterMockMode()) {
       await new Promise(r => setTimeout(r, 40));
       const newSession: HunterSession = {
         id: `sess-${Date.now()}`,
@@ -170,7 +170,7 @@ export const hunterService = {
    * Delete a hunting session thread
    */
   deleteSession: async (sessionId: string): Promise<ApiResponse<void>> => {
-    if (apiClient.getMockMode()) {
+    if (apiClient.isHunterMockMode()) {
       await new Promise(r => setTimeout(r, 30));
       MOCK_SESSIONS = MOCK_SESSIONS.filter(s => s.id !== sessionId);
       delete MOCK_SESSION_MESSAGES[sessionId];
@@ -184,7 +184,7 @@ export const hunterService = {
    * Send prompt to the Hunter Agent backend to execute discovery
    */
   sendPrompt: async (dto: SendPromptDto): Promise<ApiResponse<HunterMessage>> => {
-    if (apiClient.getMockMode()) {
+    if (apiClient.isHunterMockMode()) {
       await new Promise(r => setTimeout(r, 650));
 
       const targetSessionId = dto.sessionId || MOCK_SESSIONS[0]?.id || 'sess-1';
@@ -289,7 +289,7 @@ export const hunterService = {
    * Clear chat history in current session
    */
   clearHistory: async (sessionId?: string): Promise<ApiResponse<void>> => {
-    if (apiClient.getMockMode()) {
+    if (apiClient.isHunterMockMode()) {
       await new Promise(r => setTimeout(r, 30));
       const target = sessionId || MOCK_SESSIONS[0]?.id || 'sess-1';
       MOCK_SESSION_MESSAGES[target] = [createWelcomeMessage()];

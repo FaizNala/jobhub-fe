@@ -42,7 +42,17 @@ const LOCATION_SUGGESTIONS = [
   'San Francisco, CA',
 ];
 
-export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
+export const ProfileEditModal: React.FC<ProfileEditModalProps> = (props) => {
+  if (!props.visible) return null;
+  return (
+    <ProfileEditModalBody
+      key={`${props.profile?.id ?? 'new'}-${props.profile?.updatedAt ?? 0}`}
+      {...props}
+    />
+  );
+};
+
+const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
   visible,
   profile,
   onClose,
@@ -60,7 +70,9 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
   const [newRoleInput, setNewRoleInput] = useState('');
 
   const [workModels, setWorkModels] = useState<WorkModelType[]>(
-    profile?.preferences?.workModels ?? ['Remote', 'Hybrid']
+    profile?.preferences?.workModels && profile.preferences.workModels.length > 0
+      ? profile.preferences.workModels
+      : ['Remote', 'Hybrid']
   );
 
   const [targetLocations, setTargetLocations] = useState<string[]>(
@@ -74,26 +86,6 @@ export const ProfileEditModal: React.FC<ProfileEditModalProps> = ({
 
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!visible) return;
-    setFormError(null);
-    setNewRoleInput('');
-    setNewLocationInput('');
-    if (profile) {
-      setFullName(profile.fullName || '');
-      setHeadline(profile.headline || '');
-      setLocation(profile.location || '');
-      setTargetRoles(profile.preferences?.targetRoles ?? []);
-      setWorkModels(
-        profile.preferences?.workModels && profile.preferences.workModels.length > 0
-          ? profile.preferences.workModels
-          : ['Remote', 'Hybrid']
-      );
-      setTargetLocations(profile.preferences?.targetLocations ?? []);
-      setMinCompensation(profile.preferences?.minCompensation ?? '');
-    }
-  }, [profile, visible]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;

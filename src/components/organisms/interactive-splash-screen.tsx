@@ -76,17 +76,19 @@ export function InteractiveSplashScreen({
       return;
     }
 
-    containerOpacity.value = withTiming(
-      0,
-      {
-        duration: 200,
-        easing: Easing.bezier(0.25, 0.1, 0.25, 1),
-      },
-      (finished) => {
-        if (finished) {
-          runOnJS(handleComplete)();
+    containerOpacity.set(
+      withTiming(
+        0,
+        {
+          duration: 200,
+          easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+        },
+        (finished) => {
+          if (finished) {
+            runOnJS(handleComplete)();
+          }
         }
-      }
+      )
     );
   }, [containerOpacity, handleComplete, prefersReducedMotion]);
 
@@ -97,17 +99,17 @@ export function InteractiveSplashScreen({
 
   useEffect(() => {
     if (prefersReducedMotion) {
-      logoOpacity.value = 1;
-      logoScale.value = 1;
-      dotScale.value = 1;
+      logoOpacity.set(1);
+      logoScale.set(1);
+      dotScale.set(1);
       return;
     }
 
-    logoOpacity.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.quad) });
-    logoScale.value = withSpring(1, { damping: 16, stiffness: 160 });
+    logoOpacity.set(withTiming(1, { duration: 180, easing: Easing.out(Easing.quad) }));
+    logoScale.set(withSpring(1, { damping: 16, stiffness: 160 }));
 
     const dotTimer = setTimeout(() => {
-      dotScale.value = withSpring(1, { damping: 12, stiffness: 200 });
+      dotScale.set(withSpring(1, { damping: 12, stiffness: 200 }));
     }, 100);
 
     return () => {

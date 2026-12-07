@@ -17,7 +17,7 @@ const IntegrationsContext = createContext<IntegrationsContextType | undefined>(u
 export function IntegrationsProvider({ children }: { children: React.ReactNode }) {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error] = useState<string | null>(null);
 
   // Simulate initial load
   useEffect(() => {
