@@ -1,9 +1,10 @@
 import { create } from 'zustand';
-import { apiClient, ApiRequestError, extractApiErrorMessage } from '@/services/api/api-client';
+import { apiClient, ApiRequestError } from '@/services/api/api-client';
 import { queryClient } from '@/services/api/query-client';
 import { ApiResponse } from '@/services/api/api.types';
 import { useJobsStore } from '@/modules/jobs/jobs.store';
 import { usePipelineStore } from '@/modules/pipeline/pipeline.store';
+import { formatAuthErrorMessage } from './auth.mapper';
 import { authService } from './auth.service';
 import {
   clearStoredAuthToken,
@@ -85,7 +86,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       });
       return res;
     } catch (err) {
-      set({ isLoading: false, error: extractApiErrorMessage(err, fallbackError) });
+      set({ isLoading: false, error: formatAuthErrorMessage(err, fallbackError) });
       throw err;
     }
   }
@@ -210,7 +211,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       } catch (err) {
         set({
           isLoading: false,
-          error: extractApiErrorMessage(err, 'Failed to refresh user session.'),
+          error: formatAuthErrorMessage(err, 'Unable to refresh your session.'),
         });
         return null;
       }

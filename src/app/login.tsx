@@ -13,8 +13,7 @@ import { Colors, Radius } from '@/constants/theme';
 import { Text, TextInput } from '@/components/atoms/typography';
 import { AuthLayout } from '@/components/templates/auth-layout';
 import { GoogleAuthButton } from '@/components/molecules/google-auth-button';
-import { useAuth } from '@/modules/auth';
-import { extractApiErrorMessage } from '@/services/api/api-client';
+import { formatAuthErrorMessage, useAuth } from '@/modules/auth';
 
 export default function LoginScreen() {
   const { login, isLoading } = useAuth();
@@ -43,7 +42,9 @@ export default function LoginScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/');
     } catch (err) {
-      setErrorMessage(extractApiErrorMessage(err, 'Unable to sign in. Please check your credentials.'));
+      setErrorMessage(
+        formatAuthErrorMessage(err, "Couldn't sign you in. Please check your details.")
+      );
     }
   };
 

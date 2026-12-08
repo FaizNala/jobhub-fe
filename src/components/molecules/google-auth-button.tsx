@@ -12,8 +12,7 @@ import * as Haptics from 'expo-haptics';
 import Svg, { Path } from 'react-native-svg';
 import { Colors, Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
-import { extractApiErrorMessage } from '@/services/api/api-client';
-import { useAuthStore } from '@/modules/auth';
+import { formatAuthErrorMessage, useAuthStore } from '@/modules/auth';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -92,7 +91,12 @@ function ConfiguredGoogleButton({
     handledRef.current = response;
 
     if (response.type === 'error') {
-      onError(response.error?.message || 'Google authentication failed.');
+      onError(
+        formatAuthErrorMessage(
+          response.error,
+          "Google sign-in couldn't be completed. Please try again."
+        )
+      );
       return;
     }
 
@@ -119,7 +123,9 @@ function ConfiguredGoogleButton({
       })
       .catch((err) => {
         if (cancelled) return;
-        onError(extractApiErrorMessage(err, 'Google authentication failed.'));
+        onError(
+          formatAuthErrorMessage(err, "Couldn't complete Google sign-in. Please try again.")
+        );
       });
 
     return () => {
@@ -137,7 +143,9 @@ function ConfiguredGoogleButton({
       onPress={() => {
         Haptics.selectionAsync().catch(() => {});
         promptAsync().catch((err) => {
-          onError(extractApiErrorMessage(err, 'Unable to open Google Sign-In.'));
+          onError(
+            formatAuthErrorMessage(err, "Couldn't open Google sign-in. Please try again.")
+          );
         });
       }}
     />
@@ -191,9 +199,7 @@ export function GoogleAuthButton(props: GoogleAuthButtonProps) {
         label={props.label}
         disabled={props.disabled}
         onPress={() => {
-          props.onError(
-            'Google Sign-In requires EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID (or iOS/Android client ID) in .env.local.'
-          );
+          props.onError('Google sign-in is unavailable right now. Please sign in with email.');
         }}
       />
     );
