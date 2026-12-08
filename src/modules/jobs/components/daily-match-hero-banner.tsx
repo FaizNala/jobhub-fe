@@ -6,12 +6,16 @@ import Svg, { Circle } from 'react-native-svg';
 import { Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
+import { CandidateProfile } from '@/modules/cv-studio/cv.types';
 import { Job } from '../jobs.types';
+import { resolveDailyMatchHeroState } from '../jobs.utils';
 
 interface DailyMatchHeroBannerProps {
   onOpenDeck: () => void;
   onInspectTopJob?: () => void;
+  onNavigateAction?: (route: '/setup-profile' | '/agent') => void;
   topJob?: Job;
+  profile?: CandidateProfile | null;
   count?: number;
   topScore?: number;
 }
@@ -63,78 +67,101 @@ function HeroDarkScoreRing({ score }: { score: number }) {
 export function DailyMatchHeroBanner({
   onOpenDeck,
   onInspectTopJob,
+  onNavigateAction,
   topJob,
+  profile,
   count = 0,
   topScore,
 }: DailyMatchHeroBannerProps) {
-  const roleTitle = topJob?.title || 'Curated Match Queue';
+  const hero = resolveDailyMatchHeroState(topJob, profile, count);
   const companyName = topJob?.company || 'Verified Employer';
-  const salaryLabel = topJob?.salary;
-  const locationLabel = topJob
-    ? `${topJob.location} (${topJob.workplaceType})`
-    : 'Location flexible';
-  const tags = topJob?.tags ? topJob.tags.slice(0, 2) : [];
+  const salaryLabel = hero.mode === 'curated' ? topJob?.salary : undefined;
 
-  const handlePressDeck = () => {
+  const handlePrimaryPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    if (hero.mode === 'curated') {
+      onOpenDeck();
+      return;
+    }
+    if (hero.ctaRoute && onNavigateAction) {
+      onNavigateAction(hero.ctaRoute);
+      return;
+    }
     onOpenDeck();
   };
 
   const handleInspect = () => {
-    if (!onInspectTopJob) return;
+    if (!onInspectTopJob || hero.mode !== 'curated') return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onInspectTopJob();
   };
 
-  const heroPreviewContent = (
-    <>
-      {/* Role Title + Company/Location + Score Gauge */}
-      <View style={styles.jobHeaderGroup}>
-        <View style={styles.titleInfoCol}>
-          <Heading style={styles.roleTitle} numberOfLines={2}>
-            {roleTitle}
-          </Heading>
-          <View style={styles.companyRow}>
-            <View style={styles.companyBrandPair}>
-              <CompanyLogo company={companyName} size={22} />
-              <Text style={styles.companyText}>{companyName}</Text>
+  const heroPreviewContent =
+    hero.mode === 'curated' ? (
+      <>
+        {/* Role Title + Company/Location + Score Gauge */}
+        <View style={styles.jobHeaderGroup}>
+          <View style={styles.titleInfoCol}>
+            <Heading style={styles.roleTitle} numberOfLines={2}>
+              {hero.title}
+            </Heading>
+            <View style={styles.companyRow}>
+              <View style={styles.companyBrandPair}>
+                <CompanyLogo company={companyName} size={22} />
+                <Text style={styles.companyText}>{companyName}</Text>
+              </View>
+              <Text style={styles.locationText}>{hero.subtitle}</Text>
             </View>
-            <Text style={styles.locationText}>{locationLabel}</Text>
           </View>
+
+          {typeof topScore === 'number' ? <HeroDarkScoreRing score={topScore} /> : null}
         </View>
 
-        {typeof topScore === 'number' ? <HeroDarkScoreRing score={topScore} /> : null}
+        {/* Salary & Top Skill Tags */}
+        {salaryLabel || hero.tags.length > 0 ? (
+          <View style={styles.badgesRow}>
+            {salaryLabel ? (
+              <View style={styles.salaryPill}>
+                <Text style={styles.salaryText}>{salaryLabel}</Text>
+              </View>
+            ) : null}
+            {hero.tags.map(tag => (
+              <View key={tag} style={styles.tagPill}>
+                <Text style={styles.tagText}>{tag}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </>
+    ) : (
+      <View style={styles.onboardingContent}>
+        <Heading style={styles.roleTitle} numberOfLines={2}>
+          {hero.title}
+        </Heading>
+        <Text style={styles.onboardingSubtitle}>{hero.subtitle}</Text>
       </View>
-
-      {/* Salary & Top Skill Tags */}
-      {salaryLabel || tags.length > 0 ? (
-        <View style={styles.badgesRow}>
-          {salaryLabel ? (
-            <View style={styles.salaryPill}>
-              <Text style={styles.salaryText}>{salaryLabel}</Text>
-            </View>
-          ) : null}
-          {tags.map(tag => (
-            <View key={tag} style={styles.tagPill}>
-              <Text style={styles.tagText}>{tag}</Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </>
-  );
+    );
 
   return (
     <View style={styles.container}>
       <View style={styles.card}>
         {/* Top Meta Header */}
         <View style={styles.topHeaderRow}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>TODAY&apos;S PICK</Text>
-          </View>
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{count} Curated</Text>
-          </View>
+          {hero.mode === 'curated' ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{hero.badgeLabel}</Text>
+            </View>
+          ) : (
+            <Text style={styles.quietEyebrow}>{hero.badgeLabel}</Text>
+          )}
+
+          {hero.mode === 'curated' ? (
+            <View style={styles.countBadge}>
+              <Text style={styles.countBadgeText}>{hero.statusPill}</Text>
+            </View>
+          ) : hero.statusPill ? (
+            <Text style={styles.quietStatusText}>{hero.statusPill}</Text>
+          ) : null}
         </View>
 
         {onInspectTopJob && topJob ? (
@@ -148,7 +175,7 @@ export function DailyMatchHeroBanner({
                 : null,
             ]}
             accessibilityRole="button"
-            accessibilityLabel={`Inspect details for ${roleTitle} at ${companyName}`}>
+            accessibilityLabel={`Inspect details for ${hero.title} at ${companyName}`}>
             {heroPreviewContent}
           </Pressable>
         ) : (
@@ -157,7 +184,7 @@ export function DailyMatchHeroBanner({
 
         {/* Primary CTA Full-Width Button */}
         <Pressable
-          onPress={handlePressDeck}
+          onPress={handlePrimaryPress}
           style={state => [
             styles.actionBtn,
             state.pressed && styles.pressedFade,
@@ -166,8 +193,12 @@ export function DailyMatchHeroBanner({
               : null,
           ]}
           accessibilityRole="button"
-          accessibilityLabel={`Review Daily Match Deck with ${count} curated opportunities`}>
-          <Text style={styles.actionBtnText}>Review Match Deck</Text>
+          accessibilityLabel={
+            hero.mode === 'curated'
+              ? `Review Daily Match Deck with ${count} curated opportunities`
+              : hero.ctaLabel
+          }>
+          <Text style={styles.actionBtnText}>{hero.ctaLabel}</Text>
           <View style={styles.actionBtnCircle} accessibilityElementsHidden>
             <ArrowRight size={14} color="#121212" strokeWidth={2.4} />
           </View>
@@ -214,6 +245,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radius.full,
+  },
+  quietEyebrow: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#A0A49B',
+    letterSpacing: 0.8,
+  },
+  quietStatusText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#A0A49B',
+  },
+  onboardingContent: {
+    gap: 6,
+    paddingVertical: 4,
+  },
+  onboardingSubtitle: {
+    fontSize: 13,
+    color: '#D1D5DB',
+    lineHeight: 19,
   },
   countBadgeText: {
     fontSize: 10,

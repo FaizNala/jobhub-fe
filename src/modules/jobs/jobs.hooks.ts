@@ -7,7 +7,10 @@ import { jobsService } from './jobs.service';
 import { useJobsStore } from './jobs.store';
 import type { CreateJobDto, GetJobsQuery, Job, JobCategory, UpdateJobDto } from './jobs.types';
 
-export function useJobs(initialCategory: JobCategory = 'all') {
+export function useJobs(
+  initialCategory: JobCategory = 'all',
+  options?: { ignoreFilters?: boolean }
+) {
   const qc = useQueryClient();
   const filters = useJobsStore(
     useShallow((s) => ({
@@ -21,19 +24,28 @@ export function useJobs(initialCategory: JobCategory = 'all') {
   );
 
   useEffect(() => {
-    if (initialCategory !== 'all' && useJobsStore.getState().selectedCategory !== initialCategory) {
+    if (
+      !options?.ignoreFilters &&
+      initialCategory !== 'all' &&
+      useJobsStore.getState().selectedCategory !== initialCategory
+    ) {
       useJobsStore.getState().setSelectedCategory(initialCategory);
     }
-  }, [initialCategory]);
+  }, [initialCategory, options?.ignoreFilters]);
+
+  const effectiveCategory: JobCategory = options?.ignoreFilters
+    ? initialCategory
+    : filters.selectedCategory;
+  const effectiveSearch: string = options?.ignoreFilters ? '' : filters.searchQuery;
 
   const query = useQuery({
-    queryKey: queryKeys.jobs.list(filters.selectedCategory, filters.searchQuery),
+    queryKey: queryKeys.jobs.list(effectiveCategory, effectiveSearch),
     queryFn: async ({ signal }) =>
       (
         await jobsService.getAll(
           {
-            category: filters.selectedCategory,
-            search: filters.searchQuery,
+            category: effectiveCategory,
+            search: effectiveSearch,
           },
           signal
         )

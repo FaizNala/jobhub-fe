@@ -52,6 +52,71 @@ export function computeJobMatchScore(
   return Math.max(0, Math.min(99, baseScore));
 }
 
+export interface DailyMatchHeroState {
+  mode: 'curated' | 'onboarding' | 'ready';
+  badgeLabel: string;
+  statusPill: string;
+  title: string;
+  subtitle: string;
+  tags: string[];
+  ctaLabel: string;
+  ctaRoute?: '/setup-profile' | '/agent';
+}
+
+/**
+ * Resolves the adaptive presentation state for Explore's hero banner so new or
+ * unseeded accounts receive actionable onboarding/discovery guidance rather than a dead empty card.
+ */
+export function resolveDailyMatchHeroState(
+  topJob: Job | undefined,
+  profile: CandidateProfile | null | undefined,
+  totalCount = 0,
+): DailyMatchHeroState {
+  if (topJob) {
+    return {
+      mode: 'curated',
+      badgeLabel: "TODAY'S PICK",
+      statusPill: `${totalCount} Curated`,
+      title: topJob.title || 'Curated Match Queue',
+      subtitle: `${topJob.location} (${topJob.workplaceType})`,
+      tags: (topJob.tags ?? []).slice(0, 2),
+      ctaLabel: 'Review Match Deck',
+    };
+  }
+
+  const targetRoles = (profile?.preferences?.targetRoles ?? [])
+    .map(item => item.trim())
+    .filter(Boolean);
+  const headline = profile?.headline?.trim() ?? '';
+  const hasTargets = targetRoles.length > 0 || headline.length > 0;
+
+  if (!hasTargets) {
+    return {
+      mode: 'onboarding',
+      badgeLabel: 'DAILY MATCH',
+      statusPill: '',
+      title: 'Tailor daily matches',
+      subtitle: 'Pick target roles and work setup',
+      tags: [],
+      ctaLabel: 'Set Target Roles',
+      ctaRoute: '/setup-profile',
+    };
+  }
+
+  const focusRole = targetRoles[0] || headline;
+
+  return {
+    mode: 'ready',
+    badgeLabel: 'DAILY MATCH',
+    statusPill: '',
+    title: `Find ${focusRole} roles`,
+    subtitle: 'Target saved · Ready to search',
+    tags: [],
+    ctaLabel: 'Start Job Hunt',
+    ctaRoute: '/agent',
+  };
+}
+
 export function buildJobMatchScoreMap(
   jobs: Job[],
   profile: CandidateProfile | null | undefined,
