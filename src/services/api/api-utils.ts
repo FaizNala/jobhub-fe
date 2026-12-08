@@ -91,6 +91,34 @@ export function camelize<T = unknown>(input: unknown): T {
   return input as T;
 }
 
+export function isAbortError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  const record = err as { name?: unknown };
+  return record.name === 'AbortError' || record.name === 'DOMException';
+}
+
+export function formatNetworkError(
+  err: unknown,
+  options: { baseUrl: string; timedOut: boolean }
+): ApiRequestError {
+  if (options.timedOut) {
+    return new ApiRequestError(
+      0,
+      `Request timed out reaching ${options.baseUrl}. Make sure jobhub-api is running and reachable.`
+    );
+  }
+
+  const detail =
+    err instanceof Error && err.message.trim().length > 0 ? ` (${err.message.trim()})` : '';
+
+  return new ApiRequestError(
+    0,
+    `Cannot connect to backend at ${options.baseUrl}${detail}. Verify jobhub-api is running on SERVER_HOST=0.0.0.0 and Tailscale is connected.`
+  );
+}
+
 export function snakize(input: unknown): unknown {
   if (Array.isArray(input)) {
     return input.map((item) => snakize(item));

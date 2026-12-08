@@ -22,4 +22,11 @@ export const queryKeys = {
     all: ['cv'] as const,
     profile: () => ['cv', 'profile'] as const,
   },
+  billing: {
+    all: ['billing'] as const,
+    plans: () => ['billing', 'plans'] as const,
+    packages: () => ['billing', 'packages'] as const,
+    wallet: () => ['billing', 'wallet'] as const,
+    ledger: () => ['billing', 'ledger'] as const,
+  },
 };

@@ -200,10 +200,17 @@ export default function ProfileScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.verifiedBadge}>
+                  <Pressable
+                    onPress={() => router.push('/billing' as any)}
+                    style={state => [
+                      styles.verifiedBadge,
+                      state.pressed && styles.pressedFade,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open billing plans and AI credit wallet">
                     <ShieldCheck size={13} color="#B8F23E" />
                     <Label style={styles.verifiedText}>{planBadgeLabel}</Label>
-                  </View>
+                  </Pressable>
                 </View>
 
                 {/* Section: Target Roles & Career Preferences */}
@@ -463,6 +470,28 @@ export default function ProfileScreen() {
                       <Heading style={styles.toolTitle}>CV Studio & ATS Tailor</Heading>
                       <Body style={styles.toolSub}>
                         Master dossier with achievements & ATS keyword alignment.
+                      </Body>
+                    </View>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => router.push('/billing' as any)}
+                    style={state => [
+                      styles.toolCard,
+                      state.pressed && styles.pressedFade,
+                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                        ? styles.webFocusRing
+                        : null,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Manage billing plans and AI credits">
+                    <View style={styles.toolIconCircle}>
+                      <Banknote size={18} color="#121212" />
+                    </View>
+                    <View style={styles.toolContent}>
+                      <Heading style={styles.toolTitle}>AI Credits & Subscription</Heading>
+                      <Body style={styles.toolSub}>
+                        Manage plan allowance, credit top-ups, and ledger history.
                       </Body>
                     </View>
                   </Pressable>

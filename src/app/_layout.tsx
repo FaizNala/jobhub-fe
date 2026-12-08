@@ -41,6 +41,7 @@ const DOCK_EXCLUDED_ROUTES = [
   '/onboarding',
   '/setup-profile',
   '/integrations',
+  '/billing',
 ] as const;
 
 export default function RootLayout() {
@@ -155,6 +156,7 @@ export default function RootLayout() {
                 <Stack.Screen name="cv" />
                 <Stack.Screen name="profile" />
                 <Stack.Screen name="integrations" />
+                <Stack.Screen name="billing" />
                 <Stack.Screen name="explore" />
                 <Stack.Screen name="setup-profile" />
               </Stack.Protected>

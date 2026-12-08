@@ -1,11 +1,13 @@
 import { fetch as expoFetch } from 'expo/fetch';
 import { ApiResponse, RequestOptions } from './api.types';
-import { ApiRequestError } from './api-utils';
+import { ApiRequestError, formatNetworkError, isAbortError } from './api-utils';
 
 export {
   ApiRequestError,
   camelize,
   extractApiErrorMessage,
+  formatNetworkError,
+  isAbortError,
   parseApiTimestamp,
   pickOption,
   snakize,
@@ -119,9 +121,13 @@ class ApiGatewayClient {
       }
     }
 
+    let timedOut = false;
     const timer =
       controller && timeoutMs > 0
-        ? setTimeout(() => controller.abort(), timeoutMs)
+        ? setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, timeoutMs)
         : undefined;
 
     try {
@@ -133,6 +139,14 @@ class ApiGatewayClient {
       });
 
       return await this.handleResponse<T>(response);
+    } catch (err) {
+      if (err instanceof ApiRequestError) {
+        throw err;
+      }
+      if (!timedOut && (externalSignal?.aborted || isAbortError(err))) {
+        throw err;
+      }
+      throw formatNetworkError(err, { baseUrl: this.baseUrl, timedOut });
     } finally {
       if (timer) clearTimeout(timer);
       if (externalSignal) {
