@@ -1,8 +1,18 @@
 import { camelize, parseApiTimestamp, snakize, toNumericApiId } from '@/services/api/api-utils';
+import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
 import {
   ATSMatchResult,
+  ApiCvAudit,
+  ApiCvAuditDashboard,
+  ApiCvAuditExecution,
+  AuditTier,
   CalculateATSDto,
   CandidateProfile,
+  CvAudit,
+  CvAuditDashboard,
+  CvAuditExecutionOutcome,
+  CvAuditRewrite,
+  RunCvAuditDto,
   UpdateProfileDto,
   WorkModelType,
 } from './cv.types';
@@ -85,4 +95,93 @@ export function mapCalculateATSDtoToPayload(dto: CalculateATSDto) {
     job_id: resolvedId,
     target_requirements: dto.targetRequirements,
   };
+}
+
+const MICRO_USD_PER_CREDIT = 1000;
+
+function microUsdToCredits(microUsd: number): number {
+  if (!Number.isFinite(microUsd) || microUsd <= 0) return 0;
+  return Math.max(1, Math.ceil(microUsd / MICRO_USD_PER_CREDIT));
+}
+
+function normalizeAuditTier(raw?: string): AuditTier {
+  return raw === 'deep' ? 'deep' : 'standard';
+}
+
+export function mapApiAuditToCvAudit(raw: ApiCvAudit): CvAudit {
+  const res = raw.result ?? {};
+  const rewrites: CvAuditRewrite[] = Array.isArray(res.bullet_rewrites)
+    ? res.bullet_rewrites.map((item) => ({
+        section: item?.section ?? '',
+        original: item?.original ?? '',
+        suggested: item?.suggested ?? '',
+        reason: item?.reason ?? '',
+      }))
+    : [];
+
+  return {
+    id: String(raw.id ?? ''),
+    vacancyId:
+      raw.vacancy_id !== undefined && raw.vacancy_id !== null && String(raw.vacancy_id).trim() !== ''
+        ? String(raw.vacancy_id)
+        : null,
+    tier: normalizeAuditTier(raw.tier),
+    modelUsed: raw.model_used ?? '',
+    result: {
+      overallScore: Math.max(0, Math.min(100, Number(res.overall_score ?? 0))),
+      summary: res.summary ?? '',
+      strengths: Array.isArray(res.strengths) ? res.strengths : [],
+      gaps: Array.isArray(res.gaps) ? res.gaps : [],
+      missingKeywords: Array.isArray(res.missing_keywords) ? res.missing_keywords : [],
+      bulletRewrites: rewrites,
+    },
+    promptTokens: Number(raw.prompt_tokens ?? 0),
+    completionTokens: Number(raw.completion_tokens ?? 0),
+    cachedTokens: Number(raw.cached_tokens ?? 0),
+    costCredits: microUsdToCredits(Number(raw.cost_micro_usd ?? 0)),
+    createdAt: parseApiTimestamp(raw.created_at),
+  };
+}
+
+export function mapApiAuditDashboard(raw: ApiCvAuditDashboard): CvAuditDashboard {
+  const audits = Array.isArray(raw.audits) ? raw.audits.map(mapApiAuditToCvAudit) : [];
+  const meta = raw.meta ?? {};
+
+  return {
+    audits,
+    meta: {
+      tier: normalizeAuditTier(meta.tier),
+      estimatedCredits: Number(meta.estimated_credits ?? 5),
+      availableCredits: Number(meta.available_credits ?? 0),
+      aiConfigured: Boolean(meta.ai_configured ?? true),
+    },
+  };
+}
+
+export function mapApiAuditExecutionOutcome(
+  raw: ApiCvAuditExecution,
+  replayed: boolean
+): CvAuditExecutionOutcome {
+  const snapshot = mapApiWalletSnapshot({
+    subscription: raw.subscription,
+    wallet: raw.wallet,
+  });
+
+  return {
+    audit: mapApiAuditToCvAudit(raw.audit ?? { id: '' }),
+    subscription: snapshot.subscription,
+    wallet: snapshot.wallet,
+    replayed,
+  };
+}
+
+export function mapRunCvAuditDtoToPayload(dto: RunCvAuditDto): Record<string, unknown> {
+  const payload: Record<string, unknown> = {};
+  if (dto.vacancyId && dto.vacancyId.trim().length > 0) {
+    payload.vacancy_id = toNumericApiId(dto.vacancyId);
+  }
+  if (dto.idempotencyKey && dto.idempotencyKey.trim().length > 0) {
+    payload.idempotency_key = dto.idempotencyKey.trim();
+  }
+  return payload;
 }

@@ -1,11 +1,15 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { extractApiErrorMessage } from '@/services/api/api-client';
+import * as Crypto from 'expo-crypto';
+import { ApiRequestError, extractApiErrorMessage } from '@/services/api/api-client';
 import { queryKeys } from '@/services/api/query-client';
+import { useAuthStore } from '@/modules/auth/auth.store';
 import { calculateCvHealth, cvService } from './cv.service';
 import type {
   ATSMatchResult,
   CandidateProfile,
+  CvAuditDashboard,
+  CvAuditExecutionOutcome,
   CvHealthMetrics,
   UpdateProfileDto,
 } from './cv.types';
@@ -81,4 +85,117 @@ export function useATSMatcher() {
     calculateATS,
     clearResult: reset,
   };
+}
+
+export function useCvAudits(enabled = true) {
+  const query = useQuery({
+    queryKey: queryKeys.cv.audits(),
+    queryFn: async ({ signal }) => (await cvService.getAudits(signal)).data,
+    enabled,
+  });
+
+  return {
+    audits: query.data?.audits ?? [],
+    meta: query.data?.meta ?? null,
+    isLoading: query.isPending,
+    isRefetching: query.isRefetching,
+    error: query.error
+      ? extractApiErrorMessage(query.error, 'Unable to load AI audit history')
+      : null,
+    refresh: query.refetch,
+  };
+}
+
+export function useRunCvAudit() {
+  const qc = useQueryClient();
+  const pendingKeyRef = useRef<{ scope: string; key: string } | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: async (vacancyId?: string): Promise<CvAuditExecutionOutcome> => {
+      const scope = vacancyId ?? '__general__';
+      if (!pendingKeyRef.current || pendingKeyRef.current.scope !== scope) {
+        pendingKeyRef.current = { scope, key: Crypto.randomUUID() };
+      }
+
+      const outcome = (
+        await cvService.runAudit({
+          vacancyId,
+          idempotencyKey: pendingKeyRef.current.key,
+        })
+      ).data;
+
+      return outcome;
+    },
+    onSuccess: (outcome) => {
+      pendingKeyRef.current = null;
+
+      if (outcome.subscription || outcome.wallet) {
+        useAuthStore.setState((prev) => ({
+          subscription: outcome.subscription ?? prev.subscription,
+          wallet: outcome.wallet ?? prev.wallet,
+        }));
+      }
+
+      qc.setQueryData<CvAuditDashboard>(queryKeys.cv.audits(), (prev) => {
+        if (!prev) return prev;
+        const deduped = prev.audits.filter((item) => item.id !== outcome.audit.id);
+        return {
+          audits: [outcome.audit, ...deduped],
+          meta: {
+            ...prev.meta,
+            availableCredits: outcome.wallet?.availableCredits ?? prev.meta.availableCredits,
+          },
+        };
+      });
+
+      qc.invalidateQueries({ queryKey: queryKeys.cv.audits() });
+      qc.invalidateQueries({ queryKey: queryKeys.billing.wallet() });
+      qc.invalidateQueries({ queryKey: queryKeys.billing.ledger() });
+    },
+  });
+
+  const apiErr = mutation.error instanceof ApiRequestError ? mutation.error : null;
+  const errData =
+    apiErr?.data && typeof apiErr.data === 'object'
+      ? (apiErr.data as { required_credits?: number })
+      : null;
+
+  const clearAuditRun = useCallback(() => {
+    pendingKeyRef.current = null;
+    mutation.reset();
+  }, [mutation]);
+
+  return {
+    latestOutcome: mutation.data ?? null,
+    isRunning: mutation.isPending,
+    isInsufficientCredits: apiErr?.status === 402,
+    isConflictInProgress: apiErr?.status === 409,
+    requiredCredits: typeof errData?.required_credits === 'number' ? errData.required_credits : null,
+    error: formatAuditRunError(mutation.error),
+    runAudit: mutation.mutateAsync,
+    clearAuditRun,
+  };
+}
+
+function formatAuditRunError(err: unknown): string | null {
+  if (!err) return null;
+  if (err instanceof ApiRequestError) {
+    if (err.status === 402) {
+      return 'Not enough credits for this review.';
+    }
+    if (err.status === 404 || err.status === 503) {
+      return 'AI review is unavailable right now. Your credits are safe.';
+    }
+    if (err.status === 409) {
+      return 'Review already in progress. Check back shortly.';
+    }
+    if (err.status >= 500 || err.status === 429) {
+      return "Couldn't finish the review right now. No credits were used.";
+    }
+  }
+  const raw = extractApiErrorMessage(err, '');
+  if (!raw || /^(not found|api request failed|internal server error|bad gateway)$/i.test(raw.trim())) {
+    return "Couldn't finish the review right now. No credits were used.";
+  }
+  return raw;
 }

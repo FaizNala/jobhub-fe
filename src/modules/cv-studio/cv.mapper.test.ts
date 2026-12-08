@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import {
   mapApiATSMatchToResult,
+  mapApiAuditDashboard,
+  mapApiAuditExecutionOutcome,
   mapApiProfileToCandidateProfile,
   mapCalculateATSDtoToPayload,
+  mapRunCvAuditDtoToPayload,
   mapUpdateProfileDtoToPayload,
 } from './cv.mapper';
 
@@ -112,5 +115,106 @@ describe('cv.mapper', () => {
       missingKeywords: ['Kubernetes'],
       suggestions: ['Add production Kubernetes metrics'],
     });
+  });
+
+  it('maps AI audit dashboard, execution outcome, and request payload accurately', () => {
+    const dashboard = mapApiAuditDashboard({
+      audits: [
+        {
+          id: 42,
+          vacancy_id: 7,
+          tier: 'deep',
+          model_used: 'anthropic/claude-3.5-sonnet',
+          cost_micro_usd: 2500,
+          prompt_tokens: 900,
+          completion_tokens: 300,
+          cached_tokens: 150,
+          created_at: '2026-12-08T08:00:00Z',
+          result: {
+            overall_score: 86,
+            summary: 'Strong systems ownership.',
+            strengths: ['Led Go billing refactor'],
+            gaps: ['Missing p99 latency targets'],
+            missing_keywords: ['OpenTelemetry'],
+            bullet_rewrites: [
+              {
+                section: 'Experience',
+                original: 'Worked on API performance.',
+                suggested: 'Cut p95 API latency by 42% using PostgreSQL partial indexes.',
+                reason: 'Quantifies impact cleanly.',
+              },
+            ],
+          },
+        },
+      ],
+      meta: {
+        tier: 'deep',
+        estimated_credits: 12,
+        available_credits: 5000,
+        ai_configured: true,
+      },
+    });
+
+    expect(dashboard.meta).toEqual({
+      tier: 'deep',
+      estimatedCredits: 12,
+      availableCredits: 5000,
+      aiConfigured: true,
+    });
+    expect(dashboard.audits[0]).toEqual({
+      id: '42',
+      vacancyId: '7',
+      tier: 'deep',
+      modelUsed: 'anthropic/claude-3.5-sonnet',
+      promptTokens: 900,
+      completionTokens: 300,
+      cachedTokens: 150,
+      costCredits: 3,
+      createdAt: Date.parse('2026-12-08T08:00:00Z'),
+      result: {
+        overallScore: 86,
+        summary: 'Strong systems ownership.',
+        strengths: ['Led Go billing refactor'],
+        gaps: ['Missing p99 latency targets'],
+        missingKeywords: ['OpenTelemetry'],
+        bulletRewrites: [
+          {
+            section: 'Experience',
+            original: 'Worked on API performance.',
+            suggested: 'Cut p95 API latency by 42% using PostgreSQL partial indexes.',
+            reason: 'Quantifies impact cleanly.',
+          },
+        ],
+      },
+    });
+
+    const outcome = mapApiAuditExecutionOutcome(
+      {
+        audit: {
+          id: 43,
+          vacancy_id: null,
+          tier: 'standard',
+          model_used: 'openai/gpt-4o-mini',
+          cost_micro_usd: 625,
+          result: { overall_score: 79, summary: 'Solid core skills.' },
+        },
+        wallet: {
+          available_credits: 4999,
+          available_micro_usd: 4999000,
+        },
+      },
+      true
+    );
+
+    expect(outcome.replayed).toBe(true);
+    expect(outcome.audit.vacancyId).toBe(null);
+    expect(outcome.audit.costCredits).toBe(1);
+    expect(outcome.wallet?.availableCredits).toBe(4999);
+
+    expect(mapRunCvAuditDtoToPayload({ vacancyId: '19', idempotencyKey: 'key-1' })).toEqual({
+      vacancy_id: 19,
+      idempotency_key: 'key-1',
+    });
+    expect(mapRunCvAuditDtoToPayload({})).toEqual({});
   });
 });

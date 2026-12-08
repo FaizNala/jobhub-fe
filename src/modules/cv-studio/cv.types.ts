@@ -1,3 +1,5 @@
+import type { SubscriptionView, WalletView } from '@/modules/auth/auth.types';
+
 export interface WorkExperience {
   id: string;
   company: string;
@@ -110,4 +112,106 @@ export type UpdateProfileDto = Partial<Omit<CandidateProfile, 'id' | 'updatedAt'
 export interface CalculateATSDto {
   jobId: string;
   targetRequirements?: string[];
+}
+
+export type AuditTier = 'standard' | 'deep';
+
+export interface CvAuditRewrite {
+  section: string;
+  original: string;
+  suggested: string;
+  reason: string;
+}
+
+export interface CvAuditResult {
+  overallScore: number;
+  summary: string;
+  strengths: string[];
+  gaps: string[];
+  missingKeywords: string[];
+  bulletRewrites: CvAuditRewrite[];
+}
+
+export interface CvAudit {
+  id: string;
+  vacancyId: string | null;
+  tier: AuditTier;
+  modelUsed: string;
+  result: CvAuditResult;
+  promptTokens: number;
+  completionTokens: number;
+  cachedTokens: number;
+  costCredits: number;
+  createdAt: number;
+}
+
+export interface CvAuditMeta {
+  tier: AuditTier;
+  estimatedCredits: number;
+  availableCredits: number;
+  aiConfigured: boolean;
+}
+
+export interface CvAuditDashboard {
+  audits: CvAudit[];
+  meta: CvAuditMeta;
+}
+
+export interface CvAuditExecutionOutcome {
+  audit: CvAudit;
+  subscription?: SubscriptionView;
+  wallet?: WalletView;
+  replayed: boolean;
+}
+
+export interface RunCvAuditDto {
+  vacancyId?: string;
+  idempotencyKey?: string;
+}
+
+export interface ApiCvAuditRewrite {
+  section?: string;
+  original?: string;
+  suggested?: string;
+  reason?: string;
+}
+
+export interface ApiCvAuditResult {
+  overall_score?: number;
+  summary?: string;
+  strengths?: string[] | null;
+  gaps?: string[] | null;
+  missing_keywords?: string[] | null;
+  bullet_rewrites?: ApiCvAuditRewrite[] | null;
+}
+
+export interface ApiCvAudit {
+  id: number | string;
+  vacancy_id?: number | string | null;
+  tier?: string;
+  model_used?: string;
+  result?: ApiCvAuditResult | null;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  cached_tokens?: number;
+  cost_micro_usd?: number;
+  created_at?: string | number | null;
+}
+
+export interface ApiCvAuditMeta {
+  tier?: string;
+  estimated_credits?: number;
+  available_credits?: number;
+  ai_configured?: boolean;
+}
+
+export interface ApiCvAuditDashboard {
+  audits?: ApiCvAudit[] | null;
+  meta?: ApiCvAuditMeta | null;
+}
+
+export interface ApiCvAuditExecution {
+  audit?: ApiCvAudit | null;
+  subscription?: Record<string, unknown> | null;
+  wallet?: Record<string, unknown> | null;
 }
