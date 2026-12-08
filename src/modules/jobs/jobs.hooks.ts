@@ -9,7 +9,7 @@ import type { CreateJobDto, GetJobsQuery, Job, JobCategory, UpdateJobDto } from 
 
 export function useJobs(
   initialCategory: JobCategory = 'all',
-  options?: { ignoreFilters?: boolean }
+  options?: { ignoreFilters?: boolean; enabled?: boolean }
 ) {
   const qc = useQueryClient();
   const filters = useJobsStore(
@@ -40,6 +40,7 @@ export function useJobs(
 
   const query = useQuery({
     queryKey: queryKeys.jobs.list(effectiveCategory, effectiveSearch),
+    enabled: options?.enabled ?? true,
     queryFn: async ({ signal }) =>
       (
         await jobsService.getAll(

@@ -13,8 +13,7 @@ import { Colors, Radius } from '@/constants/theme';
 import { Text, TextInput } from '@/components/atoms/typography';
 import { AuthLayout } from '@/components/templates/auth-layout';
 import { GoogleAuthButton } from '@/components/molecules/google-auth-button';
-import { useAuth } from '@/modules/auth';
-import { extractApiErrorMessage } from '@/services/api/api-client';
+import { formatAuthErrorMessage, useAuth } from '@/modules/auth';
 
 export default function RegisterScreen() {
   const { register, isLoading } = useAuth();
@@ -54,7 +53,9 @@ export default function RegisterScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/setup-profile');
     } catch (err) {
-      setErrorMessage(extractApiErrorMessage(err, 'Unable to create account right now.'));
+      setErrorMessage(
+        formatAuthErrorMessage(err, "Couldn't create your account right now. Please try again.")
+      );
     }
   };
 

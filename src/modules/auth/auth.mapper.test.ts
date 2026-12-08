@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ApiRequestError, extractApiErrorMessage } from '../../services/api/api-utils';
-import { mapAuthResult } from './auth.mapper';
+import { formatAuthErrorMessage, mapAuthResult } from './auth.mapper';
 
 describe('mapAuthResult', () => {
   it('maps snake_case backend payload with numeric ID, subscription, and wallet', () => {
@@ -93,5 +93,38 @@ describe('extractApiErrorMessage', () => {
     const err = new ApiRequestError(429, 'Too Many Requests.');
     expect(extractApiErrorMessage(err)).toBe('Too Many Requests.');
     expect(extractApiErrorMessage(null, 'Fallback message')).toBe('Fallback message');
+  });
+});
+
+describe('formatAuthErrorMessage', () => {
+  it('hides technical transport details and status jargon behind calm human copy', () => {
+    const offlineErr = new ApiRequestError(
+      0,
+      'Cannot connect to backend at http://100.65.214.20:8000. Verify jobhub-api is running on SERVER_HOST=0.0.0.0 and Tailscale is connected.'
+    );
+    expect(formatAuthErrorMessage(offlineErr, 'Fallback')).toBe(
+      'Unable to connect right now. Check your internet and try again.'
+    );
+
+    expect(
+      formatAuthErrorMessage(new ApiRequestError(401, 'Unauthorized'), 'Fallback')
+    ).toBe("Email or password doesn't match.");
+
+    expect(
+      formatAuthErrorMessage(new ApiRequestError(429, 'Too Many Requests.'), 'Fallback')
+    ).toBe('Too many attempts. Please wait a moment and try again.');
+
+    expect(
+      formatAuthErrorMessage(new ApiRequestError(500, 'SQLSTATE connection refused'), 'Fallback')
+    ).toBe('Sign-in service is briefly unavailable. Please try again.');
+
+    expect(
+      formatAuthErrorMessage(
+        new ApiRequestError(422, 'Validation failed', undefined, {
+          email: ['The email has already been taken.'],
+        }),
+        'Fallback'
+      )
+    ).toBe('This email is already registered. Try signing in instead.');
   });
 });

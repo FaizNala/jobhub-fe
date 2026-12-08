@@ -21,6 +21,7 @@ export const queryKeys = {
   cv: {
     all: ['cv'] as const,
     profile: () => ['cv', 'profile'] as const,
+    audits: () => ['cv', 'audits'] as const,
   },
   billing: {
     all: ['billing'] as const,

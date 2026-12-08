@@ -5,13 +5,21 @@ import {
   ApiATSMatchResult,
   ApiCandidateProfile,
   mapApiATSMatchToResult,
+  mapApiAuditDashboard,
+  mapApiAuditExecutionOutcome,
   mapApiProfileToCandidateProfile,
   mapCalculateATSDtoToPayload,
+  mapRunCvAuditDtoToPayload,
   mapUpdateProfileDtoToPayload,
 } from './cv.mapper';
 import {
+  ApiCvAuditDashboard,
+  ApiCvAuditExecution,
   CandidateProfile,
   ATSMatchResult,
+  CvAuditDashboard,
+  CvAuditExecutionOutcome,
+  RunCvAuditDto,
   UpdateProfileDto,
   CalculateATSDto,
 } from './cv.types';
@@ -416,6 +424,87 @@ export const cvService = {
     return {
       ...response,
       data: mapApiATSMatchToResult(response.data),
+    };
+  },
+
+  /**
+   * List saved AI CV audits alongside current tier, estimated cost, and credit availability
+   */
+  getAudits: async (signal?: AbortSignal): Promise<ApiResponse<CvAuditDashboard>> => {
+    if (apiClient.getMockMode()) {
+      await new Promise((r) => setTimeout(r, 40));
+      return {
+        success: true,
+        status: 200,
+        data: {
+          audits: [],
+          meta: {
+            tier: 'standard',
+            estimatedCredits: 5,
+            availableCredits: 500,
+            aiConfigured: true,
+          },
+        },
+      };
+    }
+
+    const response = await apiClient.get<ApiCvAuditDashboard>('/api/v1/cv/audits', { signal });
+    return {
+      ...response,
+      data: mapApiAuditDashboard(response.data ?? {}),
+    };
+  },
+
+  /**
+   * Trigger a credit-backed AI CV review (extended 60s timeout matching upstream model latency)
+   */
+  runAudit: async (dto: RunCvAuditDto): Promise<ApiResponse<CvAuditExecutionOutcome>> => {
+    if (apiClient.getMockMode()) {
+      await new Promise((r) => setTimeout(r, 250));
+      return {
+        success: true,
+        status: 201,
+        data: {
+          replayed: false,
+          audit: {
+            id: `mock-audit-${Date.now()}`,
+            vacancyId: dto.vacancyId ?? null,
+            tier: 'standard',
+            modelUsed: 'openai/gpt-4o-mini',
+            promptTokens: 860,
+            completionTokens: 290,
+            cachedTokens: 0,
+            costCredits: 3,
+            createdAt: Date.now(),
+            result: {
+              overallScore: 84,
+              summary: 'Strong product engineering baseline. Quantify latency and reliability wins.',
+              strengths: ['End-to-end ownership across mobile and API layers'],
+              gaps: ['Add concrete uptime and p95 latency numbers in recent roles'],
+              missingKeywords: ['Observability', 'SLO'],
+              bulletRewrites: [
+                {
+                  section: 'Experience',
+                  original: 'Engineered mobile sync and offline storage.',
+                  suggested: 'Architected offline-first mobile sync cutting cold-start data failures by 38%.',
+                  reason: 'Pairs technical ownership with measurable user reliability.',
+                },
+              ],
+            },
+          },
+        },
+      };
+    }
+
+    const response = await apiClient.post<ApiCvAuditExecution, Record<string, unknown>>(
+      '/api/v1/cv/audit',
+      mapRunCvAuditDtoToPayload(dto),
+      { timeoutMs: 60000 }
+    );
+
+    return {
+      ...response,
+      data: mapApiAuditExecutionOutcome(response.data ?? {}, response.status === 200),
     };
   },
 };

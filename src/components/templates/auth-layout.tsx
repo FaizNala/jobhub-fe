@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { Briefcase } from 'lucide-react-native';
+import { AlertCircle, Briefcase } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { BrandWordmark } from '@/components/atoms/brand-wordmark';
 import { DisplayText, Text } from '@/components/atoms/typography';
@@ -61,6 +61,7 @@ export function AuthLayout({
       {/* Error Message */}
       {errorMessage ? (
         <View style={styles.errorBanner} accessibilityLiveRegion="polite">
+          <AlertCircle size={15} color="#7A5806" style={styles.errorIcon} />
           <Text style={styles.errorText}>{errorMessage}</Text>
         </View>
       ) : null}
@@ -292,16 +293,24 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   errorBanner: {
-    backgroundColor: '#FEE2E2',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FFF8E1',
     borderRadius: Radius.sm,
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: '#F3E3A7',
+  },
+  errorIcon: {
+    flexShrink: 0,
   },
   errorText: {
+    flex: 1,
     fontSize: 13,
-    color: '#991B1B',
+    lineHeight: 18,
+    color: '#7A5806',
     fontWeight: '600',
   },
   switchRow: {
