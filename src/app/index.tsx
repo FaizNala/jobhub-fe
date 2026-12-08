@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AlertCircle } from 'lucide-react-native';
 import { Colors, Layout, Radius } from '@/constants/theme';
@@ -38,7 +39,9 @@ export default function HomeScreen() {
 
   const { user } = useAuth();
 
-  const { jobs, activeJob, isLoading, error, setActiveJob, refresh } = useJobs();
+  const { jobs, activeJob, isLoading, error, setActiveJob, refresh } = useJobs('all', {
+    ignoreFilters: true,
+  });
   const { profile, refresh: refreshProfile } = useCandidateProfile();
   const cvHealth = useCvHealth(profile);
   const {
@@ -111,23 +114,16 @@ export default function HomeScreen() {
             </View>
           ) : (
             <View style={styles.sectionsStack}>
-              {/* Section A: Daily Match Hero Spotlight or Empty Notice */}
-              {topJob ? (
-                <DailyMatchHeroBanner
-                  topJob={topJob}
-                  count={jobs.length}
-                  topScore={topScore}
-                  onInspectTopJob={() => setActiveJob(topJob)}
-                  onOpenDeck={() => setIsDailyMatchVisible(true)}
-                />
-              ) : (
-                <View style={styles.stateBox}>
-                  <Heading style={styles.stateTitle}>No matches queued yet</Heading>
-                  <Body style={styles.stateBody}>
-                    Check back shortly or launch AI Hunter to discover fresh roles.
-                  </Body>
-                </View>
-              )}
+              {/* Section A: Daily Match Hero Spotlight (Adaptive for Onboarding / Empty Feed) */}
+              <DailyMatchHeroBanner
+                topJob={topJob}
+                profile={profile}
+                count={jobs.length}
+                topScore={topScore}
+                onInspectTopJob={() => topJob && setActiveJob(topJob)}
+                onOpenDeck={() => setIsDailyMatchVisible(true)}
+                onNavigateAction={route => router.push(route)}
+              />
 
               {/* Section B: Compact Quick-Action Rail */}
               <MiniAppGateway

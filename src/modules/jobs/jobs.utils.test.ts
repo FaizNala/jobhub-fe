@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import { buildJobMatchScoreMap, computeJobMatchScore } from './jobs.utils';
+import {
+  buildJobMatchScoreMap,
+  computeJobMatchScore,
+  resolveDailyMatchHeroState,
+} from './jobs.utils';
 import type { Job } from './jobs.types';
 import type { CandidateProfile } from '../cv-studio/cv.types';
 
@@ -68,5 +72,51 @@ describe('computeJobMatchScore', () => {
     const jobScore = scores['job-1'] ?? -1;
     expect(typeof scores['job-1']).toBe('number');
     expect(jobScore >= 45 && jobScore <= 99).toBe(true);
+  });
+});
+
+describe('resolveDailyMatchHeroState', () => {
+  it('returns curated mode when topJob is present', () => {
+    const state = resolveDailyMatchHeroState(sampleJob, baseProfile, 6);
+    expect(state.mode).toBe('curated');
+    expect(state.badgeLabel).toBe("TODAY'S PICK");
+    expect(state.statusPill).toBe('6 Curated');
+    expect(state.ctaLabel).toBe('Review Match Deck');
+  });
+
+  it('returns onboarding mode for newly registered users without target roles or headline', () => {
+    const emptyProfile: CandidateProfile = {
+      ...baseProfile,
+      headline: '',
+      skills: [],
+      hardSkills: [],
+      preferences: {
+        targetRoles: [],
+        minCompensation: '',
+        workModels: [],
+        targetLocations: [],
+      },
+    };
+    const state = resolveDailyMatchHeroState(undefined, emptyProfile, 0);
+    expect(state.mode).toBe('onboarding');
+    expect(state.badgeLabel).toBe('DAILY MATCH');
+    expect(state.title).toBe('Tailor daily matches');
+    expect(state.subtitle).toBe('Pick target roles and work setup');
+    expect(state.statusPill).toBe('');
+    expect(state.tags).toEqual([]);
+    expect(state.ctaLabel).toBe('Set Target Roles');
+    expect(state.ctaRoute).toBe('/setup-profile');
+  });
+
+  it('returns ready mode with saved target role and Start Job Hunt CTA when feed is empty after onboarding', () => {
+    const state = resolveDailyMatchHeroState(undefined, baseProfile, 0);
+    expect(state.mode).toBe('ready');
+    expect(state.badgeLabel).toBe('DAILY MATCH');
+    expect(state.title).toBe('Find Staff Mobile Engineer roles');
+    expect(state.subtitle).toBe('Target saved · Ready to search');
+    expect(state.statusPill).toBe('');
+    expect(state.tags).toEqual([]);
+    expect(state.ctaLabel).toBe('Start Job Hunt');
+    expect(state.ctaRoute).toBe('/agent');
   });
 });
