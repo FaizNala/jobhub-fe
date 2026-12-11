@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { AlertCircle, PanelLeft, SquarePen, X } from 'lucide-react-native';
 import { useHunterChat } from '../hunter.hooks';
@@ -31,6 +32,7 @@ export function HunterChatView() {
     isInitialLoading,
     isLoadingMessages,
     isHunting,
+    isInsufficientCredits,
     error,
     suggestedPrompts,
     sendMessage,
@@ -88,6 +90,7 @@ export function HunterChatView() {
   };
 
   const lastMessage = messages[messages.length - 1];
+  const hasStreamingMsg = messages.some(m => Boolean(m.isStreaming));
   const hasInlinePromptsOnLastMsg = Boolean(
     lastMessage?.role === 'agent' &&
       lastMessage?.suggestedPrompts &&
@@ -141,14 +144,21 @@ export function HunterChatView() {
         style={styles.keyboardContainer}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}>
-        {/* Inline Error + Retry Banner */}
+        {/* Inline Calm Notice + Recovery Action */}
         {error ? (
           <View style={styles.errorBannerWrap}>
             <View style={styles.errorBanner} accessibilityLiveRegion="polite">
-              <AlertCircle size={16} color="#991B1B" />
+              <AlertCircle size={16} color="#7A5806" />
               <Body style={styles.errorBannerText}>{error}</Body>
               <Pressable
-                onPress={() => retryLastPrompt()}
+                onPress={() => {
+                  if (isInsufficientCredits) {
+                    clearError();
+                    router.push('/billing' as any);
+                  } else {
+                    retryLastPrompt();
+                  }
+                }}
                 style={state => [
                   styles.errorRetryBtn,
                   state.pressed && styles.pressedFade,
@@ -157,8 +167,10 @@ export function HunterChatView() {
                     : null,
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="Retry failed action">
-                <Label style={styles.errorRetryText}>RETRY</Label>
+                accessibilityLabel={isInsufficientCredits ? 'Top up credits in Billing' : 'Retry failed action'}>
+                <Label style={styles.errorRetryText}>
+                  {isInsufficientCredits ? 'TOP UP' : 'RETRY'}
+                </Label>
               </Pressable>
               <Pressable
                 onPress={clearError}
@@ -171,7 +183,7 @@ export function HunterChatView() {
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Dismiss error">
-                <X size={15} color="#991B1B" />
+                <X size={15} color="#7A5806" />
               </Pressable>
             </View>
           </View>
@@ -206,8 +218,8 @@ export function HunterChatView() {
               ))
             )}
 
-            {/* Minimalist scouting indicator */}
-            {isHunting ? (
+            {/* Minimalist scouting indicator before live ticker steps arrive */}
+            {isHunting && !hasStreamingMsg ? (
               <View style={styles.huntingIndicatorRow} accessibilityLiveRegion="polite">
                 <View style={styles.huntingBadge}>
                   <View style={styles.huntingPulseDot} />
@@ -312,9 +324,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: '#FFF8E1',
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: '#F3E3A7',
     borderRadius: Radius.sm,
     paddingLeft: 12,
     paddingRight: 4,
@@ -324,7 +336,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     fontWeight: '600',
-    color: '#991B1B',
+    color: '#7A5806',
   },
   errorRetryBtn: {
     minHeight: 44,
@@ -336,7 +348,7 @@ const styles = StyleSheet.create({
   errorRetryText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#991B1B',
+    color: '#7A5806',
     letterSpacing: 0.4,
   },
   errorDismissBtn: {

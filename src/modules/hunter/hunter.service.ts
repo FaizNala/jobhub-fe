@@ -1,12 +1,26 @@
-import { apiClient } from '@/services/api/api-client';
+import { fetch as expoFetch } from 'expo/fetch';
+import { apiClient, ApiRequestError, formatNetworkError, isAbortError } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
+import { MOCK_JOBS } from '@/constants/mock-jobs';
 import {
+  ApiHunterMessage,
+  ApiHunterSession,
+  mapApiHunterExecutionOutcome,
+  mapApiHunterJobsPayload,
+  mapApiHunterMessage,
+  mapApiHunterSession,
+  mapApiHunterStepPayload,
+  mapSendPromptDtoToPayload,
+  parseSSEBuffer,
+} from './hunter.mapper';
+import {
+  CreateSessionDto,
+  HunterExecutionOutcome,
   HunterMessage,
   HunterSession,
+  HunterStreamCallbacks,
   SendPromptDto,
-  CreateSessionDto,
 } from './hunter.types';
-import { MOCK_JOBS } from '@/constants/mock-jobs';
 
 function createWelcomeMessage(): HunterMessage {
   return {
@@ -32,147 +46,72 @@ let MOCK_SESSIONS: HunterSession[] = [
     lastSnippet: 'Found 2 verified roles from Greenhouse & Lever boards.',
     jobsFoundCount: 2,
   },
-  {
-    id: 'sess-2',
-    title: 'Solutions Architect (Tier-1)',
-    createdAt: Date.now() - 172800000,
-    updatedAt: Date.now() - 86400000,
-    lastSnippet: 'Scouted 1 leadership opening at Amazon.',
-    jobsFoundCount: 1,
-  },
 ];
 
 let MOCK_SESSION_MESSAGES: Record<string, HunterMessage[]> = {
-  'sess-1': [
-    createWelcomeMessage(),
-    {
-      id: 'msg-s1-1',
-      role: 'user',
-      content: 'Find Remote Senior React Native roles paying >$150k',
-      timestamp: Date.now() - 3500000,
-    },
-    {
-      id: 'msg-s1-2',
-      role: 'agent',
-      content:
-        'I scanned curated ATS boards and verified employer feeds. Found 2 matching roles for your criteria.',
-      timestamp: Date.now() - 3400000,
-      steps: [
-        {
-          id: 'step-1',
-          label: 'Connected to Greenhouse and Lever ATS feeds',
-          status: 'completed',
-          timestamp: Date.now() - 3480000,
-        },
-        {
-          id: 'step-2',
-          label: 'Extracted listings matching role & keyword criteria',
-          status: 'completed',
-          timestamp: Date.now() - 3450000,
-        },
-        {
-          id: 'step-3',
-          label: 'Verified compensation and workplace arrangement',
-          status: 'completed',
-          timestamp: Date.now() - 3400000,
-        },
-      ],
-      jobs: MOCK_JOBS.slice(0, 2),
-      suggestedPrompts: [
-        'Compare Uber compensation with market benchmarks',
-        'Search more Hybrid roles like Senior React Native Engineer',
-      ],
-    },
-  ],
-  'sess-2': [
-    createWelcomeMessage(),
-    {
-      id: 'msg-s2-1',
-      role: 'user',
-      content: 'Search Staff Solutions Architect positions at Tier-1 companies',
-      timestamp: Date.now() - 86000000,
-    },
-    {
-      id: 'msg-s2-2',
-      role: 'agent',
-      content: 'Found 1 verified Solutions Architect role at Amazon.',
-      timestamp: Date.now() - 85900000,
-      steps: [
-        {
-          id: 's2-step-1',
-          label: 'Scanned tier-1 employer boards and ATS feeds',
-          status: 'completed',
-          timestamp: Date.now() - 85950000,
-        },
-        {
-          id: 's2-step-2',
-          label: 'Validated leadership & scope criteria',
-          status: 'completed',
-          timestamp: Date.now() - 85900000,
-        },
-      ],
-      jobs: MOCK_JOBS[1] ? [MOCK_JOBS[1]] : MOCK_JOBS.slice(0, 1),
-      suggestedPrompts: ['Compare salary against Bay Area market average'],
-    },
-  ],
+  'sess-1': [createWelcomeMessage()],
 };
 
 export const hunterService = {
-  /**
-   * Fetch all hunting conversation sessions
-   */
   getSessions: async (): Promise<ApiResponse<HunterSession[]>> => {
     if (apiClient.isHunterMockMode()) {
-      await new Promise(r => setTimeout(r, 40));
-      return { success: true, status: 200, data: MOCK_SESSIONS.map(s => ({ ...s })) };
+      await new Promise((r) => setTimeout(r, 40));
+      return { success: true, status: 200, data: MOCK_SESSIONS.map((s) => ({ ...s })) };
     }
 
-    return apiClient.get<HunterSession[]>('/api/v1/hunter/sessions');
+    const res = await apiClient.get<ApiHunterSession[]>('/api/v1/hunter/sessions');
+    return {
+      ...res,
+      data: Array.isArray(res.data) ? res.data.map(mapApiHunterSession) : [],
+    };
   },
 
-  /**
-   * Fetch messages for a specific hunting session
-   */
   getSessionMessages: async (sessionId: string): Promise<ApiResponse<HunterMessage[]>> => {
     if (apiClient.isHunterMockMode()) {
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise((r) => setTimeout(r, 40));
       const msgs = MOCK_SESSION_MESSAGES[sessionId] || [createWelcomeMessage()];
       return { success: true, status: 200, data: [...msgs] };
     }
 
-    return apiClient.get<HunterMessage[]>(`/api/v1/hunter/sessions/${sessionId}/messages`);
+    const res = await apiClient.get<ApiHunterMessage[]>(
+      `/api/v1/hunter/sessions/${sessionId}/messages`
+    );
+    return {
+      ...res,
+      data: Array.isArray(res.data) ? res.data.map(mapApiHunterMessage) : [],
+    };
   },
 
-  /**
-   * Create a new hunting session thread
-   */
   createSession: async (dto?: CreateSessionDto): Promise<ApiResponse<HunterSession>> => {
     if (apiClient.isHunterMockMode()) {
-      await new Promise(r => setTimeout(r, 40));
+      await new Promise((r) => setTimeout(r, 40));
       const newSession: HunterSession = {
         id: `sess-${Date.now()}`,
-        title: dto?.title || 'New Hunt Session',
+        title: dto?.title || 'New Hunt',
         createdAt: Date.now(),
         updatedAt: Date.now(),
         lastSnippet: 'Session started.',
         jobsFoundCount: 0,
       };
-
       MOCK_SESSIONS.unshift(newSession);
       MOCK_SESSION_MESSAGES[newSession.id] = [createWelcomeMessage()];
       return { success: true, status: 201, data: { ...newSession } };
     }
 
-    return apiClient.post<HunterSession, CreateSessionDto>('/api/v1/hunter/sessions', dto);
+    const res = await apiClient.post<ApiHunterSession, CreateSessionDto>(
+      '/api/v1/hunter/sessions',
+      dto ?? {}
+    );
+    return {
+      ...res,
+      data: mapApiHunterSession(res.data ?? {}),
+    };
   },
 
-  /**
-   * Delete a hunting session thread
-   */
   deleteSession: async (sessionId: string): Promise<ApiResponse<void>> => {
     if (apiClient.isHunterMockMode()) {
-      await new Promise(r => setTimeout(r, 30));
-      MOCK_SESSIONS = MOCK_SESSIONS.filter(s => s.id !== sessionId);
+      await new Promise((r) => setTimeout(r, 30));
+      MOCK_SESSIONS = MOCK_SESSIONS.filter((s) => s.id !== sessionId);
       delete MOCK_SESSION_MESSAGES[sessionId];
       return { success: true, status: 200, data: undefined };
     }
@@ -180,122 +119,212 @@ export const hunterService = {
     return apiClient.delete<void>(`/api/v1/hunter/sessions/${sessionId}`);
   },
 
-  /**
-   * Send prompt to the Hunter Agent backend to execute discovery
-   */
-  sendPrompt: async (dto: SendPromptDto): Promise<ApiResponse<HunterMessage>> => {
+  sendPrompt: async (dto: SendPromptDto): Promise<ApiResponse<HunterExecutionOutcome>> => {
     if (apiClient.isHunterMockMode()) {
-      await new Promise(r => setTimeout(r, 650));
-
+      await new Promise((r) => setTimeout(r, 500));
+      const now = Date.now();
       const targetSessionId = dto.sessionId || MOCK_SESSIONS[0]?.id || 'sess-1';
       const trimmedPrompt = (dto.prompt || '').trim();
-      const promptLower = trimmedPrompt.toLowerCase();
-
-      let matchedJobs = MOCK_JOBS.slice(0, 2);
-      if (
-        (promptLower.includes('design') ||
-          promptLower.includes('product') ||
-          promptLower.includes('ux') ||
-          promptLower.includes('ui')) &&
-        MOCK_JOBS[2]
-      ) {
-        matchedJobs = [MOCK_JOBS[2]];
-      } else if (
-        (promptLower.includes('finance') ||
-          promptLower.includes('strategy') ||
-          promptLower.includes('operations')) &&
-        MOCK_JOBS[3]
-      ) {
-        matchedJobs = [MOCK_JOBS[3]];
-      } else if (
-        (promptLower.includes('architect') || promptLower.includes('staff')) &&
-        MOCK_JOBS[1]
-      ) {
-        matchedJobs = [MOCK_JOBS[1]];
-      } else if ((promptLower.includes('uber') || promptLower.includes('senior')) && MOCK_JOBS[0]) {
-        matchedJobs = [MOCK_JOBS[0]];
-      }
-
-      const now = Date.now();
-      const primaryJob = matchedJobs[0];
-      const followUpPrompts = primaryJob
-        ? [
-            `Compare ${primaryJob.company} offer package with market data`,
-            `Search more ${primaryJob.workplaceType} roles like ${primaryJob.title}`,
-          ]
-        : ['Scout Remote Product Lead openings', 'Audit CV for leadership roles'];
-
-      const userEntry: HunterMessage = {
-        id: `msg-user-${now}`,
-        role: 'user',
-        content: trimmedPrompt,
-        timestamp: now - 1,
-      };
+      const matchedJobs = MOCK_JOBS.slice(0, 2);
 
       const agentReply: HunterMessage = {
         id: `msg-${now}`,
         role: 'agent',
-        content: `I scanned curated ATS boards and employer feeds. Found ${matchedJobs.length} ${matchedJobs.length === 1 ? 'role' : 'roles'} matching your criteria.`,
+        content: `Found ${matchedJobs.length} roles matching your criteria.`,
         timestamp: now,
         steps: [
           {
             id: `step-1-${now}`,
-            label: 'Connected to curated ATS boards and public feeds',
+            label: 'Parsed search criteria and preferences',
             status: 'completed',
-            timestamp: now - 450,
+            timestamp: now - 300,
           },
           {
             id: `step-2-${now}`,
-            label: 'Extracted listings matching role & keyword specifications',
-            status: 'completed',
-            timestamp: now - 220,
-          },
-          {
-            id: `step-3-${now}`,
-            label: 'Verified compensation range and workplace arrangement',
+            label: `Matched ${matchedJobs.length} verified role listings`,
             status: 'completed',
             timestamp: now,
           },
         ],
         jobs: matchedJobs,
-        suggestedPrompts: followUpPrompts,
+        suggestedPrompts: [
+          `Search more ${matchedJobs[0]?.workplaceType || 'Remote'} roles like ${matchedJobs[0]?.title || 'this'}`,
+        ],
       };
 
       if (!MOCK_SESSION_MESSAGES[targetSessionId]) {
         MOCK_SESSION_MESSAGES[targetSessionId] = [createWelcomeMessage()];
       }
       if (trimmedPrompt) {
-        MOCK_SESSION_MESSAGES[targetSessionId].push(userEntry);
+        MOCK_SESSION_MESSAGES[targetSessionId].push({
+          id: `msg-user-${now}`,
+          role: 'user',
+          content: trimmedPrompt,
+          timestamp: now - 1,
+        });
       }
       MOCK_SESSION_MESSAGES[targetSessionId].push(agentReply);
+      return { success: true, status: 200, data: { message: agentReply } };
+    }
 
-      const targetSession = MOCK_SESSIONS.find(s => s.id === targetSessionId);
-      if (targetSession) {
-        targetSession.updatedAt = now;
-        targetSession.lastSnippet = `Found ${matchedJobs.length} verified ${matchedJobs.length === 1 ? 'role' : 'roles'}.`;
-        targetSession.jobsFoundCount = (targetSession.jobsFoundCount || 0) + matchedJobs.length;
-        if (targetSession.title === 'New Hunt Session' && trimmedPrompt) {
-          targetSession.title = trimmedPrompt.slice(0, 32);
+    const res = await apiClient.post<Record<string, unknown>, Record<string, unknown>>(
+      '/api/v1/hunter/prompt',
+      mapSendPromptDtoToPayload(dto),
+      { timeoutMs: 60000 }
+    );
+    return {
+      ...res,
+      data: mapApiHunterExecutionOutcome(res.data ?? {}),
+    };
+  },
+
+  sendPromptStream: async (
+    dto: SendPromptDto,
+    callbacks: HunterStreamCallbacks,
+    signal?: AbortSignal
+  ): Promise<HunterExecutionOutcome> => {
+    if (apiClient.isHunterMockMode()) {
+      const now = Date.now();
+      callbacks.onStep?.({
+        id: 'step-intent',
+        label: 'Analyzing target role and filters',
+        status: 'running',
+        timestamp: now,
+      });
+      await new Promise((r) => setTimeout(r, 180));
+      const res = await hunterService.sendPrompt(dto);
+      res.data.message.steps?.forEach((s) => callbacks.onStep?.(s));
+      if (res.data.message.jobs) callbacks.onJobs?.(res.data.message.jobs);
+      callbacks.onDelta?.(res.data.message.content);
+      callbacks.onDone?.(res.data);
+      return res.data;
+    }
+
+    const sessionId = dto.sessionId?.trim();
+    if (!sessionId) {
+      const fallbackRes = await hunterService.sendPrompt(dto);
+      callbacks.onDone?.(fallbackRes.data);
+      return fallbackRes.data;
+    }
+
+    const url = `${apiClient.getBaseUrl()}/api/v1/hunter/sessions/${sessionId}/stream`;
+    const token = apiClient.getAuthToken();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+    const onExternalAbort = () => controller?.abort(signal?.reason);
+    if (controller && signal) {
+      if (signal.aborted) controller.abort(signal.reason);
+      else signal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    let timedOut = false;
+    const timer =
+      controller !== undefined
+        ? setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, 60000)
+        : undefined;
+
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const response = await expoFetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          prompt: dto.prompt.trim(),
+          idempotency_key: dto.idempotencyKey?.trim() || undefined,
+        }),
+        signal: controller?.signal,
+      });
+
+      if (!response.ok) {
+        let payload: any = null;
+        try {
+          payload = await response.json();
+        } catch {
+          payload = null;
+        }
+        throw new ApiRequestError(
+          response.status,
+          payload?.message || response.statusText || 'API request failed',
+          payload,
+          payload?.errors
+        );
+      }
+
+      const reader = response.body?.getReader?.();
+      if (!reader) {
+        const fallbackRes = await hunterService.sendPrompt(dto);
+        callbacks.onDone?.(fallbackRes.data);
+        return fallbackRes.data;
+      }
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let finalOutcome: HunterExecutionOutcome | null = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parsed = parseSSEBuffer(buffer);
+        buffer = parsed.rest;
+
+        for (const frame of parsed.frames) {
+          let payload: any = null;
+          try {
+            payload = JSON.parse(frame.data);
+          } catch {
+            continue;
+          }
+
+          if (frame.event === 'step') {
+            callbacks.onStep?.(mapApiHunterStepPayload(payload));
+          } else if (frame.event === 'jobs') {
+            callbacks.onJobs?.(mapApiHunterJobsPayload(payload));
+          } else if (frame.event === 'delta' && typeof payload?.text === 'string') {
+            callbacks.onDelta?.(payload.text);
+          } else if (frame.event === 'done' && payload) {
+            finalOutcome = mapApiHunterExecutionOutcome(payload);
+            callbacks.onDone?.(finalOutcome);
+          } else if (frame.event === 'error') {
+            throw new ApiRequestError(
+              502,
+              payload?.message || "Couldn't finish hunting right now. No credits were used."
+            );
+          }
         }
       }
 
-      return { success: true, status: 200, data: agentReply };
-    }
+      if (!finalOutcome) {
+        throw new ApiRequestError(502, "Couldn't finish hunting right now. No credits were used.");
+      }
 
-    return apiClient.post<HunterMessage, SendPromptDto>('/api/v1/hunter/prompt', dto);
+      return finalOutcome;
+    } catch (err) {
+      if (err instanceof ApiRequestError) throw err;
+      if (!timedOut && (signal?.aborted || isAbortError(err))) throw err;
+      throw formatNetworkError(err, { baseUrl: apiClient.getBaseUrl(), timedOut });
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onExternalAbort);
+    }
   },
 
-  /**
-   * Clear chat history in current session
-   */
-  clearHistory: async (sessionId?: string): Promise<ApiResponse<void>> => {
+  clearHistory: async (sessionId: string): Promise<ApiResponse<void>> => {
     if (apiClient.isHunterMockMode()) {
-      await new Promise(r => setTimeout(r, 30));
-      const target = sessionId || MOCK_SESSIONS[0]?.id || 'sess-1';
-      MOCK_SESSION_MESSAGES[target] = [createWelcomeMessage()];
+      await new Promise((r) => setTimeout(r, 30));
+      MOCK_SESSION_MESSAGES[sessionId] = [createWelcomeMessage()];
       return { success: true, status: 200, data: undefined };
     }
 
-    return apiClient.delete<void>('/api/v1/hunter/history');
+    return apiClient.delete<void>(`/api/v1/hunter/sessions/${sessionId}/messages`);
   },
 };
