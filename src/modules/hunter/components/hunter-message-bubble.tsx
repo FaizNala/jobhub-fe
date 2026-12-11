@@ -51,33 +51,35 @@ export function HunterMessageBubble({
           isUser ? styles.bubbleWrapperUser : styles.bubbleWrapperAgent,
         ]}>
         {/* Main Text Content */}
-        <View
-          style={[
-            styles.bubbleCard,
-            isUser ? styles.bubbleCardUser : styles.bubbleCardAgent,
-          ]}>
-          <Body
+        {isUser || message.content.trim().length > 0 ? (
+          <View
             style={[
-              styles.messageText,
-              isUser ? styles.messageTextUser : styles.messageTextAgent,
+              styles.bubbleCard,
+              isUser ? styles.bubbleCardUser : styles.bubbleCardAgent,
             ]}>
-            {message.content}
-          </Body>
+            <Body
+              style={[
+                styles.messageText,
+                isUser ? styles.messageTextUser : styles.messageTextAgent,
+              ]}>
+              {message.content}
+            </Body>
 
-          {/* Timestamp Indicator */}
-          <Label
-            style={[
-              styles.timestampText,
-              isUser ? styles.timestampUser : styles.timestampAgent,
-            ]}>
-            {formatTime(message.timestamp)}
-          </Label>
-        </View>
+            {/* Timestamp Indicator */}
+            <Label
+              style={[
+                styles.timestampText,
+                isUser ? styles.timestampUser : styles.timestampAgent,
+              ]}>
+              {formatTime(message.timestamp)}
+            </Label>
+          </View>
+        ) : null}
 
         {/* Telemetry Status Steps */}
         {!isUser && message.steps && message.steps.length > 0 ? (
           <View style={styles.attachmentContainer}>
-            <HunterStatusTicker steps={message.steps} isHunting={false} />
+            <HunterStatusTicker steps={message.steps} isHunting={Boolean(message.isStreaming)} />
           </View>
         ) : null}
 
