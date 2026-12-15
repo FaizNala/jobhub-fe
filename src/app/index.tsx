@@ -29,7 +29,7 @@ import {
   JobDetailModal,
   MiniAppGateway,
   useJobs,
-} from '@/modules/jobs';
+} from '@/modules/vacancies';
 import { useAuth } from '@/modules/auth';
 
 export default function HomeScreen() {

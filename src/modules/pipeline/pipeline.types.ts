@@ -1,4 +1,4 @@
-import { Job } from '@/modules/jobs/jobs.types';
+import { Job } from '@/modules/vacancies/vacancies.types';
 
 export type PipelineStage =
   | 'scouted'

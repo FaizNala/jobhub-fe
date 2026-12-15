@@ -1,1 +1,1 @@
-export * from '@/modules/jobs/components/job-detail-modal';
+export * from '@/modules/vacancies/components/job-detail-modal';

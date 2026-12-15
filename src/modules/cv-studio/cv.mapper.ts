@@ -51,6 +51,9 @@ export function mapApiProfileToCandidateProfile(raw: ApiCandidateProfile): Candi
       ? {
           targetRoles: data.preferences.targetRoles ?? [],
           minCompensation: data.preferences.minCompensation ?? '',
+          salaryMin: typeof data.preferences.salaryMin === 'number' ? data.preferences.salaryMin : undefined,
+          salaryCurrency: data.preferences.salaryCurrency,
+          salaryPeriod: data.preferences.salaryPeriod,
           workModels: workModels.length > 0 ? workModels : ['Remote'],
           targetLocations: data.preferences.targetLocations ?? [],
         }

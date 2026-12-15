@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, Bookmark, Check, MapPin } from 'lucide-react-native';
-import { Job } from '@/modules/jobs/jobs.types';
+import { Job } from '@/modules/vacancies/vacancies.types';
 import { usePipeline } from '@/modules/pipeline';
 import { Body, Heading, Label, Text } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';

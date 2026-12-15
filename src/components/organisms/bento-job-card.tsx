@@ -1,1 +1,1 @@
-export * from '@/modules/jobs/components/bento-job-card';
+export * from '@/modules/vacancies/components/bento-job-card';

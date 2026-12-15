@@ -1,1 +1,1 @@
-export * from '@/modules/jobs/components/explore-header';
+export * from '@/modules/vacancies/components/explore-header';

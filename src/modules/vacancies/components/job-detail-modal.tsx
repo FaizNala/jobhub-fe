@@ -9,10 +9,11 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
-import { ArrowLeft, Bookmark, MapPin } from 'lucide-react-native';
+import { ArrowLeft, Bookmark, ExternalLink, MapPin } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import * as WebBrowser from 'expo-web-browser';
 import { Colors, Radius } from '@/constants/theme';
-import { Job } from '../jobs.types';
+import { Job } from '../vacancies.types';
 import { Body, Display, Heading, Label } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
 import { PillButton } from '@/components/atoms/pill-button';
@@ -51,10 +52,14 @@ export function JobDetailModal({
 
   const existingItem = allItems.find(i => i.job.id === job.id);
   const isSaved = Boolean(existingItem);
+  const canApply = !existingItem || existingItem.stage === 'scouted' || existingItem.stage === 'shortlisted';
   const interviewStages = job.interviewStages ?? [];
 
   const handleApply = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (job.rawUrl) {
+      void WebBrowser.openBrowserAsync(job.rawUrl);
+    }
     if (existingItem) {
       await updateStage(existingItem.id, 'applied');
     } else {
@@ -140,7 +145,53 @@ export function JobDetailModal({
                 <BadgeChip label={job.workplaceType} variant="neutral" />
                 <BadgeChip label={job.employmentType} variant="outline" />
               </View>
+
+              {job.rawUrl ? (
+                <Pressable
+                  onPress={() => {
+                    void WebBrowser.openBrowserAsync(job.rawUrl!);
+                  }}
+                  style={state => [
+                    styles.sourceLinkButton,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === 'web' && (state as any).focused && styles.webFocusRing,
+                  ]}
+                  accessibilityRole="link"
+                  accessibilityLabel="View original job listing">
+                  <ExternalLink size={14} color="#121212" />
+                  <Label style={styles.sourceLinkText}>View original listing</Label>
+                </Pressable>
+              ) : null}
             </View>
+
+            {job.description?.trim() ? (
+              <>
+                <View style={styles.sectionHeader}>
+                  <Heading style={styles.sectionTitle}>About this role</Heading>
+                </View>
+                <View style={styles.descriptionCard}>
+                  <Body style={styles.descriptionText}>{job.description.trim()}</Body>
+                </View>
+              </>
+            ) : null}
+
+            {job.requirements && job.requirements.length > 0 ? (
+              <>
+                <View style={styles.sectionHeader}>
+                  <Heading style={styles.sectionTitle}>Requirements</Heading>
+                </View>
+                <View style={styles.descriptionCard}>
+                  <View style={styles.requirementsList}>
+                    {job.requirements.map((req, idx) => (
+                      <View key={`${idx}-${req.slice(0, 24)}`} style={styles.requirementRow}>
+                        <View style={styles.requirementDot} />
+                        <Body style={styles.requirementText}>{req}</Body>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </>
+            ) : null}
 
             {/* Company Interview Stages Guide Section */}
             <View style={styles.sectionHeader}>
@@ -170,8 +221,8 @@ export function JobDetailModal({
             )}
           </ScrollView>
 
-          {/* Bottom CTA Bar: Only when viewed outside tracker and role has not been applied */}
-          {!existingItem ? (
+          {/* Bottom CTA Bar: Visible when role is unapplied, scouted, or shortlisted */}
+          {canApply ? (
             <View
               style={[
                 styles.bottomBar,
@@ -312,6 +363,60 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: '#5A5D54',
     textAlign: 'center',
+  },
+  sourceLinkButton: {
+    marginTop: 4,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  sourceLinkText: {
+    fontSize: 13,
+    color: '#121212',
+    fontWeight: '600',
+  },
+  descriptionCard: {
+    marginHorizontal: 20,
+    padding: 16,
+    borderRadius: Radius.md,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  descriptionText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: '#2B2E26',
+  },
+  requirementsList: {
+    gap: 10,
+  },
+  requirementRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  requirementDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#2E6F00',
+    marginTop: 7,
+  },
+  requirementText: {
+    flex: 1,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: '#2B2E26',
   },
   bottomBar: {
     paddingHorizontal: 20,

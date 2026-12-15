@@ -1,10 +1,10 @@
 import { apiClient } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
-import { ApiVacancy, mapApiVacancyToJob, mapJobDtoToApiPayload } from './jobs.mapper';
-import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto } from './jobs.types';
+import { ApiVacancy, mapApiVacancyToJob, mapJobDtoToApiPayload } from './vacancies.mapper';
+import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto } from './vacancies.types';
 
-export const jobsService = {
+export const vacanciesService = {
   /**
    * Fetch all jobs from backend gateway with optional category/search filters
    */
@@ -38,7 +38,7 @@ export const jobsService = {
       };
     }
 
-    const response = await apiClient.get<ApiVacancy[]>('/api/v1/jobs', {
+    const response = await apiClient.get<ApiVacancy[]>('/api/v1/vacancies', {
       signal,
       params: {
         category: params?.category,
@@ -66,7 +66,7 @@ export const jobsService = {
       return { success: true, status: 200, data: found };
     }
 
-    const response = await apiClient.get<ApiVacancy>(`/api/v1/jobs/${id}`);
+    const response = await apiClient.get<ApiVacancy>(`/api/v1/vacancies/${id}`);
     return {
       ...response,
       data: mapApiVacancyToJob(response.data),
@@ -85,7 +85,7 @@ export const jobsService = {
     }
 
     const response = await apiClient.post<ApiVacancy, Record<string, unknown>>(
-      '/api/v1/jobs',
+      '/api/v1/vacancies',
       mapJobDtoToApiPayload(dto)
     );
     return {
@@ -107,7 +107,7 @@ export const jobsService = {
     }
 
     const response = await apiClient.put<ApiVacancy, Record<string, unknown>>(
-      `/api/v1/jobs/${id}`,
+      `/api/v1/vacancies/${id}`,
       mapJobDtoToApiPayload(dto)
     );
     return {
@@ -127,6 +127,6 @@ export const jobsService = {
       return { success: true, status: 200, data: undefined };
     }
 
-    return apiClient.delete<void>(`/api/v1/jobs/${id}`);
+    return apiClient.delete<void>(`/api/v1/vacancies/${id}`);
   },
 };

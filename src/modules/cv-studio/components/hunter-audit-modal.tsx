@@ -35,7 +35,7 @@ import {
 import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { DisplayText, Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { useAuthStore } from '@/modules/auth/auth.store';
-import { useJobs } from '@/modules/jobs';
+import { useJobs } from '@/modules/vacancies';
 import { useCvAudits, useRunCvAudit } from '../cv.hooks';
 import type { CvAudit, CvHealthMetrics } from '../cv.types';
 

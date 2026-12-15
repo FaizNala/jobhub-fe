@@ -7,7 +7,7 @@ import {
 } from "@/components/atoms/typography";
 import { Colors, ControlPresets, Radius } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
-import { Job, JobDetailModal } from "@/modules/jobs";
+import { Job, JobDetailModal } from "@/modules/vacancies";
 import {
   PipelineCard,
   PipelineEmptyState,

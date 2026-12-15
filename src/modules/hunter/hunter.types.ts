@@ -1,5 +1,5 @@
 import type { SubscriptionView, WalletView } from '@/modules/auth/auth.types';
-import { Job } from '@/modules/jobs/jobs.types';
+import { Job } from '@/modules/vacancies/vacancies.types';
 
 export type HunterRole = 'user' | 'agent' | 'system';
 

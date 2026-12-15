@@ -3,8 +3,8 @@ import {
   buildJobMatchScoreMap,
   computeJobMatchScore,
   resolveDailyMatchHeroState,
-} from './jobs.utils';
-import type { Job } from './jobs.types';
+} from './vacancies.utils';
+import type { Job } from './vacancies.types';
 import type { CandidateProfile } from '../cv-studio/cv.types';
 
 const sampleJob: Job = {
@@ -72,6 +72,37 @@ describe('computeJobMatchScore', () => {
     const jobScore = scores['job-1'] ?? -1;
     expect(typeof scores['job-1']).toBe('number');
     expect(jobScore >= 45 && jobScore <= 99).toBe(true);
+  });
+
+  it('prefers local/matching country and worldwide remote over foreign on-site roles', () => {
+    const jakartaProfile: CandidateProfile = {
+      ...baseProfile,
+      location: 'Jakarta, Indonesia',
+      preferences: {
+        targetRoles: ['Mobile Engineer'],
+        minCompensation: 'Rp 15jt/mo',
+        workModels: ['Hybrid', 'Remote'],
+        targetLocations: ['Jakarta, Indonesia'],
+      },
+    };
+    const jakartaHybrid: Job = {
+      ...sampleJob,
+      id: 'id-1',
+      location: 'Jakarta',
+      countryCode: 'ID',
+      workplaceType: 'Hybrid',
+    };
+    const nyOnsite: Job = {
+      ...sampleJob,
+      id: 'us-1',
+      location: 'New York, USA',
+      countryCode: 'US',
+      workplaceType: 'On-Site',
+    };
+
+    const localScore = computeJobMatchScore(jakartaHybrid, jakartaProfile) ?? 0;
+    const foreignScore = computeJobMatchScore(nyOnsite, jakartaProfile) ?? 0;
+    expect(localScore > foreignScore).toBe(true);
   });
 });
 

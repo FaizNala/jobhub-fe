@@ -77,6 +77,9 @@ export type WorkModelType = 'Remote' | 'Hybrid' | 'On-Site';
 export interface JobPreferences {
   targetRoles: string[];
   minCompensation: string;
+  salaryMin?: number;
+  salaryCurrency?: string;
+  salaryPeriod?: 'monthly' | 'yearly';
   workModels: WorkModelType[];
   targetLocations: string[];
 }

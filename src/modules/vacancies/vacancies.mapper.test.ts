@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { mapApiVacancyToJob, mapJobDtoToApiPayload } from './jobs.mapper';
+import { mapApiVacancyToJob, mapJobDtoToApiPayload } from './vacancies.mapper';
 
-describe('jobs.mapper', () => {
+describe('vacancies.mapper', () => {
   it('maps backend snake_case vacancy payload into frontend Job domain model', () => {
     const job = mapApiVacancyToJob({
       id: 42,
@@ -92,5 +92,59 @@ describe('jobs.mapper', () => {
         },
       ],
     });
+  });
+
+  it('keeps valid HTTP(S) raw_url and strips unsafe URIs', () => {
+    const safeJob = mapApiVacancyToJob({
+      id: 101,
+      title: 'Staff Engineer',
+      company: 'Stripe',
+      raw_url: '  https://boards.greenhouse.io/stripe/jobs/101  ',
+    });
+    expect(safeJob.rawUrl).toBe('https://boards.greenhouse.io/stripe/jobs/101');
+
+    const unsafeJob = mapApiVacancyToJob({
+      id: 102,
+      title: 'Staff Engineer',
+      company: 'Stripe',
+      raw_url: 'javascript:alert(1)',
+    });
+    expect(unsafeJob.rawUrl).toBe(undefined);
+  });
+
+  it('maps broader categories, Internship employment, country_code, and structured salary', () => {
+    const indoJob = mapApiVacancyToJob({
+      id: 201,
+      title: 'Digital Marketing Intern',
+      company: 'KopiLokal',
+      location: 'Jakarta Selatan',
+      workplace_type: 'Hybrid',
+      employment_type: 'Internship',
+      salary: 'Rp 5jt - 8jt/mo',
+      salary_min: 5000000,
+      salary_max: 8000000,
+      salary_currency: 'IDR',
+      salary_period: 'monthly',
+      country_code: 'id',
+      apply_email: 'talent@kopilokal.id',
+      category: 'marketing',
+    });
+
+    expect(indoJob.category).toBe('marketing');
+    expect(indoJob.employmentType).toBe('Internship');
+    expect(indoJob.countryCode).toBe('ID');
+    expect(indoJob.salaryMin).toBe(5000000);
+    expect(indoJob.salaryMax).toBe(8000000);
+    expect(indoJob.salaryCurrency).toBe('IDR');
+    expect(indoJob.salaryPeriod).toBe('monthly');
+    expect(indoJob.applyEmail).toBe('talent@kopilokal.id');
+
+    const unknownCat = mapApiVacancyToJob({
+      id: 202,
+      title: 'Front Office Coordinator',
+      company: 'Klinik',
+      category: 'hospitality',
+    });
+    expect(unknownCat.category).toBe('general');
   });
 });

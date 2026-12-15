@@ -8,7 +8,11 @@ export interface CandidateProfile {
   techStack: string[];
   skills?: string[];
   workMode: 'remote' | 'hybrid' | 'onsite';
+  targetLocation?: string;
   targetSalary?: string;
+  salaryCurrency?: 'IDR' | 'USD' | 'SGD' | 'EUR';
+  salaryMin?: number;
+  salaryPeriod?: 'monthly' | 'yearly';
 }
 
 export interface OnboardingState {
@@ -30,7 +34,10 @@ export const DEFAULT_CANDIDATE_PROFILE: CandidateProfile = {
   techStack: ['Project Management', 'Product Strategy', 'Data Analysis', 'Leadership'],
   skills: ['Project Management', 'Product Strategy', 'Data Analysis', 'Leadership'],
   workMode: 'remote',
-  targetSalary: '$145k - $175k / yr',
+  targetLocation: 'Indonesia',
+  targetSalary: '',
+  salaryCurrency: 'IDR',
+  salaryPeriod: 'monthly',
 };
 
 export const useOnboardingStore = create<OnboardingState>()(

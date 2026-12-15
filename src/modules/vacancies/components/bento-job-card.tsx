@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { ArrowUpRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Colors, ControlPresets, Radius, Shadows, SurfacePresets } from '@/constants/theme';
-import { Job } from '../jobs.types';
+import { Job } from '../vacancies.types';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
 import { CompanyLogo } from '@/components/atoms/company-logo';

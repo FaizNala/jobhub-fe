@@ -7,7 +7,7 @@ import {
   toNumericApiId,
 } from '@/services/api/api-utils';
 import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
-import { mapApiVacancyToJob } from '@/modules/jobs/jobs.mapper';
+import { mapApiVacancyToJob } from '@/modules/vacancies/vacancies.mapper';
 import type {
   HunterExecutionOutcome,
   HunterMessage,

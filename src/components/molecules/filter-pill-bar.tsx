@@ -1,1 +1,1 @@
-export * from '@/modules/jobs/components/filter-pill-bar';
+export * from '@/modules/vacancies/components/filter-pill-bar';

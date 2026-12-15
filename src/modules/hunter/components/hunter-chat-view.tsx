@@ -15,7 +15,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { AlertCircle, PanelLeft, SquarePen, X } from 'lucide-react-native';
 import { useHunterChat } from '../hunter.hooks';
-import { Job, JobDetailModal } from '@/modules/jobs';
+import { Job, JobDetailModal } from '@/modules/vacancies';
 import { HunterMessageBubble } from './hunter-message-bubble';
 import { HunterInputBar } from './hunter-input-bar';
 import { HunterSessionDrawer } from './hunter-session-drawer';

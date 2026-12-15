@@ -1,6 +1,6 @@
 import { camelize, parseApiTimestamp, pickOption, toNumericApiId } from '@/services/api/api-utils';
-import { ApiVacancy, mapApiVacancyToJob } from '@/modules/jobs/jobs.mapper';
-import { Job } from '@/modules/jobs/jobs.types';
+import { ApiVacancy, mapApiVacancyToJob } from '@/modules/vacancies/vacancies.mapper';
+import { Job } from '@/modules/vacancies/vacancies.types';
 import { CreatePipelineItemDto, PipelineItem, PipelineStage } from './pipeline.types';
 
 export type ApiPipelineItem = Record<string, unknown> & {

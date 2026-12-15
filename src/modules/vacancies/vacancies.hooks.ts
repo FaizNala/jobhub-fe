@@ -3,16 +3,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 import { extractApiErrorMessage } from '@/services/api/api-client';
 import { queryKeys } from '@/services/api/query-client';
-import { jobsService } from './jobs.service';
-import { useJobsStore } from './jobs.store';
-import type { CreateJobDto, GetJobsQuery, Job, JobCategory, UpdateJobDto } from './jobs.types';
+import { vacanciesService } from './vacancies.service';
+import { useVacanciesStore } from './vacancies.store';
+import type { CreateJobDto, GetJobsQuery, Job, JobCategory, UpdateJobDto } from './vacancies.types';
 
 export function useJobs(
   initialCategory: JobCategory = 'all',
   options?: { ignoreFilters?: boolean; enabled?: boolean }
 ) {
   const qc = useQueryClient();
-  const filters = useJobsStore(
+  const filters = useVacanciesStore(
     useShallow((s) => ({
       selectedCategory: s.selectedCategory,
       searchQuery: s.searchQuery,
@@ -27,9 +27,9 @@ export function useJobs(
     if (
       !options?.ignoreFilters &&
       initialCategory !== 'all' &&
-      useJobsStore.getState().selectedCategory !== initialCategory
+      useVacanciesStore.getState().selectedCategory !== initialCategory
     ) {
-      useJobsStore.getState().setSelectedCategory(initialCategory);
+      useVacanciesStore.getState().setSelectedCategory(initialCategory);
     }
   }, [initialCategory, options?.ignoreFilters]);
 
@@ -39,11 +39,11 @@ export function useJobs(
   const effectiveSearch: string = options?.ignoreFilters ? '' : filters.searchQuery;
 
   const query = useQuery({
-    queryKey: queryKeys.jobs.list(effectiveCategory, effectiveSearch),
+    queryKey: queryKeys.vacancies.list(effectiveCategory, effectiveSearch),
     enabled: options?.enabled ?? true,
     queryFn: async ({ signal }) =>
       (
-        await jobsService.getAll(
+        await vacanciesService.getAll(
           {
             category: effectiveCategory,
             search: effectiveSearch,
@@ -54,52 +54,52 @@ export function useJobs(
   });
 
   const createMutation = useMutation({
-    mutationFn: async (dto: CreateJobDto) => (await jobsService.create(dto)).data,
+    mutationFn: async (dto: CreateJobDto) => (await vacanciesService.create(dto)).data,
     onSuccess: (created) => {
       qc.setQueryData<Job[]>(
-        queryKeys.jobs.list(filters.selectedCategory, filters.searchQuery),
+        queryKeys.vacancies.list(filters.selectedCategory, filters.searchQuery),
         (prev) => (prev ? [created, ...prev] : [created])
       );
-      qc.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      qc.invalidateQueries({ queryKey: queryKeys.vacancies.all });
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, dto }: { id: string; dto: UpdateJobDto }) =>
-      (await jobsService.update(id, dto)).data,
+      (await vacanciesService.update(id, dto)).data,
     onSuccess: (updated) => {
       if (filters.activeJob?.id === updated.id) {
         filters.setActiveJob(updated);
       }
-      qc.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      qc.invalidateQueries({ queryKey: queryKeys.vacancies.all });
     },
   });
 
   const removeMutation = useMutation({
     mutationFn: async (id: string) => {
-      await jobsService.delete(id);
+      await vacanciesService.delete(id);
       return id;
     },
     onSuccess: (id) => {
       if (filters.activeJob?.id === id) {
         filters.setActiveJob(null);
       }
-      qc.invalidateQueries({ queryKey: queryKeys.jobs.all });
+      qc.invalidateQueries({ queryKey: queryKeys.vacancies.all });
     },
   });
 
   const getAll = useCallback(
     async (params?: GetJobsQuery) => {
-      const store = useJobsStore.getState();
+      const store = useVacanciesStore.getState();
       const nextCategory = params?.category ?? store.selectedCategory;
       const nextSearch = params?.search ?? store.searchQuery;
       if (params?.category !== undefined) store.setSelectedCategory(nextCategory);
       if (params?.search !== undefined) store.setSearchQuery(nextSearch);
       await qc.fetchQuery({
-        queryKey: queryKeys.jobs.list(nextCategory, nextSearch),
+        queryKey: queryKeys.vacancies.list(nextCategory, nextSearch),
         queryFn: async ({ signal }) =>
           (
-            await jobsService.getAll(
+            await vacanciesService.getAll(
               { category: nextCategory, search: nextSearch, ...params },
               signal
             )
@@ -111,8 +111,8 @@ export function useJobs(
 
   const getById = useCallback(async (id: string): Promise<Job | null> => {
     try {
-      const res = await jobsService.getById(id);
-      useJobsStore.getState().setActiveJob(res.data);
+      const res = await vacanciesService.getById(id);
+      useVacanciesStore.getState().setActiveJob(res.data);
       return res.data;
     } catch {
       return null;

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { apiClient, ApiRequestError } from '@/services/api/api-client';
 import { queryClient } from '@/services/api/query-client';
 import { ApiResponse } from '@/services/api/api.types';
-import { useJobsStore } from '@/modules/jobs/jobs.store';
+import { useVacanciesStore } from '@/modules/vacancies/vacancies.store';
 import { usePipelineStore } from '@/modules/pipeline/pipeline.store';
 import { formatAuthErrorMessage } from './auth.mapper';
 import { authService } from './auth.service';
@@ -46,7 +46,7 @@ export interface AuthState {
 }
 
 function resetDomainStores() {
-  useJobsStore.getState().reset();
+  useVacanciesStore.getState().reset();
   usePipelineStore.getState().reset();
   queryClient.clear();
 }
