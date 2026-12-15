@@ -20,7 +20,7 @@ import { CheckCircle2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
-import { Job } from '../jobs.types';
+import { Job } from '../vacancies.types';
 import { usePipeline } from '@/modules/pipeline';
 import { MatchDeckCard } from './match-deck-card';
 import { MatchDeckControls } from './match-deck-controls';

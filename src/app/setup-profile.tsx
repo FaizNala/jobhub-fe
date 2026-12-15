@@ -96,7 +96,13 @@ export default function SetupProfileScreen() {
   const [selectedWorkMode, setSelectedWorkMode] = useState<'remote' | 'hybrid' | 'onsite'>(
     existingProfile.workMode || 'remote'
   );
-  const [selectedSalary, setSelectedSalary] = useState(existingProfile.targetSalary || '$145k - $175k / yr');
+  const [selectedLocation, setSelectedLocation] = useState<string>(
+    existingProfile.targetLocation || 'Indonesia'
+  );
+  const [selectedCurrency, setSelectedCurrency] = useState<'IDR' | 'USD' | 'SGD' | 'EUR'>(
+    existingProfile.salaryCurrency || 'IDR'
+  );
+  const [selectedSalary, setSelectedSalary] = useState(existingProfile.targetSalary || '');
 
   const roles = [
     'Product & Project Management',
@@ -140,12 +146,69 @@ export default function SetupProfileScreen() {
     { id: 'onsite', label: 'On-site Office', icon: MapPin, desc: 'Dedicated HQ environment' },
   ];
 
-  const salaryRanges = [
-    '$90k - $120k / yr',
-    '$120k - $145k / yr',
-    '$145k - $175k / yr',
-    '$175k - $220k+ / yr',
+  const locationOptions = [
+    'Indonesia',
+    'Jakarta',
+    'Bandung',
+    'Surabaya',
+    'Singapore',
+    'Remote / Worldwide',
   ];
+
+  const currencyPresets: Record<
+    'IDR' | 'USD' | 'SGD' | 'EUR',
+    {
+      periodLabel: string;
+      period: 'monthly' | 'yearly';
+      options: { label: string; min?: number }[];
+    }
+  > = {
+    IDR: {
+      period: 'monthly',
+      periodLabel: 'TARGET MONTHLY BASE (IDR)',
+      options: [
+        { label: 'Rp 5jt - 8jt / mo', min: 5_000_000 },
+        { label: 'Rp 8jt - 15jt / mo', min: 8_000_000 },
+        { label: 'Rp 15jt - 25jt / mo', min: 15_000_000 },
+        { label: 'Rp 25jt+ / mo', min: 25_000_000 },
+        { label: 'Open / Flexible' },
+      ],
+    },
+    USD: {
+      period: 'yearly',
+      periodLabel: 'TARGET ANNUAL BASE (USD)',
+      options: [
+        { label: '$60k - $90k / yr', min: 60_000 },
+        { label: '$90k - $130k / yr', min: 90_000 },
+        { label: '$130k - $175k / yr', min: 130_000 },
+        { label: '$175k+ / yr', min: 175_000 },
+        { label: 'Open / Flexible' },
+      ],
+    },
+    SGD: {
+      period: 'monthly',
+      periodLabel: 'TARGET MONTHLY BASE (SGD)',
+      options: [
+        { label: 'S$4k - S$6k / mo', min: 4_000 },
+        { label: 'S$6k - S$9k / mo', min: 6_000 },
+        { label: 'S$9k - S$13k / mo', min: 9_000 },
+        { label: 'S$13k+ / mo', min: 13_000 },
+        { label: 'Open / Flexible' },
+      ],
+    },
+    EUR: {
+      period: 'yearly',
+      periodLabel: 'TARGET ANNUAL BASE (EUR)',
+      options: [
+        { label: '€50k - €75k / yr', min: 50_000 },
+        { label: '€75k - €105k / yr', min: 75_000 },
+        { label: '€105k+ / yr', min: 105_000 },
+        { label: 'Open / Flexible' },
+      ],
+    },
+  };
+
+  const activeCurrencyConfig = currencyPresets[selectedCurrency];
 
   const toggleStack = (tech: string) => {
     Haptics.selectionAsync().catch(() => {});
@@ -171,12 +234,18 @@ export default function SetupProfileScreen() {
     }
 
     setIsSaving(true);
+    const matchedSalaryOpt = activeCurrencyConfig.options.find((opt) => opt.label === selectedSalary);
+    const isFlexibleSalary = !selectedSalary || selectedSalary === 'Open / Flexible';
     const profileData: Partial<CandidateProfile> = {
       role: selectedRole,
       seniority: selectedSeniority,
       techStack: selectedStack,
       workMode: selectedWorkMode,
-      targetSalary: selectedSalary,
+      targetLocation: selectedLocation,
+      targetSalary: isFlexibleSalary ? '' : selectedSalary,
+      salaryCurrency: isFlexibleSalary ? undefined : selectedCurrency,
+      salaryMin: matchedSalaryOpt?.min,
+      salaryPeriod: isFlexibleSalary ? undefined : activeCurrencyConfig.period,
     };
 
     try {
@@ -429,16 +498,70 @@ export default function SetupProfileScreen() {
                   })}
                 </View>
 
-                <Text style={[styles.groupLabel, { marginTop: 20 }]}>TARGET ANNUAL BASE</Text>
+                <Text style={[styles.groupLabel, { marginTop: 20 }]}>PREFERRED LOCATION</Text>
                 <View style={styles.chipGrid} accessibilityRole="radiogroup">
-                  {salaryRanges.map((sal) => (
+                  {locationOptions.map((loc) => (
                     <ChipOption
-                      key={sal}
-                      label={sal}
-                      selected={selectedSalary === sal}
+                      key={loc}
+                      label={loc}
+                      selected={selectedLocation === loc}
                       onPress={() => {
                         Haptics.selectionAsync().catch(() => {});
-                        setSelectedSalary(sal);
+                        setSelectedLocation(loc);
+                      }}
+                    />
+                  ))}
+                </View>
+
+                <View style={[styles.groupHeaderRow, { marginTop: 20 }]}>
+                  <Text style={styles.groupLabelInline}>{activeCurrencyConfig.periodLabel}</Text>
+                  <View style={styles.currencyRow} accessibilityRole="radiogroup">
+                    {(['IDR', 'USD', 'SGD', 'EUR'] as const).map((cur) => {
+                      const active = selectedCurrency === cur;
+                      return (
+                        <Pressable
+                          key={cur}
+                          hitSlop={4}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setSelectedCurrency(cur);
+                            setSelectedSalary('');
+                          }}
+                          style={({ pressed, focused }: any) => [
+                            styles.currencyChip,
+                            active && styles.currencyChipActive,
+                            Platform.OS === 'web' && focused && styles.webFocusRing,
+                            pressed && styles.pressedSoft,
+                          ]}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: active }}
+                          accessibilityLabel={`Currency ${cur}`}>
+                          <Text
+                            style={[
+                              styles.currencyChipText,
+                              active && styles.currencyChipTextActive,
+                            ]}>
+                            {cur}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.chipGrid} accessibilityRole="radiogroup">
+                  {activeCurrencyConfig.options.map((opt) => (
+                    <ChipOption
+                      key={opt.label}
+                      label={opt.label}
+                      selected={
+                        opt.label === 'Open / Flexible'
+                          ? !selectedSalary || selectedSalary === 'Open / Flexible'
+                          : selectedSalary === opt.label
+                      }
+                      onPress={() => {
+                        Haptics.selectionAsync().catch(() => {});
+                        setSelectedSalary(opt.label === 'Open / Flexible' ? '' : opt.label);
                       }}
                     />
                   ))}
@@ -611,8 +734,10 @@ const styles = StyleSheet.create({
   },
   groupHeaderRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 10,
   },
   groupLabelInline: {
@@ -638,6 +763,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
+  },
+  currencyRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  currencyChip: {
+    minHeight: 44,
+    minWidth: 44,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
+  },
+  currencyChipActive: {
+    backgroundColor: '#121212',
+    borderColor: '#121212',
+  },
+  currencyChipText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#121212',
+  },
+  currencyChipTextActive: {
+    color: '#FFFFFF',
   },
   chip: {
     flexDirection: 'row',

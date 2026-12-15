@@ -1,5 +1,5 @@
 import { CandidateProfile } from '@/modules/cv-studio/cv.types';
-import { Job } from './jobs.types';
+import { Job } from './vacancies.types';
 
 /**
  * Computes a deterministic alignment score (0-100) between a candidate profile
@@ -48,8 +48,46 @@ export function computeJobMatchScore(
   const workplaceMatches =
     preferredModels.length === 0 || preferredModels.includes(job.workplaceType);
 
-  const baseScore = Math.round(45 + keywordRatio * 40 + (workplaceMatches ? 12 : 0));
+  const locationAdjustment = computeLocationAlignmentBonus(job, profile);
+  const baseScore = Math.round(
+    42 + keywordRatio * 36 + (workplaceMatches ? 11 : 0) + locationAdjustment,
+  );
   return Math.max(0, Math.min(99, baseScore));
+}
+
+function computeLocationAlignmentBonus(job: Job, profile: CandidateProfile): number {
+  const preferredLocs = [
+    ...(profile.preferences?.targetLocations ?? []),
+    profile.location ?? '',
+  ]
+    .map(item => item.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (preferredLocs.length === 0) return 6;
+
+  const isFlexiblePref = preferredLocs.some(
+    loc =>
+      loc.includes('flexible') ||
+      loc.includes('worldwide') ||
+      loc.includes('anywhere') ||
+      loc.includes('global'),
+  );
+
+  const jobLoc = `${job.location} ${job.countryCode ?? ''}`.toLowerCase();
+  const jobIsWorldwideRemote =
+    job.workplaceType === 'Remote' &&
+    (!job.countryCode || jobLoc.includes('worldwide') || jobLoc.includes('anywhere') || jobLoc.includes('global'));
+
+  if (jobIsWorldwideRemote) return 8;
+  if (isFlexiblePref) return job.workplaceType === 'Remote' ? 8 : 2;
+
+  const directMatch = preferredLocs.some(pref => {
+    const tokens = pref.split(/[\s,/()-]+/).filter(tok => tok.length >= 2);
+    return tokens.some(tok => jobLoc.includes(tok));
+  });
+  if (directMatch) return 10;
+
+  return job.workplaceType === 'On-Site' ? -12 : -4;
 }
 
 export interface DailyMatchHeroState {

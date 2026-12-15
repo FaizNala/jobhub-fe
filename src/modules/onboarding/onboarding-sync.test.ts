@@ -45,21 +45,29 @@ describe('buildCvProfileUpdateFromOnboarding', () => {
     expect(dto.skills).toEqual(['UI/UX Design', 'Product Strategy']);
   });
 
-  it('provides clean defaults when existingProfile is missing or targetSalary is omitted', () => {
+  it('provides clean empty compensation defaults when existingProfile is missing or targetSalary is omitted', () => {
     const sparse: OnboardingProfile = {
       role: 'Software & Technology',
       seniority: 'Senior (5-8 yrs)',
       techStack: ['React / Mobile Tech'],
       workMode: 'onsite',
+      targetLocation: 'Jakarta',
+      salaryCurrency: 'IDR',
+      salaryMin: 8_000_000,
+      salaryPeriod: 'monthly',
     };
 
     const dto = buildCvProfileUpdateFromOnboarding(sparse, null);
 
+    expect(dto.location).toBe('Jakarta');
     expect(dto.preferences).toEqual({
       targetRoles: ['Software & Technology'],
-      minCompensation: '$145k - $175k / yr',
+      minCompensation: '',
+      salaryMin: 8_000_000,
+      salaryCurrency: 'IDR',
+      salaryPeriod: 'monthly',
       workModels: ['On-Site'],
-      targetLocations: ['Remote / Flexible'],
+      targetLocations: ['Jakarta'],
     });
     expect(dto.hardSkills).toEqual(['React / Mobile Tech']);
   });

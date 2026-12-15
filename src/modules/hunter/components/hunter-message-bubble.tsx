@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Bot } from 'lucide-react-native';
 import { HunterMessage } from '../hunter.types';
-import { Job } from '@/modules/jobs/jobs.types';
+import { Job } from '@/modules/vacancies/vacancies.types';
 import { HunterStatusTicker } from './hunter-status-ticker';
 import { InChatJobCard } from './in-chat-job-card';
 import { Body, Label } from '@/components/atoms/typography';

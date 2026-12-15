@@ -4,7 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { MapPin, Calendar, FileText } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { PipelineItem, PipelineStage } from '../pipeline.types';
-import { Job } from '@/modules/jobs/jobs.types';
+import { Job } from '@/modules/vacancies/vacancies.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { ControlPresets, Radius, SurfacePresets } from '@/constants/theme';

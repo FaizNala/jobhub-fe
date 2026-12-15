@@ -3,7 +3,7 @@ import { View, StyleSheet, ScrollView, Pressable, Platform } from 'react-native'
 import Svg, { Circle } from 'react-native-svg';
 import { Info, CheckCircle2, ArrowLeftRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Job } from '../jobs.types';
+import { Job } from '../vacancies.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { Radius, SurfacePresets } from '@/constants/theme';
@@ -75,6 +75,7 @@ export function MatchDeckCard({
 
   const focusTags = job.tags.length > 0 ? job.tags.slice(0, 2).join(' and ') : job.employmentType;
   const stageCount = job.interviewStages?.length ?? 0;
+  const hasNumericSalary = /\d/.test(job.salary);
 
   return (
     <View style={styles.cardContainer}>
@@ -139,8 +140,12 @@ export function MatchDeckCard({
             <CheckCircle2 size={13} color="#2F4F00" style={styles.bulletIcon} />
             <Body style={styles.bulletText}>
               {stageCount > 0
-                ? `${stageCount}-stage interview process outlined up front with compensation ${job.salary}.`
-                : `Listed compensation range ${job.salary} based in ${job.location}.`}
+                ? hasNumericSalary
+                  ? `${stageCount}-stage interview process outlined up front with compensation ${job.salary}.`
+                  : `${stageCount}-stage interview process outlined up front · based in ${job.location}.`
+                : hasNumericSalary
+                  ? `Listed compensation range ${job.salary} based in ${job.location}.`
+                  : `Compensation discussed during screening · based in ${job.location}.`}
             </Body>
           </View>
         </View>

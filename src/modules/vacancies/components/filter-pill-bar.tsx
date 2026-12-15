@@ -3,7 +3,7 @@ import { Platform, ScrollView, Pressable, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
-import { JobCategory } from '../jobs.types';
+import { JobCategory } from '../vacancies.types';
 
 interface FilterOption {
   id: JobCategory;
@@ -13,9 +13,14 @@ interface FilterOption {
 const FILTER_OPTIONS: FilterOption[] = [
   { id: 'all', label: 'All Jobs' },
   { id: 'remote', label: 'Remote' },
-  { id: 'tech', label: 'Engineering' },
+  { id: 'tech', label: 'Tech' },
+  { id: 'product', label: 'Product' },
   { id: 'design', label: 'Design' },
-  { id: 'finance', label: 'Business' },
+  { id: 'marketing', label: 'Marketing' },
+  { id: 'sales', label: 'Sales' },
+  { id: 'finance', label: 'Finance' },
+  { id: 'operations', label: 'Operations' },
+  { id: 'general', label: 'Other' },
 ];
 
 interface FilterPillBarProps {

@@ -1,7 +1,17 @@
-export type JobCategory = 'all' | 'remote' | 'tech' | 'design' | 'finance';
+export type JobCategory =
+  | 'all'
+  | 'remote'
+  | 'tech'
+  | 'product'
+  | 'design'
+  | 'marketing'
+  | 'sales'
+  | 'finance'
+  | 'operations'
+  | 'general';
 
 export type WorkplaceType = 'Remote' | 'Hybrid' | 'On-Site';
-export type EmploymentType = 'Full-time' | 'Contract' | 'Part-time';
+export type EmploymentType = 'Full-time' | 'Contract' | 'Part-time' | 'Internship';
 export type JobCardVariant = 'default' | 'uber' | 'amazon' | 'spotify' | 'google';
 
 export interface InterviewStage {
@@ -30,12 +40,21 @@ export interface Job {
   description?: string;
   requirements?: string[];
   postedAt?: string;
+  rawUrl?: string;
+  countryCode?: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  salaryCurrency?: string;
+  salaryPeriod?: 'monthly' | 'yearly' | 'hourly';
+  applyEmail?: string;
 }
 
 // Request & Query DTOs
 export interface GetJobsQuery {
   category?: JobCategory;
   search?: string;
+  country?: string;
+  workplaceType?: WorkplaceType;
   limit?: number;
   offset?: number;
 }

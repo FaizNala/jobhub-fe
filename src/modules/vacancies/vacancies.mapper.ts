@@ -7,11 +7,23 @@ import {
   JobCardVariant,
   JobCategory,
   WorkplaceType,
-} from './jobs.types';
+} from './vacancies.types';
 
-const CATEGORIES = new Set<JobCategory>(['all', 'remote', 'tech', 'design', 'finance']);
+const CATEGORIES = new Set<JobCategory>([
+  'all',
+  'remote',
+  'tech',
+  'product',
+  'design',
+  'marketing',
+  'sales',
+  'finance',
+  'operations',
+  'general',
+]);
 const WORKPLACES = new Set<WorkplaceType>(['Remote', 'Hybrid', 'On-Site']);
-const EMPLOYMENTS = new Set<EmploymentType>(['Full-time', 'Contract', 'Part-time']);
+const EMPLOYMENTS = new Set<EmploymentType>(['Full-time', 'Contract', 'Part-time', 'Internship']);
+const SALARY_PERIODS = new Set<'monthly' | 'yearly' | 'hourly'>(['monthly', 'yearly', 'hourly']);
 const CARD_VARIANTS = new Set<JobCardVariant>(['default', 'uber', 'amazon', 'spotify', 'google']);
 const STAGE_COLORS = new Set<InterviewStage['colorVariant']>(['purple', 'coral', 'yellow', 'lime']);
 
@@ -32,7 +44,7 @@ export function mapApiVacancyToJob(raw: ApiVacancy): Job {
     workplaceType: pickOption(data.workplaceType, WORKPLACES, 'Remote'),
     employmentType: pickOption(data.employmentType, EMPLOYMENTS, 'Full-time'),
     salary: data.salary ?? '',
-    category: pickOption(String(data.category ?? '').toLowerCase(), CATEGORIES, 'tech'),
+    category: pickOption(String(data.category ?? '').toLowerCase(), CATEGORIES, 'general'),
     tags: Array.isArray(data.tags) ? data.tags : [],
     cardVariant: pickOption(data.cardVariant, CARD_VARIANTS, 'default'),
     brandColor: data.brandColor,
@@ -49,7 +61,22 @@ export function mapApiVacancyToJob(raw: ApiVacancy): Job {
     description: data.description,
     requirements: Array.isArray(data.requirements) ? data.requirements : undefined,
     postedAt: data.postedAt,
+    rawUrl: sanitizeHttpUrl(data.rawUrl),
+    countryCode: typeof data.countryCode === 'string' && data.countryCode.trim() ? data.countryCode.trim().toUpperCase() : undefined,
+    salaryMin: typeof data.salaryMin === 'number' && Number.isFinite(data.salaryMin) ? data.salaryMin : undefined,
+    salaryMax: typeof data.salaryMax === 'number' && Number.isFinite(data.salaryMax) ? data.salaryMax : undefined,
+    salaryCurrency: typeof data.salaryCurrency === 'string' && data.salaryCurrency.trim() ? data.salaryCurrency.trim().toUpperCase() : undefined,
+    salaryPeriod: typeof data.salaryPeriod === 'string' && SALARY_PERIODS.has(data.salaryPeriod as any)
+      ? (data.salaryPeriod as 'monthly' | 'yearly' | 'hourly')
+      : undefined,
+    applyEmail: typeof data.applyEmail === 'string' && data.applyEmail.trim() ? data.applyEmail.trim() : undefined,
   };
+}
+
+function sanitizeHttpUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : undefined;
 }
 
 export function mapJobDtoToApiPayload(dto: Partial<CreateJobDto>): Record<string, unknown> {

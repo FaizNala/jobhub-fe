@@ -11,9 +11,9 @@ export const queryClient = new QueryClient({
 });
 
 export const queryKeys = {
-  jobs: {
-    all: ['jobs'] as const,
-    list: (category: string, search: string) => ['jobs', category, search] as const,
+  vacancies: {
+    all: ['vacancies'] as const,
+    list: (category: string, search: string) => ['vacancies', category, search] as const,
   },
   pipeline: {
     all: ['pipeline'] as const,

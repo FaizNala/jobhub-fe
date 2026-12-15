@@ -6,7 +6,7 @@ import { Check, ChevronRight, RotateCcw } from 'lucide-react-native';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { Body, DisplayText, Heading, Label, Text } from '@/components/atoms/typography';
 import { ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
-import { Job } from '../jobs.types';
+import { Job } from '../vacancies.types';
 
 interface MatchDeckEmptyProps {
   trackedCount: number;

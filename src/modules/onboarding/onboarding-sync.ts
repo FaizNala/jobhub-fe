@@ -39,23 +39,34 @@ export function buildCvProfileUpdateFromOnboarding(
     onboarding.role,
     ...(existingPrefs?.targetRoles ?? []),
   ]);
-  const targetLocations =
-    existingPrefs?.targetLocations && existingPrefs.targetLocations.length > 0
+  const onboardingLoc = onboarding.targetLocation?.trim() ?? '';
+  const targetLocations = onboardingLoc
+    ? dedupeTrimmed([onboardingLoc, ...(existingPrefs?.targetLocations ?? [])])
+    : existingPrefs?.targetLocations && existingPrefs.targetLocations.length > 0
       ? existingPrefs.targetLocations
       : ['Remote / Flexible'];
   const minCompensation =
     onboarding.targetSalary?.trim() ||
     existingPrefs?.minCompensation ||
-    '$145k - $175k / yr';
+    '';
+  const salaryMin = onboarding.salaryMin ?? existingPrefs?.salaryMin;
+  const salaryCurrency = onboarding.salaryCurrency ?? existingPrefs?.salaryCurrency;
+  const salaryPeriod = onboarding.salaryPeriod ?? existingPrefs?.salaryPeriod;
   const workModels: WorkModelType[] = [
     mapOnboardingWorkMode(onboarding.workMode),
   ];
   const dedupedSkills = dedupeTrimmed(onboarding.techStack);
+  const shouldSetTopLocation =
+    onboardingLoc !== '' && !/flexible|worldwide|anywhere|global/i.test(onboardingLoc);
 
   return {
+    ...(shouldSetTopLocation ? { location: onboardingLoc } : {}),
     preferences: {
       targetRoles,
       minCompensation,
+      ...(typeof salaryMin === 'number' ? { salaryMin } : {}),
+      ...(salaryCurrency ? { salaryCurrency } : {}),
+      ...(salaryPeriod ? { salaryPeriod } : {}),
       workModels,
       targetLocations,
     },

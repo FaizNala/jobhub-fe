@@ -7,8 +7,8 @@ import { Radius, SurfacePresets } from '@/constants/theme';
 import { Heading, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { CandidateProfile } from '@/modules/cv-studio/cv.types';
-import { Job } from '../jobs.types';
-import { resolveDailyMatchHeroState } from '../jobs.utils';
+import { Job } from '../vacancies.types';
+import { resolveDailyMatchHeroState } from '../vacancies.utils';
 
 interface DailyMatchHeroBannerProps {
   onOpenDeck: () => void;

@@ -1,2 +1,2 @@
-// Re-exported from modules/jobs for backwards compatibility
-export * from '@/modules/jobs/jobs.types';
+// Re-exported from modules/vacancies for backwards compatibility
+export * from '@/modules/vacancies/vacancies.types';

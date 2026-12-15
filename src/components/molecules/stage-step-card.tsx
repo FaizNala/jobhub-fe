@@ -1,1 +1,1 @@
-export * from '@/modules/jobs/components/stage-step-card';
+export * from '@/modules/vacancies/components/stage-step-card';

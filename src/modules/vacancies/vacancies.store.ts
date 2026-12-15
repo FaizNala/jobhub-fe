@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Job, JobCategory } from './jobs.types';
+import type { Job, JobCategory } from './vacancies.types';
 
 export interface JobsFilterState {
   selectedCategory: JobCategory;
@@ -18,7 +18,7 @@ const INITIAL_JOBS_FILTERS = {
   activeJob: null as Job | null,
 };
 
-export const useJobsStore = create<JobsFilterState>((set) => ({
+export const useVacanciesStore = create<JobsFilterState>((set) => ({
   ...INITIAL_JOBS_FILTERS,
   setSelectedCategory: (selectedCategory) => set({ selectedCategory }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
