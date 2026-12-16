@@ -3,9 +3,18 @@ import * as Crypto from 'expo-crypto';
 import { ApiRequestError } from '@/services/api/api-client';
 import { queryClient, queryKeys } from '@/services/api/query-client';
 import { useAuthStore } from '@/modules/auth/auth.store';
-import { extractCvUpdateFromSteps, formatHunterErrorMessage } from './hunter.mapper';
+import {
+  extractCvUpdateFromSteps,
+  extractPipelineUpdatesFromSteps,
+  formatHunterErrorMessage,
+} from './hunter.mapper';
 import { hunterService } from './hunter.service';
-import { HunterAttachment, HunterMessage, HunterSession } from './hunter.types';
+import {
+  HunterAttachment,
+  HunterFocusContext,
+  HunterMessage,
+  HunterSession,
+} from './hunter.types';
 
 export function useHunterChat() {
   const [sessions, setSessions] = useState<HunterSession[]>([]);
@@ -18,6 +27,7 @@ export function useHunterChat() {
   const [error, setError] = useState<string | null>(null);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const [lastFailedAttachment, setLastFailedAttachment] = useState<HunterAttachment | null>(null);
+  const [lastFailedFocus, setLastFailedFocus] = useState<HunterFocusContext | null>(null);
 
   const activeSessionIdRef = useRef(activeSessionId);
   useEffect(() => {
@@ -72,6 +82,7 @@ export function useHunterChat() {
       setIsInsufficientCredits(false);
       setLastFailedPrompt(null);
       setLastFailedAttachment(null);
+      setLastFailedFocus(null);
       pendingKeyRef.current = null;
       await loadSessionMessages(sessionId);
     },
@@ -84,6 +95,7 @@ export function useHunterChat() {
       setIsInsufficientCredits(false);
       setLastFailedPrompt(null);
       setLastFailedAttachment(null);
+      setLastFailedFocus(null);
       pendingKeyRef.current = null;
       try {
         const res = await hunterService.createSession({ title });
@@ -119,7 +131,11 @@ export function useHunterChat() {
   );
 
   const sendMessage = useCallback(
-    async (promptText: string, attachment?: HunterAttachment): Promise<boolean> => {
+    async (
+      promptText: string,
+      attachment?: HunterAttachment,
+      focusContext?: HunterFocusContext | null,
+    ): Promise<boolean> => {
       const rawTrimmed = promptText.trim();
       const trimmed = rawTrimmed || (attachment ? 'Import my attached CV into CV Studio' : '');
       if (!trimmed || isHunting) return false;
@@ -129,6 +145,7 @@ export function useHunterChat() {
       setIsInsufficientCredits(false);
       setLastFailedPrompt(null);
       setLastFailedAttachment(null);
+      setLastFailedFocus(null);
 
       let targetSessionId = activeSessionIdRef.current;
       if (!targetSessionId) {
@@ -145,7 +162,9 @@ export function useHunterChat() {
         }
       }
 
-      const idempotencyScope = attachment ? `${trimmed}::${attachment.name}` : trimmed;
+      const focusKey = focusContext?.pipelineItemId || focusContext?.vacancyId || '';
+      const baseScope = attachment ? `${trimmed}::${attachment.name}` : trimmed;
+      const idempotencyScope = focusKey ? `${baseScope}::${focusKey}` : baseScope;
       if (
         !pendingKeyRef.current ||
         pendingKeyRef.current.sessionId !== targetSessionId ||
@@ -187,6 +206,8 @@ export function useHunterChat() {
             prompt: trimmed,
             sessionId: targetSessionId,
             idempotencyKey: pendingKeyRef.current.key,
+            pipelineItemId: focusContext?.pipelineItemId,
+            vacancyId: focusContext?.vacancyId,
             file: attachment,
           },
           {
@@ -238,8 +259,18 @@ export function useHunterChat() {
             wallet: outcome.wallet ?? prev.wallet,
           }));
         }
-        if (extractCvUpdateFromSteps(outcome.message.steps)) {
+        const hasCvUpdate =
+          outcome.mutated?.includes('cv') || Boolean(extractCvUpdateFromSteps(outcome.message.steps));
+        const hasPipelineUpdate =
+          outcome.mutated?.includes('pipeline') ||
+          extractPipelineUpdatesFromSteps(outcome.message.steps).length > 0;
+
+        if (hasCvUpdate) {
           queryClient.invalidateQueries({ queryKey: queryKeys.cv.profile() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
+          queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+        } else if (hasPipelineUpdate) {
+          queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
         }
         queryClient.invalidateQueries({ queryKey: queryKeys.billing.wallet() });
         queryClient.invalidateQueries({ queryKey: queryKeys.billing.ledger() });
@@ -254,6 +285,7 @@ export function useHunterChat() {
         }
         setLastFailedPrompt(trimmed);
         setLastFailedAttachment(attachment ?? null);
+        setLastFailedFocus(focusContext ?? null);
         setIsInsufficientCredits(err instanceof ApiRequestError && err.status === 402);
         setError(formatHunterErrorMessage(err, "Couldn't finish hunting right now. No credits were used."));
         return false;
@@ -275,14 +307,26 @@ export function useHunterChat() {
       }
       return true;
     }
-    return sendMessage(lastFailedPrompt ?? '', lastFailedAttachment ?? undefined);
-  }, [lastFailedAttachment, lastFailedPrompt, loadSessionMessages, refreshSessions, sendMessage]);
+    return sendMessage(
+      lastFailedPrompt ?? '',
+      lastFailedAttachment ?? undefined,
+      lastFailedFocus,
+    );
+  }, [
+    lastFailedAttachment,
+    lastFailedFocus,
+    lastFailedPrompt,
+    loadSessionMessages,
+    refreshSessions,
+    sendMessage,
+  ]);
 
   const clearError = useCallback(() => {
     setError(null);
     setIsInsufficientCredits(false);
     setLastFailedPrompt(null);
     setLastFailedAttachment(null);
+    setLastFailedFocus(null);
   }, []);
 
   const clearChat = useCallback(async (): Promise<void> => {

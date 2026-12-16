@@ -1,8 +1,8 @@
 import { Body, Label, TextInput } from "@/components/atoms/typography";
 import { Colors, Layout, Radius } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
-import { ArrowUp, FileText, Paperclip, X } from "lucide-react-native";
-import type { HunterAttachment } from "../hunter.types";
+import { ArrowUp, Bot, FileText, Paperclip, X } from "lucide-react-native";
+import type { HunterAttachment, HunterFocusContext } from "../hunter.types";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -29,6 +29,8 @@ interface HunterInputBarProps {
   onPickAttachment?: () => void;
   onClearAttachment?: () => void;
   attachmentError?: string | null;
+  focusContext?: HunterFocusContext | null;
+  onClearFocusContext?: () => void;
 }
 
 function formatAttachmentSize(bytes?: number): string {
@@ -50,6 +52,8 @@ export function HunterInputBar({
   onPickAttachment,
   onClearAttachment,
   attachmentError,
+  focusContext,
+  onClearFocusContext,
 }: HunterInputBarProps) {
   const [inputHeight, setInputHeight] = useState(MIN_HEIGHT);
   const isMultiline = inputHeight > MIN_HEIGHT + 4;
@@ -125,6 +129,42 @@ export function HunterInputBar({
         <Body style={styles.attachmentErrorText} accessibilityLiveRegion="polite">
           {attachmentError}
         </Body>
+      ) : null}
+
+      {focusContext ? (
+        <View style={styles.attachmentChipRow}>
+          <View style={styles.attachmentChip}>
+            <View style={styles.attachmentIconBox}>
+              <Bot size={14} color="#2F4F00" />
+            </View>
+            <View style={styles.attachmentMeta}>
+              <Label style={styles.attachmentName} numberOfLines={1}>
+                {focusContext.label}
+              </Label>
+              <Body style={styles.attachmentSize}>
+                {focusContext.pipelineItemId ? "Tracked Role Context" : "Role Context"}
+              </Body>
+            </View>
+            {onClearFocusContext ? (
+              <Pressable
+                onPress={onClearFocusContext}
+                disabled={isHunting}
+                style={(state) => [
+                  styles.attachmentClearBtn,
+                  state.pressed && !isHunting && styles.quickPillPressed,
+                  Platform.OS === "web" &&
+                  (state as { focused?: boolean }).focused
+                    ? styles.webFocusRing
+                    : null,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`Clear context ${focusContext.label}`}
+              >
+                <X size={14} color="#5A5D54" />
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
       ) : null}
 
       {attachment ? (

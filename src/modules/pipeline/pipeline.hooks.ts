@@ -8,6 +8,7 @@ import { usePipelineStore } from './pipeline.store';
 import type {
   CreatePipelineItemDto,
   GetPipelineQuery,
+  PipelineEmailDraft,
   PipelineItem,
   PipelineStage,
 } from './pipeline.types';
@@ -75,17 +76,30 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     },
   });
 
+  const updateDraftMutation = useMutation({
+    mutationFn: async ({ id, draft }: { id: string; draft: PipelineEmailDraft }) =>
+      (await pipelineService.updateDraft(id, draft)).data,
+    onSuccess: (updated) => {
+      qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
+        mergeUpdatedItem(prev ?? [], updated)
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+    },
+  });
+
   const saveProgressMutation = useMutation({
     mutationFn: async ({
       id,
       nextStage,
       currentStage,
       note,
+      emailDraft,
     }: {
       id: string;
       nextStage: PipelineStage;
       currentStage: PipelineStage;
       note?: string;
+      emailDraft?: PipelineEmailDraft;
     }) => {
       let latest: PipelineItem | null = null;
       if (nextStage !== currentStage) {
@@ -94,6 +108,9 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
       const trimmedNote = note?.trim();
       if (trimmedNote) {
         latest = (await pipelineService.addNote(id, trimmedNote)).data;
+      }
+      if (emailDraft !== undefined) {
+        latest = (await pipelineService.updateDraft(id, emailDraft)).data;
       }
       return latest;
     },
@@ -173,6 +190,7 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     createMutation.error ??
     updateStageMutation.error ??
     addNoteMutation.error ??
+    updateDraftMutation.error ??
     saveProgressMutation.error ??
     removeMutation.error;
 
@@ -188,8 +206,14 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     create: createMutation.mutateAsync,
     updateStage: (id: string, stage: PipelineStage) => updateStageMutation.mutateAsync({ id, stage }),
     addNote: (id: string, note: string) => addNoteMutation.mutateAsync({ id, note }),
-    saveProgress: (id: string, currentStage: PipelineStage, nextStage: PipelineStage, note?: string) =>
-      saveProgressMutation.mutateAsync({ id, currentStage, nextStage, note }),
+    updateDraft: (id: string, draft: PipelineEmailDraft) => updateDraftMutation.mutateAsync({ id, draft }),
+    saveProgress: (
+      id: string,
+      currentStage: PipelineStage,
+      nextStage: PipelineStage,
+      note?: string,
+      emailDraft?: PipelineEmailDraft,
+    ) => saveProgressMutation.mutateAsync({ id, currentStage, nextStage, note, emailDraft }),
     remove: removeMutation.mutateAsync,
     setSelectedStage,
     refresh,

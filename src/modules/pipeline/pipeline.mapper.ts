@@ -1,7 +1,7 @@
 import { camelize, parseApiTimestamp, pickOption, toNumericApiId } from '@/services/api/api-utils';
 import { ApiVacancy, mapApiVacancyToJob } from '@/modules/vacancies/vacancies.mapper';
 import { Job } from '@/modules/vacancies/vacancies.types';
-import { CreatePipelineItemDto, PipelineItem, PipelineStage } from './pipeline.types';
+import { CreatePipelineItemDto, PipelineEmailDraft, PipelineItem, PipelineStage } from './pipeline.types';
 
 export type ApiPipelineItem = Record<string, unknown> & {
   id?: number | string;
@@ -37,12 +37,27 @@ function fallbackJobFromId(vacancyId: number | string): Job {
   };
 }
 
+function mapEmailDraft(raw: unknown): PipelineEmailDraft | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const to = typeof r.to === 'string' ? r.to.trim() : '';
+  const subject = typeof r.subject === 'string' ? r.subject.trim() : '';
+  const body = typeof r.body === 'string' ? r.body.trim() : '';
+  if (!to && !subject && !body) return undefined;
+  return {
+    ...(to ? { to } : {}),
+    ...(subject ? { subject } : {}),
+    ...(body ? { body } : {}),
+  };
+}
+
 export function mapApiPipelineItem(raw: ApiPipelineItem, fallbackJob?: Job): PipelineItem {
   const data = camelize<Partial<PipelineItem> & { vacancyId?: number | string }>(raw);
   const vacancyId = raw.vacancy_id ?? data.vacancyId ?? '';
   const job = raw.vacancy
     ? mapApiVacancyToJob(raw.vacancy)
     : fallbackJob ?? fallbackJobFromId(vacancyId);
+  const emailDraft = mapEmailDraft(raw.email_draft ?? data.emailDraft);
 
   return {
     id: String(data.id ?? ''),
@@ -51,6 +66,7 @@ export function mapApiPipelineItem(raw: ApiPipelineItem, fallbackJob?: Job): Pip
     appliedDate: data.appliedDate,
     nextInterviewDate: data.nextInterviewDate,
     notes: Array.isArray(data.notes) ? data.notes : [],
+    ...(emailDraft ? { emailDraft } : {}),
     atsScore: typeof data.atsScore === 'number' ? data.atsScore : undefined,
     updatedAt: parseApiTimestamp(raw.updated_at ?? raw.created_at),
   };

@@ -8,11 +8,13 @@ import {
 } from './pipeline.mapper';
 import {
   PipelineItem,
+  PipelineEmailDraft,
   PipelineStage,
   GetPipelineQuery,
   CreatePipelineItemDto,
   UpdatePipelineStageDto,
   AddPipelineNoteDto,
+  UpdatePipelineDraftDto,
 } from './pipeline.types';
 
 // In-memory mock store for frontend offline mode
@@ -185,6 +187,41 @@ export const pipelineService = {
     const response = await apiClient.post<ApiPipelineItem, AddPipelineNoteDto>(
       `/api/v1/pipeline/${id}/notes`,
       { note }
+    );
+    return {
+      ...response,
+      data: mapApiPipelineItem(response.data),
+    };
+  },
+
+  /**
+   * Save or clear email draft on a pipeline item
+   */
+  updateDraft: async (id: string, draft: PipelineEmailDraft): Promise<ApiResponse<PipelineItem>> => {
+    const cleanDraft: UpdatePipelineDraftDto = {
+      to: (draft.to ?? '').trim(),
+      subject: (draft.subject ?? '').trim(),
+      body: (draft.body ?? '').trim(),
+    };
+    const hasContent = Boolean(cleanDraft.to || cleanDraft.subject || cleanDraft.body);
+
+    if (apiClient.getMockMode()) {
+      await new Promise(r => setTimeout(r, 30));
+      const idx = MOCK_PIPELINE_ITEMS.findIndex(i => i.id === id);
+      if (idx === -1) throw { status: 404, message: `Pipeline item '${id}' not found` };
+
+      const updated: PipelineItem = {
+        ...MOCK_PIPELINE_ITEMS[idx],
+        emailDraft: hasContent ? cleanDraft : undefined,
+        updatedAt: Date.now(),
+      };
+      MOCK_PIPELINE_ITEMS[idx] = updated;
+      return { success: true, status: 200, data: updated };
+    }
+
+    const response = await apiClient.put<ApiPipelineItem, UpdatePipelineDraftDto>(
+      `/api/v1/pipeline/${id}/draft`,
+      cleanDraft
     );
     return {
       ...response,

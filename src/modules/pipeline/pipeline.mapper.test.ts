@@ -10,6 +10,11 @@ describe('pipeline.mapper', () => {
       applied_date: 'Dec 02, 2026',
       next_interview_date: 'Dec 10, 2026',
       notes: ['Strong referral'],
+      email_draft: {
+        to: 'hr@vercel.com',
+        subject: 'Follow-up',
+        body: 'Looking forward to next steps.',
+      },
       ats_score: 91,
       updated_at: '2026-12-07T08:00:00Z',
       vacancy: {
@@ -32,6 +37,11 @@ describe('pipeline.mapper', () => {
     expect(item.appliedDate).toBe('Dec 02, 2026');
     expect(item.nextInterviewDate).toBe('Dec 10, 2026');
     expect(item.notes).toEqual(['Strong referral']);
+    expect(item.emailDraft).toEqual({
+      to: 'hr@vercel.com',
+      subject: 'Follow-up',
+      body: 'Looking forward to next steps.',
+    });
     expect(item.atsScore).toBe(91);
     expect(item.job.id).toBe('7');
     expect(item.job.company).toBe('Vercel');

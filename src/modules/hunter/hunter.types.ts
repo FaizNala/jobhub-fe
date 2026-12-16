@@ -1,9 +1,18 @@
 import type { SubscriptionView, WalletView } from '@/modules/auth/auth.types';
+import type { PipelineEmailDraft } from '@/modules/pipeline/pipeline.types';
 import { Job } from '@/modules/vacancies/vacancies.types';
 
 export type HunterRole = 'user' | 'agent' | 'system';
 
 export type StepStatus = 'pending' | 'running' | 'completed' | 'failed';
+
+export type HunterMutatedDomain = 'cv' | 'pipeline';
+
+export interface HunterFocusContext {
+  pipelineItemId?: string;
+  vacancyId?: string;
+  label: string;
+}
 
 export interface HunterAttachment {
   uri: string;
@@ -19,6 +28,18 @@ export interface HunterCvUpdateMeta {
   fullName?: string;
   headline?: string;
   summaryItems: string[];
+}
+
+export interface HunterPipelineUpdateMeta {
+  type: 'pipeline_updated';
+  action: 'added' | 'updated';
+  pipelineItemId: string;
+  vacancyId: string;
+  title?: string;
+  company?: string;
+  stage: string;
+  summaryItems: string[];
+  emailDraft?: PipelineEmailDraft;
 }
 
 export interface HunterStatusStep {
@@ -53,6 +74,8 @@ export interface SendPromptDto {
   prompt: string;
   sessionId?: string;
   idempotencyKey?: string;
+  pipelineItemId?: string;
+  vacancyId?: string;
   file?: HunterAttachment;
   filters?: {
     location?: string;
@@ -66,6 +89,7 @@ export interface HunterExecutionOutcome {
   session?: HunterSession;
   subscription?: SubscriptionView;
   wallet?: WalletView;
+  mutated?: HunterMutatedDomain[];
 }
 
 export interface HunterStreamCallbacks {
