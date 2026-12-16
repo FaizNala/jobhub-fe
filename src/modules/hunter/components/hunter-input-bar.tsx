@@ -1,7 +1,8 @@
-import { Body, TextInput } from "@/components/atoms/typography";
+import { Body, Label, TextInput } from "@/components/atoms/typography";
 import { Colors, Layout, Radius } from "@/constants/theme";
 import * as Haptics from "expo-haptics";
-import { ArrowUp } from "lucide-react-native";
+import { ArrowUp, FileText, Paperclip, X } from "lucide-react-native";
+import type { HunterAttachment } from "../hunter.types";
 import { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -16,6 +17,10 @@ import {
 const LINE_HEIGHT = 18;
 const MIN_HEIGHT = 44;
 const MAX_HEIGHT = 176;
+const ATTACHMENT_PROMPTS = [
+  "Import into CV Studio",
+  "Update CV & find matching jobs",
+];
 
 interface HunterInputBarProps {
   value: string;
@@ -24,6 +29,18 @@ interface HunterInputBarProps {
   isHunting: boolean;
   suggestedPrompts?: string[];
   onSelectPrompt?: (prompt: string) => void;
+  attachment?: HunterAttachment | null;
+  onPickAttachment?: () => void;
+  onClearAttachment?: () => void;
+  attachmentError?: string | null;
+}
+
+function formatAttachmentSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return "PDF";
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  return `${(kb / 1024).toFixed(1)} MB`;
 }
 
 export function HunterInputBar({
@@ -33,10 +50,15 @@ export function HunterInputBar({
   isHunting,
   suggestedPrompts,
   onSelectPrompt,
+  attachment,
+  onPickAttachment,
+  onClearAttachment,
+  attachmentError,
 }: HunterInputBarProps) {
   const [inputHeight, setInputHeight] = useState(MIN_HEIGHT);
   const isMultiline = inputHeight > MIN_HEIGHT + 4;
-  const canSend = value.trim().length > 0 && !isHunting;
+  const canSend = (value.trim().length > 0 || Boolean(attachment)) && !isHunting;
+  const activePrompts = attachment ? ATTACHMENT_PROMPTS : (suggestedPrompts ?? []);
   const inputRef = useRef<any>(null);
 
   const handleSend = async () => {
@@ -75,13 +97,13 @@ export function HunterInputBar({
 
   return (
     <View style={styles.outerContainer}>
-      {suggestedPrompts && suggestedPrompts.length > 0 && !isHunting ? (
+      {activePrompts.length > 0 && !isHunting ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.promptsScrollContent}
         >
-          {suggestedPrompts.map((prompt) => (
+          {activePrompts.map((prompt) => (
             <Pressable
               key={prompt}
               onPress={() => handlePromptPress(prompt)}
@@ -104,12 +126,69 @@ export function HunterInputBar({
         </ScrollView>
       ) : null}
 
+      {attachmentError ? (
+        <Body style={styles.attachmentErrorText} accessibilityLiveRegion="polite">
+          {attachmentError}
+        </Body>
+      ) : null}
+
+      {attachment ? (
+        <View style={styles.attachmentChipRow}>
+          <View style={styles.attachmentChip}>
+            <View style={styles.attachmentIconBox}>
+              <FileText size={14} color="#2F4F00" />
+            </View>
+            <View style={styles.attachmentMeta}>
+              <Label style={styles.attachmentName} numberOfLines={1}>
+                {attachment.name}
+              </Label>
+              <Body style={styles.attachmentSize}>
+                {formatAttachmentSize(attachment.size)}
+              </Body>
+            </View>
+            <Pressable
+              onPress={onClearAttachment}
+              disabled={isHunting}
+              style={(state) => [
+                styles.attachmentClearBtn,
+                state.pressed && !isHunting && styles.quickPillPressed,
+                Platform.OS === "web" &&
+                (state as { focused?: boolean }).focused
+                  ? styles.webFocusRing
+                  : null,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove attached PDF ${attachment.name}`}
+            >
+              <X size={14} color="#5A5D54" />
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       <View
         style={[
           styles.inputCapsule,
           isMultiline && styles.inputCapsuleMultiline,
         ]}
       >
+        <Pressable
+          onPress={onPickAttachment}
+          disabled={isHunting}
+          style={(state) => [
+            styles.attachButton,
+            state.pressed && !isHunting && styles.attachButtonPressed,
+            Platform.OS === "web" && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Attach PDF resume"
+          accessibilityState={{ disabled: isHunting }}
+        >
+          <Paperclip size={18} color={isHunting ? "#9CA3AF" : "#121212"} />
+        </Pressable>
+
         <TextInput
           ref={inputRef}
           value={value}
@@ -120,7 +199,9 @@ export function HunterInputBar({
           onContentSizeChange={handleContentSizeChange}
           onKeyPress={handleKeyPress}
           placeholder={
-            isHunting ? "Finding jobs..." : "Search jobs or paste your CV..."
+            isHunting
+              ? "Scouting opportunities..."
+              : "Ask Hunter or attach your CV (PDF)..."
           }
           placeholderTextColor="#5A5D54"
           multiline
@@ -201,14 +282,78 @@ const styles = StyleSheet.create({
     minHeight: 52,
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 8,
+    gap: 6,
     backgroundColor: "#FFFFFF",
     borderRadius: Radius.full,
     borderWidth: 1.5,
     borderColor: Colors.light.borderStrong,
-    paddingLeft: 16,
+    paddingLeft: 6,
     paddingRight: 4,
     paddingVertical: 4,
+  },
+  attachButton: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
+  attachButtonPressed: {
+    backgroundColor: "#EAEFE2",
+  },
+  attachmentChipRow: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  attachmentChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    maxWidth: "100%",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    borderRadius: Radius.lg,
+    paddingLeft: 10,
+    paddingRight: 2,
+    paddingVertical: 2,
+  },
+  attachmentIconBox: {
+    width: 28,
+    height: 28,
+    borderRadius: Radius.full,
+    backgroundColor: "#EFFCD3",
+    borderWidth: 1,
+    borderColor: "#B8F23E",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  attachmentMeta: {
+    maxWidth: 210,
+  },
+  attachmentName: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#121212",
+  },
+  attachmentSize: {
+    fontSize: 10.5,
+    color: "#5A5D54",
+  },
+  attachmentClearBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
+  attachmentErrorText: {
+    fontSize: 12,
+    color: "#991B1B",
+    paddingHorizontal: 4,
   },
   inputCapsuleMultiline: {
     borderRadius: Radius.xl,

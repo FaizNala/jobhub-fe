@@ -9,6 +9,7 @@ import {
 import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
 import { mapApiVacancyToJob } from '@/modules/vacancies/vacancies.mapper';
 import type {
+  HunterCvUpdateMeta,
   HunterExecutionOutcome,
   HunterMessage,
   HunterRole,
@@ -52,6 +53,11 @@ function mapApiHunterStep(raw: Record<string, unknown>): HunterStatusStep {
     timestamp?: number | string | null;
   }>(raw);
 
+  const meta =
+    raw.meta && typeof raw.meta === 'object' && !Array.isArray(raw.meta)
+      ? (raw.meta as Record<string, unknown>)
+      : undefined;
+
   return {
     id: String(data.id ?? ''),
     label: data.label ?? '',
@@ -60,7 +66,40 @@ function mapApiHunterStep(raw: Record<string, unknown>): HunterStatusStep {
       typeof data.timestamp === 'number' && Number.isFinite(data.timestamp)
         ? data.timestamp
         : parseApiTimestamp(data.timestamp),
+    ...(meta ? { meta } : {}),
   };
+}
+
+export function extractCvUpdateFromSteps(steps?: HunterStatusStep[]): HunterCvUpdateMeta | null {
+  if (!steps || steps.length === 0) return null;
+  for (let i = steps.length - 1; i >= 0; i--) {
+    const meta = steps[i]?.meta;
+    if (!meta || meta.type !== 'cv_updated') continue;
+
+    const rawItems = Array.isArray(meta.summary_items)
+      ? meta.summary_items
+      : Array.isArray(meta.summaryItems)
+        ? meta.summaryItems
+        : [];
+    const summaryItems = rawItems.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+    const fullName =
+      typeof meta.full_name === 'string'
+        ? meta.full_name
+        : typeof meta.fullName === 'string'
+          ? meta.fullName
+          : undefined;
+    const headline = typeof meta.headline === 'string' ? meta.headline : undefined;
+    const mode = meta.mode === 'replace' ? 'replace' : 'merge';
+
+    return {
+      type: 'cv_updated',
+      mode,
+      fullName,
+      headline,
+      summaryItems,
+    };
+  }
+  return null;
 }
 
 export function mapApiHunterMessage(raw: ApiHunterMessage): HunterMessage {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ApiRequestError } from '@/services/api/api-utils';
 import {
+  extractCvUpdateFromSteps,
   formatHunterErrorMessage,
   mapApiHunterExecutionOutcome,
   mapApiHunterSession,
@@ -95,5 +96,39 @@ describe('hunter.mapper', () => {
     expect(formatHunterErrorMessage(new ApiRequestError(502, 'Bad Gateway'), 'Fallback')).toBe(
       "Couldn't finish hunting right now. No credits were used."
     );
+  });
+
+  it('extracts CV Studio update metadata from Hunter step payload', () => {
+    const outcome = mapApiHunterExecutionOutcome({
+      message: {
+        id: 92,
+        role: 'agent',
+        content: 'Updated your CV Studio profile cleanly.',
+        steps: [
+          {
+            id: 'step-cv-update',
+            label: 'Updated CV Studio profile',
+            status: 'completed',
+            timestamp: 1700000100,
+            meta: {
+              type: 'cv_updated',
+              mode: 'merge',
+              full_name: 'Nala Kusuma',
+              headline: 'Senior Go Engineer',
+              summary_items: ['Updated Headline', '+2 Experiences', '+5 Skills'],
+            },
+          },
+        ],
+      },
+    });
+
+    const cvMeta = extractCvUpdateFromSteps(outcome.message.steps);
+    expect(cvMeta).toEqual({
+      type: 'cv_updated',
+      mode: 'merge',
+      fullName: 'Nala Kusuma',
+      headline: 'Senior Go Engineer',
+      summaryItems: ['Updated Headline', '+2 Experiences', '+5 Skills'],
+    });
   });
 });

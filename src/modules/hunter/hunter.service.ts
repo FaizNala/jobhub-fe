@@ -1,4 +1,6 @@
+import { Platform } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
+import { File as ExpoFile } from 'expo-file-system';
 import { apiClient, ApiRequestError, formatNetworkError, isAbortError } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
@@ -125,27 +127,58 @@ export const hunterService = {
       const now = Date.now();
       const targetSessionId = dto.sessionId || MOCK_SESSIONS[0]?.id || 'sess-1';
       const trimmedPrompt = (dto.prompt || '').trim();
-      const matchedJobs = MOCK_JOBS.slice(0, 2);
+      const hasAttachment = Boolean(dto.file);
+      const matchedJobs = hasAttachment ? MOCK_JOBS.slice(0, 1) : MOCK_JOBS.slice(0, 2);
+
+      const steps = hasAttachment
+        ? [
+            {
+              id: 'step-intent',
+              label: 'Analyzed attached resume PDF',
+              status: 'completed' as const,
+              timestamp: now - 300,
+            },
+            {
+              id: 'step-cv-update',
+              label: 'Updated CV Studio profile',
+              status: 'completed' as const,
+              timestamp: now - 150,
+              meta: {
+                type: 'cv_updated',
+                mode: 'merge',
+                summary_items: ['Updated Headline', '+2 Experiences', '+5 Skills'],
+              },
+            },
+            {
+              id: 'step-search',
+              label: `Matched ${matchedJobs.length} verified role listings`,
+              status: 'completed' as const,
+              timestamp: now,
+            },
+          ]
+        : [
+            {
+              id: `step-1-${now}`,
+              label: 'Parsed search criteria and preferences',
+              status: 'completed' as const,
+              timestamp: now - 300,
+            },
+            {
+              id: `step-2-${now}`,
+              label: `Matched ${matchedJobs.length} verified role listings`,
+              status: 'completed' as const,
+              timestamp: now,
+            },
+          ];
 
       const agentReply: HunterMessage = {
         id: `msg-${now}`,
         role: 'agent',
-        content: `Found ${matchedJobs.length} roles matching your criteria.`,
+        content: hasAttachment
+          ? `Extracted ${dto.file?.name || 'your CV'}, updated your CV Studio profile cleanly, and matched ${matchedJobs.length} relevant opening.`
+          : `Found ${matchedJobs.length} roles matching your criteria.`,
         timestamp: now,
-        steps: [
-          {
-            id: `step-1-${now}`,
-            label: 'Parsed search criteria and preferences',
-            status: 'completed',
-            timestamp: now - 300,
-          },
-          {
-            id: `step-2-${now}`,
-            label: `Matched ${matchedJobs.length} verified role listings`,
-            status: 'completed',
-            timestamp: now,
-          },
-        ],
+        steps,
         jobs: matchedJobs,
         suggestedPrompts: [
           `Search more ${matchedJobs[0]?.workplaceType || 'Remote'} roles like ${matchedJobs[0]?.title || 'this'}`,
@@ -155,16 +188,32 @@ export const hunterService = {
       if (!MOCK_SESSION_MESSAGES[targetSessionId]) {
         MOCK_SESSION_MESSAGES[targetSessionId] = [createWelcomeMessage()];
       }
-      if (trimmedPrompt) {
+      const displayPrompt = hasAttachment
+        ? `[Attached PDF: ${dto.file?.name}]\n${trimmedPrompt || 'Import my attached CV into CV Studio'}`
+        : trimmedPrompt;
+      if (displayPrompt) {
         MOCK_SESSION_MESSAGES[targetSessionId].push({
           id: `msg-user-${now}`,
           role: 'user',
-          content: trimmedPrompt,
+          content: displayPrompt,
           timestamp: now - 1,
         });
       }
       MOCK_SESSION_MESSAGES[targetSessionId].push(agentReply);
       return { success: true, status: 200, data: { message: agentReply } };
+    }
+
+    if (dto.file) {
+      const formData = await buildHunterFormData(dto, true);
+      const res = await apiClient.postForm<Record<string, unknown>>(
+        '/api/v1/hunter/prompt',
+        formData,
+        { timeoutMs: 60000 }
+      );
+      return {
+        ...res,
+        data: mapApiHunterExecutionOutcome(res.data ?? {}),
+      };
     }
 
     const res = await apiClient.post<Record<string, unknown>, Record<string, unknown>>(
@@ -226,21 +275,26 @@ export const hunterService = {
         : undefined;
 
     try {
+      const isMultipart = Boolean(dto.file);
       const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
         Accept: 'text/event-stream',
+        ...(isMultipart ? {} : { 'Content-Type': 'application/json' }),
       };
       if (token) {
         headers.Authorization = `Bearer ${token}`;
       }
 
+      const body = isMultipart
+        ? await buildHunterFormData(dto, false)
+        : JSON.stringify({
+            prompt: dto.prompt.trim(),
+            idempotency_key: dto.idempotencyKey?.trim() || undefined,
+          });
+
       const response = await expoFetch(url, {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          prompt: dto.prompt.trim(),
-          idempotency_key: dto.idempotencyKey?.trim() || undefined,
-        }),
+        body,
         signal: controller?.signal,
       });
 
@@ -328,3 +382,34 @@ export const hunterService = {
     return apiClient.delete<void>(`/api/v1/hunter/sessions/${sessionId}/messages`);
   },
 };
+
+async function buildHunterFormData(dto: SendPromptDto, includeSessionId: boolean): Promise<FormData> {
+  const formData = new FormData();
+  const promptText = dto.prompt.trim();
+  if (promptText) {
+    formData.append('prompt', promptText);
+  }
+  if (includeSessionId && dto.sessionId) {
+    const { toNumericApiId } = await import('@/services/api/api-utils');
+    const numId = toNumericApiId(dto.sessionId);
+    if (numId > 0) {
+      formData.append('session_id', String(numId));
+    }
+  }
+  if (dto.idempotencyKey?.trim()) {
+    formData.append('idempotency_key', dto.idempotencyKey.trim());
+  }
+  if (dto.file) {
+    if (Platform.OS === 'web' && dto.file.file) {
+      formData.append('file', dto.file.file, dto.file.name);
+    } else if (Platform.OS === 'web') {
+      const fetched = await fetch(dto.file.uri);
+      const blob = await fetched.blob();
+      formData.append('file', blob, dto.file.name);
+    } else {
+      const nativeFile = new ExpoFile(dto.file.uri);
+      formData.append('file', nativeFile as unknown as Blob);
+    }
+  }
+  return formData;
+}

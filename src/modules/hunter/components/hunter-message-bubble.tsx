@@ -1,7 +1,9 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Bot } from 'lucide-react-native';
+import { ArrowUpRight, Bot, CheckCircle2, FileText } from 'lucide-react-native';
+import { extractCvUpdateFromSteps } from '../hunter.mapper';
 import { HunterMessage } from '../hunter.types';
 import { Job } from '@/modules/vacancies/vacancies.types';
 import { HunterStatusTicker } from './hunter-status-ticker';
@@ -15,12 +17,30 @@ interface HunterMessageBubbleProps {
   onSelectPrompt?: (prompt: string) => void;
 }
 
+function splitAttachedPdfPrefix(content: string): {
+  attachedPdfName: string | null;
+  bodyText: string;
+} {
+  const match = content.match(/^\[Attached PDF:\s*([^\]]+)\](?:\r?\n)?([\s\S]*)$/);
+  if (!match) {
+    return { attachedPdfName: null, bodyText: content };
+  }
+  return {
+    attachedPdfName: match[1].trim() || 'resume.pdf',
+    bodyText: match[2].trim(),
+  };
+}
+
 export function HunterMessageBubble({
   message,
   onSelectJob,
   onSelectPrompt,
 }: HunterMessageBubbleProps) {
   const isUser = message.role === 'user';
+  const cvUpdate = !isUser ? extractCvUpdateFromSteps(message.steps) : null;
+  const parsedUserContent = isUser
+    ? splitAttachedPdfPrefix(message.content)
+    : { attachedPdfName: null, bodyText: message.content };
 
   const formatTime = (ts: number) => {
     const d = new Date(ts);
@@ -51,19 +71,30 @@ export function HunterMessageBubble({
           isUser ? styles.bubbleWrapperUser : styles.bubbleWrapperAgent,
         ]}>
         {/* Main Text Content */}
-        {isUser || message.content.trim().length > 0 ? (
+        {isUser || parsedUserContent.bodyText.trim().length > 0 ? (
           <View
             style={[
               styles.bubbleCard,
               isUser ? styles.bubbleCardUser : styles.bubbleCardAgent,
             ]}>
-            <Body
-              style={[
-                styles.messageText,
-                isUser ? styles.messageTextUser : styles.messageTextAgent,
-              ]}>
-              {message.content}
-            </Body>
+            {isUser && parsedUserContent.attachedPdfName ? (
+              <View style={styles.userAttachmentPill}>
+                <FileText size={13} color="#B8F23E" />
+                <Label style={styles.userAttachmentName} numberOfLines={1}>
+                  {parsedUserContent.attachedPdfName}
+                </Label>
+              </View>
+            ) : null}
+
+            {parsedUserContent.bodyText.trim().length > 0 ? (
+              <Body
+                style={[
+                  styles.messageText,
+                  isUser ? styles.messageTextUser : styles.messageTextAgent,
+                ]}>
+                {parsedUserContent.bodyText}
+              </Body>
+            ) : null}
 
             {/* Timestamp Indicator */}
             <Label
@@ -80,6 +111,52 @@ export function HunterMessageBubble({
         {!isUser && message.steps && message.steps.length > 0 ? (
           <View style={styles.attachmentContainer}>
             <HunterStatusTicker steps={message.steps} isHunting={Boolean(message.isStreaming)} />
+          </View>
+        ) : null}
+
+        {/* Quiet CV Studio Update Summary Card */}
+        {cvUpdate ? (
+          <View style={styles.cvUpdateCard}>
+            <View style={styles.cvUpdateTopRow}>
+              <View style={styles.cvUpdateTitleRow}>
+                <View style={styles.cvUpdateBadge}>
+                  <CheckCircle2 size={14} color="#2F4F00" />
+                </View>
+                <Body style={styles.cvUpdateTitle}>CV Studio Updated</Body>
+              </View>
+              <Label style={styles.cvUpdateModePill}>
+                {cvUpdate.mode === 'replace' ? 'REPLACED' : 'MERGED'}
+              </Label>
+            </View>
+
+            {cvUpdate.summaryItems.length > 0 ? (
+              <View style={styles.cvUpdateSummaryWrap}>
+                {cvUpdate.summaryItems.map((item) => (
+                  <Label key={item} style={styles.cvUpdateSummaryChip}>
+                    {item}
+                  </Label>
+                ))}
+              </View>
+            ) : null}
+
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                router.push('/cv' as any);
+              }}
+              style={(state) => [
+                styles.cvStudioLinkBtn,
+                state.pressed && styles.promptPillPressed,
+                Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                  ? styles.webFocusRing
+                  : null,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Open CV Studio"
+            >
+              <Label style={styles.cvStudioLinkText}>Open CV Studio</Label>
+              <ArrowUpRight size={14} color="#121212" />
+            </Pressable>
           </View>
         ) : null}
 
@@ -180,6 +257,23 @@ const styles = StyleSheet.create({
   messageTextUser: {
     color: '#FFFFFF',
   },
+  userAttachmentPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginBottom: 6,
+    alignSelf: 'flex-start',
+  },
+  userAttachmentName: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#EFFCD3',
+    maxWidth: 200,
+  },
   messageTextAgent: {
     color: '#121212',
   },
@@ -236,4 +330,79 @@ const styles = StyleSheet.create({
     outlineColor: '#121212',
     outlineOffset: 2,
   } as any,
+  cvUpdateCard: {
+    ...SurfacePresets.cardStatic,
+    width: '100%',
+    marginTop: 6,
+    borderRadius: Radius.md,
+    padding: 12,
+    gap: 8,
+  },
+  cvUpdateTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  cvUpdateTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  cvUpdateBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: Radius.full,
+    backgroundColor: '#EFFCD3',
+    borderWidth: 1,
+    borderColor: '#B8F23E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cvUpdateTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  cvUpdateModePill: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    color: '#2F4F00',
+    backgroundColor: '#EFFCD3',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
+  cvUpdateSummaryWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  cvUpdateSummaryChip: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#343830',
+    backgroundColor: '#F4F6F0',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  cvStudioLinkBtn: {
+    ...ControlPresets.secondaryOutline,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  cvStudioLinkText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
+  },
 });
