@@ -17,10 +17,6 @@ import {
 const LINE_HEIGHT = 18;
 const MIN_HEIGHT = 44;
 const MAX_HEIGHT = 176;
-const ATTACHMENT_PROMPTS = [
-  "Import into CV Studio",
-  "Update CV & find matching jobs",
-];
 
 interface HunterInputBarProps {
   value: string;
@@ -58,7 +54,6 @@ export function HunterInputBar({
   const [inputHeight, setInputHeight] = useState(MIN_HEIGHT);
   const isMultiline = inputHeight > MIN_HEIGHT + 4;
   const canSend = (value.trim().length > 0 || Boolean(attachment)) && !isHunting;
-  const activePrompts = attachment ? ATTACHMENT_PROMPTS : (suggestedPrompts ?? []);
   const inputRef = useRef<any>(null);
 
   const handleSend = async () => {
@@ -97,13 +92,13 @@ export function HunterInputBar({
 
   return (
     <View style={styles.outerContainer}>
-      {activePrompts.length > 0 && !isHunting ? (
+      {!attachment && suggestedPrompts && suggestedPrompts.length > 0 && !isHunting ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.promptsScrollContent}
         >
-          {activePrompts.map((prompt) => (
+          {suggestedPrompts.map((prompt) => (
             <Pressable
               key={prompt}
               onPress={() => handlePromptPress(prompt)}
@@ -198,11 +193,7 @@ export function HunterInputBar({
           }}
           onContentSizeChange={handleContentSizeChange}
           onKeyPress={handleKeyPress}
-          placeholder={
-            isHunting
-              ? "Scouting opportunities..."
-              : "Ask Hunter or attach your CV (PDF)..."
-          }
+          placeholder={isHunting ? "Hunting..." : "Ask Hunter..."}
           placeholderTextColor="#5A5D54"
           multiline
           maxLength={2000}

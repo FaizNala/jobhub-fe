@@ -45,13 +45,23 @@ function getScoreColorMeta(score: number) {
       statusColor: '#0C4A6E',
     };
   }
+  if (score >= 50) {
+    return {
+      stroke: '#92400E',
+      track: '#FEF3C7',
+      fill: '#FFFBEB',
+      textColor: '#92400E',
+      statusText: 'Moderate Fit',
+      statusColor: '#B45309',
+    };
+  }
   return {
-    stroke: '#92400E',
-    track: '#FEF3C7',
-    fill: '#FFFBEB',
-    textColor: '#92400E',
-    statusText: 'Moderate Fit',
-    statusColor: '#B45309',
+    stroke: '#6B7280',
+    track: '#E5E7EB',
+    fill: '#F9FAFB',
+    textColor: '#374151',
+    statusText: 'Low Match',
+    statusColor: '#6B7280',
   };
 }
 
@@ -220,7 +230,7 @@ export function PipelineCard({
 
       {/* Card Action Footer: Circular Match Score Wheel & Stage Action Button */}
       <View style={styles.cardFooter}>
-        {item.atsScore ? (
+        {typeof item.atsScore === 'number' ? (
           <View style={styles.matchScoreWheelGroup}>
             <CircularScoreRing score={item.atsScore} size={36} />
             <View style={styles.scoreTextGroup}>
