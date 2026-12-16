@@ -8,6 +8,12 @@ export type PipelineStage =
   | 'offered'
   | 'rejected';
 
+export interface PipelineEmailDraft {
+  to?: string;
+  subject?: string;
+  body?: string;
+}
+
 export interface PipelineItem {
   id: string;
   job: Job;
@@ -15,6 +21,7 @@ export interface PipelineItem {
   appliedDate?: string;
   nextInterviewDate?: string;
   notes: string[];
+  emailDraft?: PipelineEmailDraft;
   atsScore?: number; // 0 - 100
   updatedAt: number;
 }
@@ -91,4 +98,10 @@ export interface UpdatePipelineStageDto {
 
 export interface AddPipelineNoteDto {
   note: string;
+}
+
+export interface UpdatePipelineDraftDto {
+  to?: string;
+  subject?: string;
+  body?: string;
 }

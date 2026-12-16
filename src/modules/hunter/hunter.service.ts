@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { File as ExpoFile } from 'expo-file-system';
 import { apiClient, ApiRequestError, formatNetworkError, isAbortError } from '@/services/api/api-client';
+import { toNumericApiId } from '@/services/api/api-utils';
 import { ApiResponse } from '@/services/api/api.types';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
 import {
@@ -286,10 +287,7 @@ export const hunterService = {
 
       const body = isMultipart
         ? await buildHunterFormData(dto, false)
-        : JSON.stringify({
-            prompt: dto.prompt.trim(),
-            idempotency_key: dto.idempotencyKey?.trim() || undefined,
-          });
+        : JSON.stringify(mapSendPromptDtoToPayload({ ...dto, sessionId: undefined }));
 
       const response = await expoFetch(url, {
         method: 'POST',
@@ -390,10 +388,21 @@ async function buildHunterFormData(dto: SendPromptDto, includeSessionId: boolean
     formData.append('prompt', promptText);
   }
   if (includeSessionId && dto.sessionId) {
-    const { toNumericApiId } = await import('@/services/api/api-utils');
     const numId = toNumericApiId(dto.sessionId);
     if (numId > 0) {
       formData.append('session_id', String(numId));
+    }
+  }
+  if (dto.pipelineItemId) {
+    const numPipe = toNumericApiId(dto.pipelineItemId);
+    if (numPipe > 0) {
+      formData.append('pipeline_item_id', String(numPipe));
+    }
+  }
+  if (dto.vacancyId) {
+    const numVac = toNumericApiId(dto.vacancyId);
+    if (numVac > 0) {
+      formData.append('vacancy_id', String(numVac));
     }
   }
   if (dto.idempotencyKey?.trim()) {

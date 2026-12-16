@@ -8,10 +8,13 @@ import {
 } from '@/services/api/api-utils';
 import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
 import { mapApiVacancyToJob } from '@/modules/vacancies/vacancies.mapper';
+import type { PipelineEmailDraft } from '@/modules/pipeline/pipeline.types';
 import type {
   HunterCvUpdateMeta,
   HunterExecutionOutcome,
   HunterMessage,
+  HunterMutatedDomain,
+  HunterPipelineUpdateMeta,
   HunterRole,
   HunterSession,
   HunterStatusStep,
@@ -102,6 +105,63 @@ export function extractCvUpdateFromSteps(steps?: HunterStatusStep[]): HunterCvUp
   return null;
 }
 
+export function isPreferencesOnlyCvUpdate(meta: HunterCvUpdateMeta): boolean {
+  return (
+    meta.summaryItems.length > 0 &&
+    meta.summaryItems.every((item) => item.toLowerCase().includes('preference'))
+  );
+}
+
+function mapStepEmailDraft(raw: unknown): PipelineEmailDraft | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const to = typeof r.to === 'string' ? r.to.trim() : '';
+  const subject = typeof r.subject === 'string' ? r.subject.trim() : '';
+  const body = typeof r.body === 'string' ? r.body.trim() : '';
+  if (!to && !subject && !body) return undefined;
+  return {
+    ...(to ? { to } : {}),
+    ...(subject ? { subject } : {}),
+    ...(body ? { body } : {}),
+  };
+}
+
+export function extractPipelineUpdatesFromSteps(
+  steps?: HunterStatusStep[]
+): HunterPipelineUpdateMeta[] {
+  if (!steps || steps.length === 0) return [];
+  const results: HunterPipelineUpdateMeta[] = [];
+
+  for (const step of steps) {
+    const meta = step?.meta;
+    if (!meta || meta.type !== 'pipeline_updated') continue;
+
+    const rawItems = Array.isArray(meta.summary_items)
+      ? meta.summary_items
+      : Array.isArray(meta.summaryItems)
+        ? meta.summaryItems
+        : [];
+    const summaryItems = rawItems.filter(
+      (item): item is string => typeof item === 'string' && item.trim().length > 0
+    );
+    const emailDraft = mapStepEmailDraft(meta.email_draft ?? meta.emailDraft);
+
+    results.push({
+      type: 'pipeline_updated',
+      action: meta.action === 'added' ? 'added' : 'updated',
+      pipelineItemId: String(meta.pipeline_item_id ?? meta.pipelineItemId ?? ''),
+      vacancyId: String(meta.vacancy_id ?? meta.vacancyId ?? ''),
+      title: typeof meta.title === 'string' ? meta.title : undefined,
+      company: typeof meta.company === 'string' ? meta.company : undefined,
+      stage: typeof meta.stage === 'string' ? meta.stage : 'shortlisted',
+      summaryItems,
+      ...(emailDraft ? { emailDraft } : {}),
+    });
+  }
+
+  return results;
+}
+
 export function mapApiHunterMessage(raw: ApiHunterMessage): HunterMessage {
   const rawSteps = Array.isArray(raw.steps) ? raw.steps : [];
   const rawJobs = Array.isArray(raw.jobs) ? raw.jobs : [];
@@ -144,11 +204,17 @@ export function mapApiHunterExecutionOutcome(
     wallet: raw.wallet,
   });
 
+  const rawMutated = Array.isArray(raw.mutated) ? raw.mutated : [];
+  const mutated = rawMutated.filter(
+    (d): d is HunterMutatedDomain => d === 'cv' || d === 'pipeline'
+  );
+
   return {
     message: mapApiHunterMessage(msgRaw),
     session: raw.session ? mapApiHunterSession(raw.session as ApiHunterSession) : undefined,
     subscription: snapshot.subscription,
     wallet: snapshot.wallet,
+    ...(mutated.length > 0 ? { mutated } : {}),
   };
 }
 
@@ -164,6 +230,18 @@ export function mapSendPromptDtoToPayload(dto: SendPromptDto): Record<string, un
   }
   if (dto.idempotencyKey?.trim()) {
     payload.idempotency_key = dto.idempotencyKey.trim();
+  }
+  if (dto.pipelineItemId) {
+    const numPipe = toNumericApiId(dto.pipelineItemId);
+    if (numPipe > 0) {
+      payload.pipeline_item_id = numPipe;
+    }
+  }
+  if (dto.vacancyId) {
+    const numVac = toNumericApiId(dto.vacancyId);
+    if (numVac > 0) {
+      payload.vacancy_id = numVac;
+    }
   }
   return payload;
 }

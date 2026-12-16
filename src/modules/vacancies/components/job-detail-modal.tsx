@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from 'react-native-reanimated';
-import { ArrowLeft, Bookmark, ExternalLink, MapPin } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { ArrowLeft, Bookmark, Bot, ExternalLink, MapPin } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
 import { Colors, Radius } from '@/constants/theme';
@@ -76,6 +77,18 @@ export function JobDetailModal({
     }
   };
 
+  const handleAskHunter = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    const contextLabel = `${job.title} @ ${job.company}`;
+    onClose();
+    router.push({
+      pathname: '/agent' as any,
+      params: existingItem
+        ? { pipelineItemId: existingItem.id, contextLabel }
+        : { vacancyId: job.id, contextLabel },
+    });
+  };
+
   return (
     <Modal
       visible={visible}
@@ -102,26 +115,44 @@ export function JobDetailModal({
               <Label style={styles.navText}>Back</Label>
             </Pressable>
 
-            {/* Bookmark Action */}
-            <Pressable
-              onPress={handleToggleSave}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={isSaved ? 'Remove from shortlist' : 'Save to shortlist'}
-              style={state => [
-                styles.saveButton,
-                isSaved && styles.savedActive,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
-              ]}>
-              <Bookmark
-                size={18}
-                color={isSaved ? '#121212' : '#5A5D54'}
-                fill={isSaved ? '#B8F23E' : 'transparent'}
-              />
-            </Pressable>
+            {/* Hunter + Bookmark Actions */}
+            <View style={styles.navActions}>
+              <Pressable
+                onPress={handleAskHunter}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={`Ask Hunter AI about ${job.title} at ${job.company}`}
+                style={state => [
+                  styles.askHunterNavBtn,
+                  state.pressed && styles.pressedFade,
+                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                    ? styles.webFocusRing
+                    : null,
+                ]}>
+                <Bot size={15} color="#121212" />
+                <Label style={styles.askHunterNavText}>Ask Hunter</Label>
+              </Pressable>
+
+              <Pressable
+                onPress={handleToggleSave}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={isSaved ? 'Remove from shortlist' : 'Save to shortlist'}
+                style={state => [
+                  styles.saveButton,
+                  isSaved && styles.savedActive,
+                  state.pressed && styles.pressedFade,
+                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                    ? styles.webFocusRing
+                    : null,
+                ]}>
+                <Bookmark
+                  size={18}
+                  color={isSaved ? '#121212' : '#5A5D54'}
+                  fill={isSaved ? '#B8F23E' : 'transparent'}
+                />
+              </Pressable>
+            </View>
           </View>
 
           <ScrollView
@@ -287,6 +318,28 @@ const styles = StyleSheet.create({
   },
   navText: {
     fontSize: 14,
+    color: '#121212',
+  },
+  navActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  askHunterNavBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#EFF3E8',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  askHunterNavText: {
+    fontSize: 12,
+    fontWeight: '700',
     color: '#121212',
   },
   saveButton: {

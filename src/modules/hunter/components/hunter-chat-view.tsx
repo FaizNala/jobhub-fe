@@ -12,11 +12,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as DocumentPicker from 'expo-document-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { AlertCircle, PanelLeft, SquarePen, X } from 'lucide-react-native';
 import { useHunterChat } from '../hunter.hooks';
-import type { HunterAttachment } from '../hunter.types';
+import type { HunterAttachment, HunterFocusContext } from '../hunter.types';
 import { Job, JobDetailModal } from '@/modules/vacancies';
 import { HunterMessageBubble } from './hunter-message-bubble';
 import { HunterInputBar } from './hunter-input-bar';
@@ -45,13 +45,38 @@ export function HunterChatView() {
     deleteSession,
   } = useHunterChat();
 
+  const searchParams = useLocalSearchParams<{
+    pipelineItemId?: string;
+    vacancyId?: string;
+    contextLabel?: string;
+  }>();
   const [inputText, setInputText] = useState('');
   const [attachedFile, setAttachedFile] = useState<HunterAttachment | null>(null);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [dismissedContextKey, setDismissedContextKey] = useState('');
   const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const scrollViewRef = useRef<any>(null);
+
+  const paramPipelineId =
+    typeof searchParams.pipelineItemId === 'string' ? searchParams.pipelineItemId.trim() : '';
+  const paramVacancyId =
+    typeof searchParams.vacancyId === 'string' ? searchParams.vacancyId.trim() : '';
+  const paramLabel =
+    typeof searchParams.contextLabel === 'string' ? searchParams.contextLabel.trim() : '';
+  const rawContextKey =
+    paramPipelineId || paramVacancyId ? `${paramPipelineId}|${paramVacancyId}|${paramLabel}` : '';
+  const focusContext: HunterFocusContext | null =
+    rawContextKey && dismissedContextKey !== rawContextKey
+      ? {
+          pipelineItemId: paramPipelineId || undefined,
+          vacancyId: paramVacancyId || undefined,
+          label:
+            paramLabel ||
+            (paramPipelineId ? `Tracked Role #${paramPipelineId}` : `Role #${paramVacancyId}`),
+        }
+      : null;
 
   // Match FloatingDock geometry + 8px breathing room above dock
   const dockClearance = useDockClearance(8);
@@ -114,7 +139,7 @@ export function HunterChatView() {
     const fileToSend = attachedFile;
     setAttachmentError(null);
     setAttachedFile(null);
-    const ok = await sendMessage(text, fileToSend ?? undefined);
+    const ok = await sendMessage(text, fileToSend ?? undefined, focusContext);
     if (!ok && fileToSend) {
       setAttachedFile(fileToSend);
     }
@@ -129,6 +154,7 @@ export function HunterChatView() {
     setInputText('');
     setAttachedFile(null);
     setAttachmentError(null);
+    setDismissedContextKey(rawContextKey);
     clearError();
   };
 
@@ -304,6 +330,8 @@ export function HunterChatView() {
               setAttachmentError(null);
             }}
             attachmentError={attachmentError}
+            focusContext={focusContext}
+            onClearFocusContext={() => setDismissedContextKey(rawContextKey)}
           />
         </View>
       </KeyboardAvoidingView>

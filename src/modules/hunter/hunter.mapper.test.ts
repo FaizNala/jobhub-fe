@@ -2,7 +2,9 @@ import { describe, expect, it } from 'bun:test';
 import { ApiRequestError } from '@/services/api/api-utils';
 import {
   extractCvUpdateFromSteps,
+  extractPipelineUpdatesFromSteps,
   formatHunterErrorMessage,
+  isPreferencesOnlyCvUpdate,
   mapApiHunterExecutionOutcome,
   mapApiHunterSession,
   mapSendPromptDtoToPayload,
@@ -130,5 +132,106 @@ describe('hunter.mapper', () => {
       headline: 'Senior Go Engineer',
       summaryItems: ['Updated Headline', '+2 Experiences', '+5 Skills'],
     });
+  });
+
+  it('extracts pipeline_updated steps, mutated domains, and focus context IDs', () => {
+    const outcome = mapApiHunterExecutionOutcome({
+      mutated: ['cv', 'pipeline'],
+      message: {
+        id: 95,
+        role: 'agent',
+        content: 'Updated Xendit in Tracker and saved email draft.',
+        steps: [
+          {
+            id: 'step-tracker-update-15',
+            label: 'Updated Application Tracker entry',
+            status: 'completed',
+            timestamp: 1700000200,
+            meta: {
+              type: 'pipeline_updated',
+              action: 'updated',
+              pipeline_item_id: 15,
+              vacancy_id: 7,
+              title: 'Backend Go Engineer',
+              company: 'Xendit',
+              stage: 'interviewing',
+              summary_items: ['Stage: interviewing', 'Saved Email Draft'],
+              email_draft: {
+                to: 'talent@xendit.co',
+                subject: 'Confirming Interview',
+                body: 'Looking forward to Thursday.',
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    expect(outcome.mutated).toEqual(['cv', 'pipeline']);
+    expect(extractPipelineUpdatesFromSteps(outcome.message.steps)).toEqual([
+      {
+        type: 'pipeline_updated',
+        action: 'updated',
+        pipelineItemId: '15',
+        vacancyId: '7',
+        title: 'Backend Go Engineer',
+        company: 'Xendit',
+        stage: 'interviewing',
+        summaryItems: ['Stage: interviewing', 'Saved Email Draft'],
+        emailDraft: {
+          to: 'talent@xendit.co',
+          subject: 'Confirming Interview',
+          body: 'Looking forward to Thursday.',
+        },
+      },
+    ]);
+
+    expect(
+      mapSendPromptDtoToPayload({
+        sessionId: '14',
+        prompt: 'Draft follow-up email',
+        pipelineItemId: '15',
+        vacancyId: '7',
+      })
+    ).toEqual({
+      session_id: 14,
+      prompt: 'Draft follow-up email',
+      pipeline_item_id: 15,
+      vacancy_id: 7,
+    });
+  });
+
+  it('detects preferences-only CV update cards accurately', () => {
+    expect(
+      isPreferencesOnlyCvUpdate({
+        type: 'cv_updated',
+        mode: 'merge',
+        summaryItems: ['Updated Preferences'],
+      })
+    ).toBe(true);
+
+    expect(
+      isPreferencesOnlyCvUpdate({
+        type: 'cv_updated',
+        mode: 'merge',
+        summaryItems: ['Updated Preferences', '+2 Skills'],
+      })
+    ).toBe(false);
+
+    expect(
+      isPreferencesOnlyCvUpdate({
+        type: 'cv_updated',
+        mode: 'merge',
+        summaryItems: ['Updated Headline'],
+      })
+    ).toBe(false);
+
+    expect(
+      isPreferencesOnlyCvUpdate({
+        type: 'cv_updated',
+        mode: 'merge',
+        summaryItems: [],
+      })
+    ).toBe(false);
   });
 });
