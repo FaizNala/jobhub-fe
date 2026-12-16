@@ -75,6 +75,8 @@ export function MatchDeckCard({
 
   const focusTags = job.tags.length > 0 ? job.tags.slice(0, 2).join(' and ') : job.employmentType;
   const stageCount = job.interviewStages?.length ?? 0;
+  const workplaceLower = job.workplaceType.toLowerCase();
+  const workplaceArticle = /^[aeiou]/.test(workplaceLower) ? 'an' : 'a';
   const hasNumericSalary = /\d/.test(job.salary);
 
   return (
@@ -123,7 +125,7 @@ export function MatchDeckCard({
           <View style={styles.bulletRow}>
             <CheckCircle2 size={13} color="#2F4F00" style={styles.bulletIcon} />
             <Body style={styles.bulletText}>
-              Focuses on {focusTags} in a {job.workplaceType.toLowerCase()} {job.employmentType.toLowerCase()} setup at {job.company}.
+              Focuses on {focusTags} in {workplaceArticle} {workplaceLower} {job.employmentType.toLowerCase()} setup at {job.company}.
             </Body>
           </View>
 

@@ -135,13 +135,13 @@ export default function RootLayout() {
               }}>
               <Stack.Protected
                 guard={!isBootReady || !hasCompletedWalkthrough}
-                redirectTo={isAuthenticated ? '/' : '/login'}>
+                redirectTo={isAuthenticated ? 'index' : 'login'}>
                 <Stack.Screen name="onboarding" />
               </Stack.Protected>
 
               <Stack.Protected
                 guard={!isBootReady || !isAuthenticated}
-                redirectTo={needsProfileSetup ? '/setup-profile' : '/'}>
+                redirectTo={needsProfileSetup ? 'setup-profile' : 'index'}>
                 <Stack.Screen name="login" />
                 <Stack.Screen name="register" />
                 <Stack.Screen name="auth" />
@@ -149,7 +149,7 @@ export default function RootLayout() {
 
               <Stack.Protected
                 guard={!isBootReady || isAuthenticated}
-                redirectTo={hasCompletedWalkthrough ? '/login' : '/onboarding'}>
+                redirectTo={hasCompletedWalkthrough ? 'login' : 'onboarding'}>
                 <Stack.Screen name="index" />
                 <Stack.Screen name="jobs" />
                 <Stack.Screen name="agent" />
@@ -161,7 +161,7 @@ export default function RootLayout() {
                 <Stack.Screen name="setup-profile" />
               </Stack.Protected>
             </Stack>
-            {!isExcludedFromDock && <FloatingDock />}
+            {!isExcludedFromDock && isBootReady && isAuthenticated && <FloatingDock />}
             <NetworkErrorModal />
 
             {/* Minimalist Splash Screen with Zero-Flicker Gatekeeper */}

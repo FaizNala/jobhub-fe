@@ -147,4 +147,22 @@ describe('vacancies.mapper', () => {
     });
     expect(unknownCat.category).toBe('general');
   });
+
+  it('sanitizes non-numeric perks copy in salary display to Competitive', () => {
+    const perksSalaryJob = mapApiVacancyToJob({
+      id: 203,
+      title: 'Project Lead (Data Centre)',
+      company: 'Cushman & Wakefield',
+      salary: 'Corporate perks, wellness & growth opportunities.',
+    });
+    expect(perksSalaryJob.salary).toBe('Competitive');
+
+    const numericSalaryJob = mapApiVacancyToJob({
+      id: 204,
+      title: 'Backend Engineer',
+      company: 'TechCo',
+      salary: 'Rp 10jt + Bonus',
+    });
+    expect(numericSalaryJob.salary).toBe('Rp 10jt + Bonus');
+  });
 });

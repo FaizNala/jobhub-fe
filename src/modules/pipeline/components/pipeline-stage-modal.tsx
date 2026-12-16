@@ -21,6 +21,12 @@ interface PipelineStageModalProps {
   onClose: () => void;
   onUpdateStage: (id: string, stage: PipelineStage) => Promise<unknown> | void;
   onAddNote: (id: string, note: string) => Promise<unknown> | void;
+  onSaveProgress?: (
+    id: string,
+    currentStage: PipelineStage,
+    nextStage: PipelineStage,
+    note?: string,
+  ) => Promise<unknown> | void;
   onRemove?: (id: string) => Promise<unknown> | void;
 }
 
@@ -48,6 +54,7 @@ function PipelineStageModalBody({
   onClose,
   onUpdateStage,
   onAddNote,
+  onSaveProgress,
   onRemove,
 }: PipelineStageModalProps) {
   const insets = useSafeAreaInsets();
@@ -56,6 +63,7 @@ function PipelineStageModalBody({
     item?.stage ?? 'shortlisted'
   );
   const [noteText, setNoteText] = useState('');
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;
@@ -74,11 +82,16 @@ function PipelineStageModalBody({
   const handleSave = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     try {
-      if (selectedStage !== item.stage) {
-        await onUpdateStage(item.id, selectedStage);
-      }
-      if (noteText.trim()) {
-        await onAddNote(item.id, noteText.trim());
+      const trimmedNote = noteText.trim();
+      if (onSaveProgress) {
+        await onSaveProgress(item.id, item.stage, selectedStage, trimmedNote || undefined);
+      } else {
+        if (selectedStage !== item.stage) {
+          await onUpdateStage(item.id, selectedStage);
+        }
+        if (trimmedNote) {
+          await onAddNote(item.id, trimmedNote);
+        }
       }
     } finally {
       onClose();
@@ -86,6 +99,11 @@ function PipelineStageModalBody({
   };
 
   const handleRemove = () => {
+    if (!confirmingRemove) {
+      Haptics.selectionAsync().catch(() => {});
+      setConfirmingRemove(true);
+      return;
+    }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     if (onRemove) {
       onRemove(item.id);
@@ -218,6 +236,7 @@ function PipelineStageModalBody({
                   onPress={handleRemove}
                   style={state => [
                     styles.removeButton,
+                    confirmingRemove && styles.removeButtonConfirming,
                     state.pressed && styles.removeButtonPressed,
                     Platform.OS === 'web' && (state as { focused?: boolean }).focused
                       ? styles.webFocusRing
@@ -225,9 +244,15 @@ function PipelineStageModalBody({
                     Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel="Remove role from application tracker">
+                  accessibilityLabel={
+                    confirmingRemove
+                      ? 'Confirm removal from application tracker'
+                      : 'Remove role from application tracker'
+                  }>
                   <Trash2 size={14} color="#991B1B" />
-                  <Label style={styles.removeButtonText}>REMOVE FROM TRACKER</Label>
+                  <Label style={styles.removeButtonText}>
+                    {confirmingRemove ? 'TAP AGAIN TO REMOVE' : 'REMOVE FROM TRACKER'}
+                  </Label>
                 </Pressable>
               ) : null}
             </View>
@@ -385,6 +410,11 @@ const styles = StyleSheet.create({
   },
   removeButtonPressed: {
     backgroundColor: '#FEE2E2',
+  },
+  removeButtonConfirming: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
   },
   removeButtonText: {
     fontSize: 11,
