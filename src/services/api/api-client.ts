@@ -87,10 +87,13 @@ class ApiGatewayClient {
     return url.toString();
   }
 
-  private getHeaders(customHeaders?: Record<string, string>): Record<string, string> {
+  private getHeaders(
+    customHeaders?: Record<string, string>,
+    isFormData = false
+  ): Record<string, string> {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
       Accept: 'application/json',
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...customHeaders,
     };
 
@@ -109,6 +112,7 @@ class ApiGatewayClient {
   ): Promise<ApiResponse<T>> {
     const url = this.buildUrl(endpoint, options?.params);
     const timeoutMs = options?.timeoutMs ?? 15000;
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
     const externalSignal = options?.signal;
     const onExternalAbort = () => controller?.abort(externalSignal?.reason);
@@ -133,8 +137,8 @@ class ApiGatewayClient {
     try {
       const response = await expoFetch(url, {
         method,
-        headers: this.getHeaders(options?.headers),
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        headers: this.getHeaders(options?.headers, isFormData),
+        body: isFormData ? (body as FormData) : body !== undefined ? JSON.stringify(body) : undefined,
         signal: controller?.signal,
       });
 
@@ -165,6 +169,14 @@ class ApiGatewayClient {
     options?: RequestOptions
   ): Promise<ApiResponse<T>> {
     return this.request<T>('POST', endpoint, body, options);
+  }
+
+  public postForm<T>(
+    endpoint: string,
+    formData: FormData,
+    options?: RequestOptions
+  ): Promise<ApiResponse<T>> {
+    return this.request<T>('POST', endpoint, formData, options);
   }
 
   public put<T, B = unknown>(

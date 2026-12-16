@@ -5,11 +5,28 @@ export type HunterRole = 'user' | 'agent' | 'system';
 
 export type StepStatus = 'pending' | 'running' | 'completed' | 'failed';
 
+export interface HunterAttachment {
+  uri: string;
+  name: string;
+  mimeType?: string;
+  size?: number;
+  file?: File;
+}
+
+export interface HunterCvUpdateMeta {
+  type: 'cv_updated';
+  mode: 'merge' | 'replace';
+  fullName?: string;
+  headline?: string;
+  summaryItems: string[];
+}
+
 export interface HunterStatusStep {
   id: string;
   label: string;
   status: StepStatus;
   timestamp: number;
+  meta?: Record<string, unknown>;
 }
 
 export interface HunterMessage {
@@ -36,6 +53,7 @@ export interface SendPromptDto {
   prompt: string;
   sessionId?: string;
   idempotencyKey?: string;
+  file?: HunterAttachment;
   filters?: {
     location?: string;
     role?: string;

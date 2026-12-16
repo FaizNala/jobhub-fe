@@ -11,10 +11,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { AlertCircle, PanelLeft, SquarePen, X } from 'lucide-react-native';
 import { useHunterChat } from '../hunter.hooks';
+import type { HunterAttachment } from '../hunter.types';
 import { Job, JobDetailModal } from '@/modules/vacancies';
 import { HunterMessageBubble } from './hunter-message-bubble';
 import { HunterInputBar } from './hunter-input-bar';
@@ -44,6 +46,8 @@ export function HunterChatView() {
   } = useHunterChat();
 
   const [inputText, setInputText] = useState('');
+  const [attachedFile, setAttachedFile] = useState<HunterAttachment | null>(null);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [activeJob, setActiveJob] = useState<Job | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
@@ -71,12 +75,54 @@ export function HunterChatView() {
     return () => clearTimeout(timer);
   }, [messages.length, isHunting]);
 
+  const handlePickAttachment = async () => {
+    if (isHunting) return;
+    setAttachmentError(null);
+    try {
+      const picked = await DocumentPicker.getDocumentAsync({
+        type: 'application/pdf',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (picked.canceled || !picked.assets || picked.assets.length === 0) {
+        return;
+      }
+      const asset = picked.assets[0];
+      if (!asset.name.toLowerCase().endsWith('.pdf')) {
+        setAttachmentError('Please choose a PDF CV file.');
+        return;
+      }
+      const byteSize = asset.size ?? asset.file?.size;
+      if (typeof byteSize === 'number' && byteSize > 5 * 1024 * 1024) {
+        setAttachmentError('PDF file exceeds the 5 MB limit.');
+        return;
+      }
+      setAttachedFile({
+        uri: asset.uri,
+        name: asset.name,
+        mimeType: asset.mimeType,
+        size: byteSize,
+        file: asset.file,
+      });
+      Haptics.selectionAsync().catch(() => {});
+    } catch {
+      setAttachmentError('Could not open document picker.');
+    }
+  };
+
   const handleSend = async (text: string): Promise<boolean> => {
-    return sendMessage(text);
+    const fileToSend = attachedFile;
+    setAttachmentError(null);
+    setAttachedFile(null);
+    const ok = await sendMessage(text, fileToSend ?? undefined);
+    if (!ok && fileToSend) {
+      setAttachedFile(fileToSend);
+    }
+    return ok;
   };
 
   const handleSelectPrompt = (prompt: string) => {
-    sendMessage(prompt);
+    void handleSend(prompt);
   };
 
   const handleOpenDrawer = () => {
@@ -243,6 +289,13 @@ export function HunterChatView() {
             isHunting={isHunting}
             suggestedPrompts={hasInlinePromptsOnLastMsg ? [] : suggestedPrompts}
             onSelectPrompt={handleSelectPrompt}
+            attachment={attachedFile}
+            onPickAttachment={handlePickAttachment}
+            onClearAttachment={() => {
+              setAttachedFile(null);
+              setAttachmentError(null);
+            }}
+            attachmentError={attachmentError}
           />
         </View>
       </KeyboardAvoidingView>
