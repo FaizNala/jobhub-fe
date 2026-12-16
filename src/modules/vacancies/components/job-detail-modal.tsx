@@ -193,6 +193,19 @@ export function JobDetailModal({
               </>
             ) : null}
 
+            {!job.description?.trim() && (!job.requirements || job.requirements.length === 0) ? (
+              <>
+                <View style={styles.sectionHeader}>
+                  <Heading style={styles.sectionTitle}>Role Details</Heading>
+                </View>
+                <View style={styles.emptyStagesCard}>
+                  <Body style={styles.emptyStagesText}>
+                    Full description and requirements were not provided by the source board. Use View original listing above for the complete posting.
+                  </Body>
+                </View>
+              </>
+            ) : null}
+
             {/* Company Interview Stages Guide Section */}
             <View style={styles.sectionHeader}>
               <Heading style={styles.sectionTitle}>Interview Stages</Heading>

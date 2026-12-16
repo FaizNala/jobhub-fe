@@ -40,6 +40,7 @@ export function InteractiveSplashScreen({
 }: Props) {
   const insets = useSafeAreaInsets();
   const prefersReducedMotion = Boolean(useReducedMotion());
+  const skipEntranceAnimation = prefersReducedMotion || Platform.OS === 'web';
   const hasFinishedRef = useRef(false);
   const isExitingRef = useRef(false);
   const [minTimeElapsed, setMinTimeElapsed] = useState(false);
@@ -57,9 +58,9 @@ export function InteractiveSplashScreen({
   });
 
   const containerOpacity = useSharedValue(1);
-  const logoScale = useSharedValue(prefersReducedMotion ? 1 : 0.94);
-  const logoOpacity = useSharedValue(prefersReducedMotion ? 1 : 0);
-  const dotScale = useSharedValue(prefersReducedMotion ? 1 : 0);
+  const logoScale = useSharedValue(skipEntranceAnimation ? 1 : 0.94);
+  const logoOpacity = useSharedValue(skipEntranceAnimation ? 1 : 0);
+  const dotScale = useSharedValue(skipEntranceAnimation ? 1 : 0);
 
   const handleComplete = useCallback(() => {
     if (hasFinishedRef.current) return;
@@ -98,7 +99,7 @@ export function InteractiveSplashScreen({
   }, [triggerExit]);
 
   useEffect(() => {
-    if (prefersReducedMotion) {
+    if (skipEntranceAnimation) {
       logoOpacity.set(1);
       logoScale.set(1);
       dotScale.set(1);
@@ -115,7 +116,7 @@ export function InteractiveSplashScreen({
     return () => {
       clearTimeout(dotTimer);
     };
-  }, [dotScale, logoOpacity, logoScale, prefersReducedMotion]);
+  }, [dotScale, logoOpacity, logoScale, skipEntranceAnimation]);
 
   useEffect(() => {
     const exitTimer = setTimeout(() => {

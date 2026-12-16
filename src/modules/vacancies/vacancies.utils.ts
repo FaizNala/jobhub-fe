@@ -1,10 +1,41 @@
 import { CandidateProfile } from '@/modules/cv-studio/cv.types';
 import { Job } from './vacancies.types';
 
+const ATS_STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'years', 'year',
+  'experience', 'using', 'strong', 'good', 'ability',
+  'skills', 'skill', 'dan', 'yang', 'dengan', 'untuk',
+  'pengalaman', 'minimal', 'tahun', 'senior', 'junior',
+  'mid', 'level', 'lead', 'staff', 'in', 'of', 'to',
+]);
+
+function tokenizeAtsWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[\s,.;:/|()[\]&-]+/)
+    .filter(Boolean);
+}
+
+function collectTargetTerms(job: Job): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const add = (raw?: string) => {
+    const trimmed = (raw ?? '').trim();
+    if (!trimmed) return;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(trimmed);
+  };
+
+  for (const tag of job.tags ?? []) add(tag);
+  for (const req of job.requirements ?? []) add(req);
+  if (out.length === 0 && job.title.trim()) add(job.title);
+  return out;
+}
+
 /**
- * Computes a deterministic alignment score (0-100) between a candidate profile
- * and a job listing using skill/tag overlap, target role similarity, and work setup.
- * Returns `undefined` when no profile data is available yet.
+ * Mirrors backend `app/ats.ScoreMatch` so Home/Match Deck % stays consistent with Tracker CV Match.
  */
 export function computeJobMatchScore(
   job: Job | undefined,
@@ -12,82 +43,72 @@ export function computeJobMatchScore(
 ): number | undefined {
   if (!job || !profile) return undefined;
 
-  const profileTokens = new Set(
-    [
-      ...(profile.hardSkills ?? []),
-      ...(profile.softSkills ?? []),
-      ...(profile.skills ?? []),
-      ...(profile.preferences?.targetRoles ?? []),
-      profile.headline ?? '',
-    ]
-      .flatMap(entry => entry.toLowerCase().split(/[\s,/·()+-]+/))
-      .map(token => token.trim())
-      .filter(token => token.length >= 2),
+  const skills = profile.skills ?? [];
+  const hardSkills = profile.hardSkills ?? [];
+  const softSkills = profile.softSkills ?? [];
+  const targetRoles = profile.preferences?.targetRoles ?? [];
+  const headline = (profile.headline ?? '').trim();
+  const summary = (profile.summary ?? '').trim();
+  const experienceHighlights = (profile.experiences ?? []).flatMap(exp =>
+    (exp.highlights ?? []).filter(h => h.trim().length > 0),
   );
 
-  if (profileTokens.size === 0) return undefined;
-
-  const jobKeywords = Array.from(
-    new Set(
-      [
-        job.title,
-        ...(job.tags ?? []),
-        ...(job.requirements ?? []),
-      ]
-        .flatMap(entry => entry.toLowerCase().split(/[\s,/·()+-]+/))
-        .map(token => token.trim())
-        .filter(token => token.length >= 2),
-    ),
-  );
-
-  const matchedCount = jobKeywords.filter(kw => profileTokens.has(kw)).length;
-  const keywordRatio =
-    jobKeywords.length > 0 ? Math.min(1, matchedCount / Math.min(jobKeywords.length, 6)) : 0;
-
-  const preferredModels = profile.preferences?.workModels ?? [];
-  const workplaceMatches =
-    preferredModels.length === 0 || preferredModels.includes(job.workplaceType);
-
-  const locationAdjustment = computeLocationAlignmentBonus(job, profile);
-  const baseScore = Math.round(
-    42 + keywordRatio * 36 + (workplaceMatches ? 11 : 0) + locationAdjustment,
-  );
-  return Math.max(0, Math.min(99, baseScore));
-}
-
-function computeLocationAlignmentBonus(job: Job, profile: CandidateProfile): number {
-  const preferredLocs = [
-    ...(profile.preferences?.targetLocations ?? []),
-    profile.location ?? '',
-  ]
-    .map(item => item.trim().toLowerCase())
+  const skillEntries = [...skills, ...hardSkills, ...softSkills, ...targetRoles]
+    .map(s => s.trim().toLowerCase())
     .filter(Boolean);
 
-  if (preferredLocs.length === 0) return 6;
+  if (skillEntries.length === 0 && !headline && !summary && experienceHighlights.length === 0) {
+    return undefined;
+  }
 
-  const isFlexiblePref = preferredLocs.some(
-    loc =>
-      loc.includes('flexible') ||
-      loc.includes('worldwide') ||
-      loc.includes('anywhere') ||
-      loc.includes('global'),
+  const targetTerms = collectTargetTerms(job);
+  if (targetTerms.length === 0) {
+    return skills.length + hardSkills.length > 0 ? 75 : 50;
+  }
+
+  const corpus = [
+    headline,
+    summary,
+    ...skills,
+    ...hardSkills,
+    ...softSkills,
+    ...targetRoles,
+    ...experienceHighlights,
+  ]
+    .join(' | ')
+    .toLowerCase();
+
+  const skillTokenSets = skillEntries.map(entry =>
+    tokenizeAtsWords(entry).filter(tok => tok.length >= 2 && !ATS_STOP_WORDS.has(tok)),
   );
 
-  const jobLoc = `${job.location} ${job.countryCode ?? ''}`.toLowerCase();
-  const jobIsWorldwideRemote =
-    job.workplaceType === 'Remote' &&
-    (!job.countryCode || jobLoc.includes('worldwide') || jobLoc.includes('anywhere') || jobLoc.includes('global'));
+  let matchedCount = 0;
+  for (const term of targetTerms) {
+    const lower = term.toLowerCase();
+    if (corpus.includes(lower)) {
+      matchedCount += 1;
+      continue;
+    }
+    if (skillEntries.some(s => s.includes(lower) || lower.includes(s))) {
+      matchedCount += 1;
+      continue;
+    }
+    const termWords = tokenizeAtsWords(lower);
+    if (
+      termWords.length >= 3 &&
+      skillTokenSets.some(tokens => tokens.some(tok => termWords.includes(tok)))
+    ) {
+      matchedCount += 1;
+    }
+  }
 
-  if (jobIsWorldwideRemote) return 8;
-  if (isFlexiblePref) return job.workplaceType === 'Remote' ? 8 : 2;
+  const base = Math.round((matchedCount / targetTerms.length) * 75);
+  const profileBonus =
+    (headline ? 5 : 0) +
+    (summary.length >= 80 ? 10 : 0) +
+    (experienceHighlights.length > 0 ? 10 : 0);
 
-  const directMatch = preferredLocs.some(pref => {
-    const tokens = pref.split(/[\s,/()-]+/).filter(tok => tok.length >= 2);
-    return tokens.some(tok => jobLoc.includes(tok));
-  });
-  if (directMatch) return 10;
-
-  return job.workplaceType === 'On-Site' ? -12 : -4;
+  return Math.max(0, Math.min(100, base + profileBonus));
 }
 
 export interface DailyMatchHeroState {

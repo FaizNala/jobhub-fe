@@ -71,38 +71,45 @@ describe('computeJobMatchScore', () => {
     const scores = buildJobMatchScoreMap([sampleJob], baseProfile);
     const jobScore = scores['job-1'] ?? -1;
     expect(typeof scores['job-1']).toBe('number');
-    expect(jobScore >= 45 && jobScore <= 99).toBe(true);
+    expect(jobScore >= 0 && jobScore <= 100).toBe(true);
   });
 
-  it('prefers local/matching country and worldwide remote over foreign on-site roles', () => {
-    const jakartaProfile: CandidateProfile = {
+  it('matches multi-word requirements and stays aligned with backend ATS bonuses', () => {
+    const multiWordJob: Job = {
+      ...sampleJob,
+      id: 'id-multi',
+      title: 'Project Lead',
+      tags: ['Data Centre'],
+      requirements: ['Career development and a promote from within culture'],
+    };
+    const thinProfile: CandidateProfile = {
       ...baseProfile,
-      location: 'Jakarta, Indonesia',
-      preferences: {
-        targetRoles: ['Mobile Engineer'],
-        minCompensation: 'Rp 15jt/mo',
-        workModels: ['Hybrid', 'Remote'],
-        targetLocations: ['Jakarta, Indonesia'],
-      },
+      headline: '',
+      summary: '',
+      skills: [],
+      hardSkills: ['HTML'],
+      softSkills: [],
+      experiences: [],
+      preferences: { targetRoles: ['Finance'], minCompensation: '', workModels: ['On-Site'], targetLocations: [] },
     };
-    const jakartaHybrid: Job = {
-      ...sampleJob,
-      id: 'id-1',
-      location: 'Jakarta',
-      countryCode: 'ID',
-      workplaceType: 'Hybrid',
-    };
-    const nyOnsite: Job = {
-      ...sampleJob,
-      id: 'us-1',
-      location: 'New York, USA',
-      countryCode: 'US',
-      workplaceType: 'On-Site',
-    };
+    expect(computeJobMatchScore(multiWordJob, thinProfile)).toBe(0);
 
-    const localScore = computeJobMatchScore(jakartaHybrid, jakartaProfile) ?? 0;
-    const foreignScore = computeJobMatchScore(nyOnsite, jakartaProfile) ?? 0;
-    expect(localScore > foreignScore).toBe(true);
+    const richProfile: CandidateProfile = {
+      ...baseProfile,
+      headline: 'Senior Project Lead',
+      summary: 'Experienced project lead delivering hyperscale data centre expansion and career development programs.',
+      hardSkills: ['Data Centre'],
+      experiences: [
+        {
+          id: 'exp-1',
+          company: 'Acme',
+          role: 'Lead',
+          period: '2022 - Present',
+          highlights: ['Led data centre delivery across Indonesia'],
+        },
+      ],
+    };
+    expect(computeJobMatchScore(multiWordJob, richProfile)).toBe(63);
   });
 });
 

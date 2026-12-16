@@ -125,6 +125,13 @@ export function HunterChatView() {
     void handleSend(prompt);
   };
 
+  const resetComposer = () => {
+    setInputText('');
+    setAttachedFile(null);
+    setAttachmentError(null);
+    clearError();
+  };
+
   const handleOpenDrawer = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setIsDrawerOpen(true);
@@ -132,6 +139,7 @@ export function HunterChatView() {
 
   const handleNewChat = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    resetComposer();
     createNewSession();
   };
 
@@ -313,8 +321,14 @@ export function HunterChatView() {
         onClose={() => setIsDrawerOpen(false)}
         sessions={sessions}
         activeSessionId={activeSessionId}
-        onSelectSession={switchSession}
-        onCreateNewSession={createNewSession}
+        onSelectSession={id => {
+          resetComposer();
+          switchSession(id);
+        }}
+        onCreateNewSession={() => {
+          resetComposer();
+          createNewSession();
+        }}
         onDeleteSession={deleteSession}
       />
     </SafeAreaView>

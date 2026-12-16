@@ -43,7 +43,7 @@ export function mapApiVacancyToJob(raw: ApiVacancy): Job {
     location: data.location ?? '',
     workplaceType: pickOption(data.workplaceType, WORKPLACES, 'Remote'),
     employmentType: pickOption(data.employmentType, EMPLOYMENTS, 'Full-time'),
-    salary: data.salary ?? '',
+    salary: sanitizeSalaryDisplay(data.salary),
     category: pickOption(String(data.category ?? '').toLowerCase(), CATEGORIES, 'general'),
     tags: Array.isArray(data.tags) ? data.tags : [],
     cardVariant: pickOption(data.cardVariant, CARD_VARIANTS, 'default'),
@@ -71,6 +71,18 @@ export function mapApiVacancyToJob(raw: ApiVacancy): Job {
       : undefined,
     applyEmail: typeof data.applyEmail === 'string' && data.applyEmail.trim() ? data.applyEmail.trim() : undefined,
   };
+}
+
+function sanitizeSalaryDisplay(value: unknown): string {
+  if (typeof value !== 'string') return 'Competitive';
+  const trimmed = value.trim();
+  if (!trimmed) return 'Competitive';
+  if (/\d/.test(trimmed)) return trimmed;
+  const normalized = trimmed.toLowerCase();
+  if (normalized === 'competitive' || normalized === 'negotiable' || normalized === 'dirahasiakan' || normalized === 'undisclosed') {
+    return trimmed;
+  }
+  return 'Competitive';
 }
 
 function sanitizeHttpUrl(value: unknown): string | undefined {

@@ -21,6 +21,7 @@ import * as Haptics from 'expo-haptics';
 import { Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
 import { Job } from '../vacancies.types';
+import { useVacanciesStore } from '../vacancies.store';
 import { usePipeline } from '@/modules/pipeline';
 import { MatchDeckCard } from './match-deck-card';
 import { MatchDeckControls } from './match-deck-controls';
@@ -49,8 +50,13 @@ export function DailyMatchModal({
 }: DailyMatchModalProps) {
   const reducedMotion = useReducedMotion();
 
+  const [deckJobs, setDeckJobs] = useState<Job[]>(jobs);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [history, setHistory] = useState<{ id: string; action: 'pass' | 'track' }[]>([]);
+  const wasVisibleRef = useRef(false);
+  const markJobPassed = useVacanciesStore(s => s.markJobPassed);
+  const unmarkJobPassed = useVacanciesStore(s => s.unmarkJobPassed);
+  const clearPassedJobs = useVacanciesStore(s => s.clearPassedJobs);
   const {
     allItems: pipelineItems,
     create: createPipelineItem,
@@ -66,16 +72,27 @@ export function DailyMatchModal({
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const frontDragX = useSharedValue(0);
 
-  const currentJob = jobs[currentIndex];
-  const nextJob = jobs[currentIndex + 1];
-  const totalCount = jobs.length;
+  // Snapshot incoming jobs when opening so tracking/passing doesn't shift indices mid-session.
+  useEffect(() => {
+    if (visible && !wasVisibleRef.current) {
+      setDeckJobs(jobs);
+      setCurrentIndex(0);
+      setHistory([]);
+      setIsAnimatingExit(false);
+    }
+    wasVisibleRef.current = visible;
+  }, [jobs, visible]);
+
+  const currentJob = deckJobs[currentIndex];
+  const nextJob = deckJobs[currentIndex + 1];
+  const totalCount = deckJobs.length;
 
   const savedJobsInSession = useMemo(() => {
     const savedIds = new Set(
       history.filter(entry => entry.action === 'track').map(entry => entry.id),
     );
-    return jobs.filter(job => savedIds.has(job.id));
-  }, [history, jobs]);
+    return deckJobs.filter(job => savedIds.has(job.id));
+  }, [deckJobs, history]);
 
   const passedSessionCount = useMemo(
     () => history.filter(entry => entry.action === 'pass').length,
@@ -128,13 +145,14 @@ export function DailyMatchModal({
         showToast(`Saved ${currentJob.company} to Tracker`);
       } else {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        markJobPassed(currentJob.id);
         setHistory(prev => [...prev, { id: currentJob.id, action: 'pass' }]);
       }
 
       setCurrentIndex(prev => prev + 1);
       setIsAnimatingExit(false);
     },
-    [createPipelineItem, currentJob, showToast],
+    [createPipelineItem, currentJob, markJobPassed, showToast],
   );
 
   const handlePass = useCallback(() => {
@@ -155,16 +173,20 @@ export function DailyMatchModal({
       if (existing) {
         removePipelineItem(existing.id).catch(() => {});
       }
+    } else if (lastEntry?.action === 'pass') {
+      unmarkJobPassed(lastEntry.id);
     }
     setHistory(prev => prev.slice(0, -1));
     setCurrentIndex(prev => Math.max(0, prev - 1));
-  }, [history, isAnimatingExit, pipelineItems, removePipelineItem]);
+  }, [history, isAnimatingExit, pipelineItems, removePipelineItem, unmarkJobPassed]);
 
   const handleResetDeck = useCallback(() => {
+    clearPassedJobs();
+    setDeckJobs(jobs);
     setCurrentIndex(0);
     setHistory([]);
     setIsAnimatingExit(false);
-  }, []);
+  }, [clearPassedJobs, jobs]);
 
   const handleClose = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -247,7 +269,7 @@ export function DailyMatchModal({
             <View style={styles.topBar}>
               <View style={styles.progressTrackWrap}>
                 <View style={styles.segmentsRow} accessibilityElementsHidden>
-                  {jobs.map((job, idx) => {
+                  {deckJobs.map((job, idx) => {
                     const isReviewed = idx < currentIndex;
                     const isCurrent = idx === currentIndex;
                     return (
@@ -358,7 +380,17 @@ export function DailyMatchModal({
           <JobDetailModal
             job={activeJobDetail}
             visible={Boolean(activeJobDetail)}
-            onClose={() => setActiveJobDetail(null)}
+            onClose={() => {
+              if (
+                activeJobDetail &&
+                currentJob?.id === activeJobDetail.id &&
+                pipelineItems.some(item => item.job.id === activeJobDetail.id)
+              ) {
+                setHistory(prev => [...prev, { id: activeJobDetail.id, action: 'track' }]);
+                setCurrentIndex(prev => prev + 1);
+              }
+              setActiveJobDetail(null);
+            }}
           />
         </SafeAreaView>
       </GestureHandlerRootView>

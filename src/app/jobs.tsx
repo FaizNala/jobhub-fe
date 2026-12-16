@@ -74,6 +74,7 @@ export default function JobsScreen() {
     getAll,
     updateStage,
     addNote,
+    saveProgress,
     remove,
   } = usePipeline();
 
@@ -343,6 +344,7 @@ export default function JobsScreen() {
         onClose={() => setManagingItem(null)}
         onUpdateStage={updateStage}
         onAddNote={addNote}
+        onSaveProgress={saveProgress}
         onRemove={remove}
       />
     </SafeAreaView>

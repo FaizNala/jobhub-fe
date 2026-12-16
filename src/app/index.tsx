@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -29,6 +29,7 @@ import {
   JobDetailModal,
   MiniAppGateway,
   useJobs,
+  useVacanciesStore,
 } from '@/modules/vacancies';
 import { useAuth } from '@/modules/auth';
 
@@ -37,10 +38,12 @@ export default function HomeScreen() {
   const isWideGrid = width >= 860;
   const dockClearance = useDockClearance();
 
-  const { user } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const passedJobIds = useVacanciesStore(s => s.passedJobIds);
 
   const { jobs, activeJob, isLoading, error, setActiveJob, refresh } = useJobs('all', {
     ignoreFilters: true,
+    enabled: isAuthenticated,
   });
   const { profile, refresh: refreshProfile } = useCandidateProfile();
   const cvHealth = useCvHealth(profile);
@@ -52,10 +55,19 @@ export default function HomeScreen() {
 
   const [isDailyMatchVisible, setIsDailyMatchVisible] = useState(false);
 
+  const unreviewedJobs = useMemo(() => {
+    const trackedIds = new Set(allItems.map(item => item.job.id));
+    const passedIds = new Set(passedJobIds);
+    return jobs.filter(job => !trackedIds.has(job.id) && !passedIds.has(job.id));
+  }, [allItems, jobs, passedJobIds]);
+
   const candidateName = user?.name || profile?.fullName || 'Candidate';
-  const topJob = jobs[0];
+  const topJob = unreviewedJobs[0];
   const topScore = computeJobMatchScore(topJob, profile);
-  const matchScores = buildJobMatchScoreMap(jobs, profile);
+  const matchScores = useMemo(
+    () => buildJobMatchScoreMap(unreviewedJobs, profile),
+    [unreviewedJobs, profile],
+  );
   const scoutedCount = countsByStage.scouted ?? 0;
   const nextInterviewItem = allItems.find(item => item.stage === 'interviewing');
 
@@ -84,8 +96,11 @@ export default function HomeScreen() {
           />
         }>
         <View style={[styles.contentWrapper, isWideGrid && styles.contentWrapperWide]}>
-          {/* 1. Header: Candidate Greeting */}
-          <ExploreHeader candidateName={candidateName} />
+          {/* 1. Header: Candidate Greeting + Search Shortcut */}
+          <ExploreHeader
+            candidateName={candidateName}
+            onOpenSearch={() => router.push('/explore')}
+          />
 
           {/* 2. Loading, Error, Empty, or Dashboard Content */}
           {isLoading && jobs.length === 0 ? (
@@ -118,7 +133,7 @@ export default function HomeScreen() {
               <DailyMatchHeroBanner
                 topJob={topJob}
                 profile={profile}
-                count={jobs.length}
+                count={unreviewedJobs.length}
                 topScore={topScore}
                 onInspectTopJob={() => topJob && setActiveJob(topJob)}
                 onOpenDeck={() => setIsDailyMatchVisible(true)}
@@ -128,7 +143,7 @@ export default function HomeScreen() {
               {/* Section B: Compact Quick-Action Rail */}
               <MiniAppGateway
                 onOpenDailyMatch={() => setIsDailyMatchVisible(true)}
-                unreviewedMatchCount={jobs.length}
+                unreviewedMatchCount={unreviewedJobs.length}
                 hunterDiscoveredCount={scoutedCount}
               />
 
@@ -168,7 +183,7 @@ export default function HomeScreen() {
       <DailyMatchModal
         visible={isDailyMatchVisible}
         onClose={() => setIsDailyMatchVisible(false)}
-        jobs={jobs}
+        jobs={unreviewedJobs}
         matchScores={matchScores}
       />
 

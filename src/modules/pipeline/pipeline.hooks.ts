@@ -75,6 +75,37 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     },
   });
 
+  const saveProgressMutation = useMutation({
+    mutationFn: async ({
+      id,
+      nextStage,
+      currentStage,
+      note,
+    }: {
+      id: string;
+      nextStage: PipelineStage;
+      currentStage: PipelineStage;
+      note?: string;
+    }) => {
+      let latest: PipelineItem | null = null;
+      if (nextStage !== currentStage) {
+        latest = (await pipelineService.updateStage(id, nextStage)).data;
+      }
+      const trimmedNote = note?.trim();
+      if (trimmedNote) {
+        latest = (await pipelineService.addNote(id, trimmedNote)).data;
+      }
+      return latest;
+    },
+    onSuccess: (updated) => {
+      if (!updated) return;
+      qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
+        mergeUpdatedItem(prev ?? [], updated)
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+    },
+  });
+
   const removeMutation = useMutation({
     mutationFn: async (id: string) => {
       await pipelineService.delete(id);
@@ -142,6 +173,7 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     createMutation.error ??
     updateStageMutation.error ??
     addNoteMutation.error ??
+    saveProgressMutation.error ??
     removeMutation.error;
 
   return {
@@ -156,6 +188,8 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     create: createMutation.mutateAsync,
     updateStage: (id: string, stage: PipelineStage) => updateStageMutation.mutateAsync({ id, stage }),
     addNote: (id: string, note: string) => addNoteMutation.mutateAsync({ id, note }),
+    saveProgress: (id: string, currentStage: PipelineStage, nextStage: PipelineStage, note?: string) =>
+      saveProgressMutation.mutateAsync({ id, currentStage, nextStage, note }),
     remove: removeMutation.mutateAsync,
     setSelectedStage,
     refresh,
