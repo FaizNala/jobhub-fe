@@ -1,6 +1,9 @@
 import '@/global.css';
 
 import { Platform, StyleProp, StyleSheet, TextStyle } from 'react-native';
+import { Breakpoints, Layout } from './layout-tokens';
+
+export { Breakpoints, Layout };
 
 export const Colors = {
   light: {
@@ -45,17 +48,6 @@ export const Shadows = {
   raised: '0 4px 12px rgba(18, 18, 18, 0.12)',
   overlay: '0 6px 14px rgba(18, 18, 18, 0.16)',
   sheet: '0 -4px 16px rgba(18, 18, 18, 0.08)',
-} as const;
-
-export const Layout = {
-  gutterMobile: 20,
-  gutterTablet: 24,
-  gutterDesktop: 32,
-  maxWidthContent: 720,
-  maxWidthWide: 1040,
-  maxWidthCard: 560,
-  dockHeight: 68,
-  dockExtraBuffer: 24,
 } as const;
 
 export const Radius = {

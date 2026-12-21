@@ -7,7 +7,8 @@ import { PipelineItem, PipelineStage } from '../pipeline.types';
 import { Job } from '@/modules/vacancies/vacancies.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
-import { ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 
 interface CircularScoreRingProps {
   score: number;
@@ -118,6 +119,7 @@ export function PipelineCard({
   onViewDetail,
   onManageStage,
 }: PipelineCardProps) {
+  const { isTabletUp } = useResponsive();
   const { job, stage } = item;
 
   const handleCardPress = () => {
@@ -152,12 +154,15 @@ export function PipelineCard({
   const stageMeta = getStageMeta(stage);
 
   return (
-    <View style={styles.cardContainer}>
+    <View style={[styles.cardContainer, isTabletUp && styles.cardContainerWide]}>
       {/* Clickable Header & Milestones to View Detail */}
       <Pressable
         onPress={handleCardPress}
         style={state => [
           styles.cardBodyPressable,
+          process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+            ? styles.cardBodyHover
+            : null,
           state.pressed && styles.cardPressed,
           Platform.OS === 'web' && (state as { focused?: boolean }).focused
             ? styles.webFocusRing
@@ -202,14 +207,14 @@ export function PipelineCard({
 
         {/* Contextual Milestones (Only shown when relevant) */}
         {item.nextInterviewDate ? (
-          <View style={styles.milestoneRow}>
+          <View style={[styles.milestoneRow, isTabletUp && styles.milestoneRowWide]}>
             <Calendar size={13} color="#2F4F00" />
             <Body style={styles.milestoneText} numberOfLines={1}>
               {item.nextInterviewDate}
             </Body>
           </View>
         ) : item.appliedDate && stage === 'applied' ? (
-          <View style={styles.milestoneRow}>
+          <View style={[styles.milestoneRow, isTabletUp && styles.milestoneRowWide]}>
             <Calendar size={13} color="#5A5D54" />
             <Body style={styles.milestoneTextMuted}>
               Submitted on {item.appliedDate}
@@ -252,6 +257,10 @@ export function PipelineCard({
           onPress={handleStageAction}
           style={state => [
             styles.advanceButton,
+            isTabletUp && styles.advanceButtonWide,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.advanceButtonHover
+              : null,
             state.pressed && styles.advanceButtonPressed,
             Platform.OS === 'web' && (state as { focused?: boolean }).focused
               ? styles.webFocusRing
@@ -277,9 +286,18 @@ const styles = StyleSheet.create({
     display: "flex",
     flexDirection: "column",
   },
+  cardContainerWide: {
+    borderRadius: Radius.lg,
+    borderCurve: "continuous",
+    boxShadow: "none",
+  },
   cardBodyPressable: {
     gap: 10,
     flex: 1,
+    borderRadius: 10,
+  },
+  cardBodyHover: {
+    opacity: 0.92,
   },
   cardPressed: {
     opacity: 0.9,
@@ -358,6 +376,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: Radius.full,
   },
+  milestoneRowWide: {
+    borderRadius: Radius.full,
+  },
   milestoneText: {
     fontSize: 12,
     fontWeight: "600",
@@ -419,6 +440,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     paddingHorizontal: 14,
+  },
+  advanceButtonWide: {
+    borderRadius: Radius.full,
+    borderCurve: "continuous",
+    borderColor: Colors.light.borderStrong,
+  },
+  advanceButtonHover: {
+    backgroundColor: "#F4F6F0",
   },
   advanceButtonPressed: {
     backgroundColor: "#F4F6F0",

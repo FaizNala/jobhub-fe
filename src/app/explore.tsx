@@ -6,7 +6,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,18 +14,21 @@ import { StatusBar } from 'expo-status-bar';
 import { AlertCircle, ArrowLeft, Search, X } from 'lucide-react-native';
 import { Colors, ControlPresets, Layout, Radius } from '@/constants/theme';
 import { useDockClearance } from '@/components/organisms/floating-dock';
+import { WorkspaceHeader } from '@/components/organisms/workspace-header';
+import { useResponsive } from '@/hooks/use-responsive';
 import { Body, Heading, Label, TextInput } from '@/components/atoms/typography';
 import {
   BentoJobCard,
   FilterPillBar,
+  JobDetailContent,
   JobDetailModal,
   useJobs,
 } from '@/modules/vacancies';
 
 export default function ExploreJobsScreen() {
-  const { width } = useWindowDimensions();
-  const isWideGrid = width >= 860;
-  const dockClearance = useDockClearance();
+  const { isDesktop, isTablet, showSidebar, gutter, contentWidth } = useResponsive();
+  const masterWidth = contentWidth >= 1060 ? 376 : 326;
+  const dockClearance = useDockClearance(undefined, 28);
 
   const {
     jobs,
@@ -42,6 +44,7 @@ export default function ExploreJobsScreen() {
   } = useJobs('all');
 
   const [draftQuery, setDraftQuery] = useState(searchQuery);
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -51,6 +54,8 @@ export default function ExploreJobsScreen() {
     }, 250);
     return () => clearTimeout(timer);
   }, [draftQuery, searchQuery, setSearchQuery]);
+
+  const selectedJob = jobs.find(j => j.id === selectedJobId) ?? jobs[0] ?? null;
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -68,143 +73,260 @@ export default function ExploreJobsScreen() {
 
   const hasActiveFilters = selectedCategory !== 'all' || draftQuery.trim().length > 0;
 
-  return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <StatusBar style="dark" />
+  const pageShellStyle = [
+    styles.pageShell,
+    isTablet && styles.pageShellTablet,
+    isDesktop && styles.pageShellDesktop,
+    { paddingHorizontal: gutter },
+  ];
 
-      <View style={[styles.contentWrapper, isWideGrid && styles.contentWrapperWide]}>
-        {/* Compact Header */}
-        <View style={styles.headerRow}>
+  const searchInputNode = (
+    <View
+      style={[
+        styles.searchBox,
+        isTablet && styles.searchBoxTablet,
+        isDesktop && styles.searchBoxDesktop,
+      ]}>
+      <Search size={16} color="#5A5D54" />
+      <TextInput
+        value={draftQuery}
+        onChangeText={setDraftQuery}
+        placeholder="Search role, company, or skill..."
+        placeholderTextColor="#5A5D54"
+        returnKeyType="search"
+        style={styles.searchInput}
+        accessibilityLabel="Search jobs by keyword"
+      />
+      {draftQuery.length > 0 ? (
+        <Pressable
+          onPress={() => {
+            setDraftQuery('');
+            setSearchQuery('');
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Clear search query"
+          style={state => [
+            styles.clearSearchBtn,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}>
+          <X size={15} color="#5A5D54" />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
+  const backButton = !showSidebar ? (
+    <Pressable
+      onPress={handleBack}
+      accessibilityRole="button"
+      accessibilityLabel="Back to Home"
+      style={state => [
+        styles.backButton,
+        isTablet && styles.backButtonTablet,
+        process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+          ? styles.webSurfaceHover
+          : null,
+        state.pressed && styles.pressedFade,
+        Platform.OS === 'web' && (state as { focused?: boolean }).focused
+          ? styles.webFocusRing
+          : null,
+      ]}>
+      <ArrowLeft size={18} color="#121212" strokeWidth={2.2} />
+    </Pressable>
+  ) : undefined;
+
+  const emptyOrErrorState =
+    isLoading && jobs.length === 0 ? (
+      <View style={styles.stateBox} accessibilityLiveRegion="polite">
+        <ActivityIndicator size="small" color="#121212" />
+        <Body style={styles.stateBody}>Searching active openings...</Body>
+      </View>
+    ) : error && jobs.length === 0 ? (
+      <View style={styles.stateBox} accessibilityLiveRegion="polite">
+        <AlertCircle size={22} color="#991B1B" />
+        <Heading style={styles.stateTitle}>Unable to load roles</Heading>
+        <Body style={styles.stateBody}>{error}</Body>
+        <Pressable
+          onPress={() => {
+            refresh().catch(() => {});
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Retry job search"
+          style={state => [
+            styles.actionBtn,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}>
+          <Label style={styles.actionBtnText}>RETRY</Label>
+        </Pressable>
+      </View>
+    ) : jobs.length === 0 ? (
+      <View style={styles.stateBox} accessibilityLiveRegion="polite">
+        <Heading style={styles.stateTitle}>No matching openings</Heading>
+        <Body style={styles.stateBody}>
+          Try another keyword or clear the active category filter.
+        </Body>
+        {hasActiveFilters ? (
           <Pressable
-            onPress={handleBack}
+            onPress={handleClearFilters}
             accessibilityRole="button"
-            accessibilityLabel="Back to Home"
+            accessibilityLabel="Clear search and category filters"
             style={state => [
-              styles.backButton,
+              styles.actionBtn,
               state.pressed && styles.pressedFade,
               Platform.OS === 'web' && (state as { focused?: boolean }).focused
                 ? styles.webFocusRing
                 : null,
             ]}>
-            <ArrowLeft size={19} color="#121212" strokeWidth={2.2} />
+            <Label style={styles.actionBtnText}>CLEAR FILTERS</Label>
           </Pressable>
-          <Heading style={styles.headerTitle}>Explore Roles</Heading>
-          <Label style={styles.resultCount}>
-            {jobs.length === 1 ? '1 Role' : `${jobs.length} Roles`}
-          </Label>
-        </View>
+        ) : null}
+      </View>
+    ) : null;
 
-        {/* Search Input */}
-        <View style={styles.searchRow}>
-          <View style={styles.searchBox}>
-            <Search size={16} color="#5A5D54" />
-            <TextInput
-              value={draftQuery}
-              onChangeText={setDraftQuery}
-              placeholder="Search role, company, or skill..."
-              placeholderTextColor="#5A5D54"
-              returnKeyType="search"
-              style={styles.searchInput}
-              accessibilityLabel="Search jobs by keyword"
+  if (isDesktop) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        <StatusBar style="dark" />
+        <View style={[pageShellStyle, styles.desktopRoot]}>
+          <WorkspaceHeader
+            eyebrow="OPPORTUNITY FEED"
+            title="Explore Jobs"
+            subtitle={
+              jobs.length === 1
+                ? '1 verified opening'
+                : `${jobs.length} verified openings`
+            }
+            rightAccessory={searchInputNode}
+            style={styles.desktopWorkspaceHeader}
+          />
+
+          <View style={styles.filterToolbarDesktop}>
+            <FilterPillBar
+              compact
+              wrap
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+              contentContainerStyle={styles.flushFilterBar}
             />
-            {draftQuery.length > 0 ? (
-              <Pressable
-                onPress={() => {
-                  setDraftQuery('');
-                  setSearchQuery('');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Clear search query"
-                style={state => [
-                  styles.clearSearchBtn,
-                  state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
-                ]}>
-                <X size={15} color="#5A5D54" />
-              </Pressable>
-            ) : null}
           </View>
-        </View>
 
-        {/* Category Filter Strip */}
-        <View style={styles.filterStrip}>
+          {emptyOrErrorState ? (
+            <View style={styles.desktopStateWrap}>{emptyOrErrorState}</View>
+          ) : (
+            <View style={styles.splitWorkspace}>
+              <View style={[styles.masterPaneWrap, { width: masterWidth }]}>
+                <ScrollView
+                  style={styles.masterScroll}
+                  showsVerticalScrollIndicator={true}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={styles.masterListContent}
+                  refreshControl={
+                    Platform.OS !== 'web' ? (
+                      <RefreshControl
+                        refreshing={isLoading}
+                        onRefresh={() => {
+                          refresh().catch(() => {});
+                        }}
+                        tintColor="#121212"
+                        colors={['#121212']}
+                      />
+                    ) : undefined
+                  }>
+                  {jobs.map(job => (
+                    <BentoJobCard
+                      key={job.id}
+                      job={job}
+                      variant="row"
+                      selected={selectedJob?.id === job.id}
+                      onPress={pressedJob => setSelectedJobId(pressedJob.id)}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+
+              <View style={styles.detailPane}>
+                {selectedJob ? (
+                  <JobDetailContent job={selectedJob} mode="embedded" />
+                ) : null}
+              </View>
+            </View>
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <StatusBar style="dark" />
+
+      <View style={[pageShellStyle, styles.compactTopChrome]}>
+        <WorkspaceHeader
+          eyebrow="OPPORTUNITY FEED"
+          title="Explore Jobs"
+          subtitle={jobs.length === 1 ? '1 verified opening' : `${jobs.length} verified openings`}
+          leftAccessory={backButton}
+        />
+
+        <View style={styles.searchRow}>{searchInputNode}</View>
+
+        <View style={styles.filterStripCompact}>
           <FilterPillBar
+            compact={isTablet}
+            wrap={isTablet}
             selectedCategory={selectedCategory}
             onSelectCategory={setSelectedCategory}
+            contentContainerStyle={styles.flushFilterBar}
           />
         </View>
       </View>
 
       <ScrollView
         style={styles.scrollView}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.scrollContent, { paddingBottom: dockClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={isLoading}
-            onRefresh={() => {
-              refresh().catch(() => {});
-            }}
-            tintColor="#121212"
-            colors={['#121212']}
-          />
+          Platform.OS !== 'web' ? (
+            <RefreshControl
+              refreshing={isLoading}
+              onRefresh={() => {
+                refresh().catch(() => {});
+              }}
+              tintColor="#121212"
+              colors={['#121212']}
+            />
+          ) : undefined
         }>
-        <View style={[styles.contentWrapper, isWideGrid && styles.contentWrapperWide]}>
-          {isLoading && jobs.length === 0 ? (
-            <View style={styles.stateBox} accessibilityLiveRegion="polite">
-              <ActivityIndicator size="small" color="#121212" />
-              <Body style={styles.stateBody}>Searching active openings...</Body>
-            </View>
-          ) : error && jobs.length === 0 ? (
-            <View style={styles.stateBox} accessibilityLiveRegion="polite">
-              <AlertCircle size={22} color="#991B1B" />
-              <Heading style={styles.stateTitle}>Unable to load roles</Heading>
-              <Body style={styles.stateBody}>{error}</Body>
-              <Pressable
-                onPress={() => {
-                  refresh().catch(() => {});
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Retry job search"
-                style={state => [
-                  styles.actionBtn,
-                  state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
-                ]}>
-                <Label style={styles.actionBtnText}>RETRY</Label>
-              </Pressable>
-            </View>
-          ) : jobs.length === 0 ? (
-            <View style={styles.stateBox} accessibilityLiveRegion="polite">
-              <Heading style={styles.stateTitle}>No matching openings</Heading>
-              <Body style={styles.stateBody}>
-                Try another keyword or clear the active category filter.
-              </Body>
-              {hasActiveFilters ? (
-                <Pressable
-                  onPress={handleClearFilters}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear search and category filters"
-                  style={state => [
-                    styles.actionBtn,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                  ]}>
-                  <Label style={styles.actionBtnText}>CLEAR FILTERS</Label>
-                </Pressable>
-              ) : null}
-            </View>
+        <View style={pageShellStyle}>
+          {emptyOrErrorState ? (
+            emptyOrErrorState
           ) : (
-            <View style={isWideGrid ? styles.gridRow : styles.cardsStack}>
+            <View
+              style={
+                isTablet
+                  ? process.env.EXPO_OS === 'web'
+                    ? styles.gridTabletWeb
+                    : styles.gridRow
+                  : styles.cardsStack
+              }>
               {jobs.map(job => (
-                <View key={job.id} style={isWideGrid ? styles.gridItem : undefined}>
-                  <BentoJobCard job={job} onPress={setActiveJob} />
+                <View
+                  key={job.id}
+                  style={
+                    isTablet
+                      ? process.env.EXPO_OS === 'web'
+                        ? styles.gridItemWeb
+                        : styles.gridItem
+                      : undefined
+                  }>
+                  <BentoJobCard job={job} variant="card" onPress={setActiveJob} />
                 </View>
               ))}
             </View>
@@ -226,22 +348,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.light.background,
   },
-  contentWrapper: {
+  pageShell: {
     width: '100%',
     maxWidth: Layout.maxWidthContent,
     alignSelf: 'center',
   },
-  contentWrapperWide: {
+  pageShellTablet: {
     maxWidth: Layout.maxWidthWide,
-    paddingHorizontal: 12,
   },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 12,
+  pageShellDesktop: {
+    maxWidth: Layout.maxWidthWorkspace,
+  },
+  desktopRoot: {
+    flex: 1,
+    minHeight: 0,
+  },
+  desktopWorkspaceHeader: {
+    paddingTop: 14,
     paddingBottom: 10,
+  },
+  compactTopChrome: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
   },
   backButton: {
     ...ControlPresets.iconCircle,
@@ -249,25 +377,15 @@ const styles = StyleSheet.create({
     height: 44,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.border,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#121212',
-    letterSpacing: -0.4,
-  },
-  resultCount: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#5A5D54',
+  backButtonTablet: {
+    borderRadius: Radius.full,
   },
   searchRow: {
-    paddingHorizontal: 20,
     paddingBottom: 10,
   },
   searchBox: {
@@ -277,15 +395,23 @@ const styles = StyleSheet.create({
     gap: 10,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.border,
     borderRadius: Radius.full,
     paddingLeft: 14,
     paddingRight: 8,
   },
+  searchBoxTablet: {
+    borderRadius: Radius.full,
+  },
+  searchBoxDesktop: {
+    width: 340,
+    minHeight: 40,
+    borderRadius: Radius.full,
+  },
   searchInput: {
     flex: 1,
-    minHeight: 42,
-    fontSize: 14,
+    minHeight: 38,
+    fontSize: 13.5,
     color: '#121212',
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null),
   },
@@ -297,36 +423,102 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  filterStrip: {
-    paddingBottom: 8,
+  filterToolbarDesktop: {
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+  },
+  filterStripCompact: {
+    paddingBottom: 10,
+  },
+  flushFilterBar: {
+    paddingHorizontal: 0,
+    paddingVertical: 2,
+  },
+  desktopStateWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: 32,
+  },
+  splitWorkspace: {
+    flex: 1,
+    minHeight: 0,
+    flexDirection: 'row',
+    gap: 20,
+    paddingTop: 12,
+    paddingBottom: 14,
+  },
+  masterPaneWrap: {
+    flexGrow: 0,
+    flexShrink: 0,
+    minHeight: 0,
+  },
+  masterScroll: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
+    ...(process.env.EXPO_OS === 'web'
+      ? ({
+          scrollbarWidth: 'thin',
+          scrollbarColor: '#C8CEC0 transparent',
+        } as any)
+      : null),
+  },
+  masterListContent: {
+    gap: 10,
+    paddingTop: 4,
+    paddingLeft: 4,
+    paddingRight: 10,
+    paddingBottom: 16,
+  },
+  detailPane: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
+    backgroundColor: '#FFFFFF',
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    overflow: 'hidden',
   },
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingTop: 6,
+    paddingTop: 14,
   },
   cardsStack: {
-    paddingHorizontal: 20,
     gap: 12,
   },
   gridRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: 20,
     gap: 14,
+  },
+  gridTabletWeb: {
+    ...(process.env.EXPO_OS === 'web'
+      ? ({
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 14,
+          alignItems: 'stretch',
+        } as any)
+      : null),
   },
   gridItem: {
     width: '48.8%',
   },
+  gridItemWeb: {
+    minWidth: 0,
+    height: '100%',
+  },
   stateBox: {
-    marginHorizontal: 20,
-    marginTop: 12,
-    padding: 24,
+    padding: 28,
     borderRadius: Radius.lg,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.border,
     alignItems: 'center',
     gap: 10,
   },
@@ -355,6 +547,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: 0.6,
+  },
+  webSurfaceHover: {
+    backgroundColor: '#F4F6F0',
   },
   pressedFade: {
     opacity: 0.78,

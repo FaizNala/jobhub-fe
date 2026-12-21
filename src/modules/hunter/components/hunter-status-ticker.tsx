@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -15,10 +15,11 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { CheckCircle2, ChevronDown, ChevronUp, Terminal } from 'lucide-react-native';
+import { CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { getStatusTickerSummary, isTrivialPlanOnlySteps } from '../hunter.mapper';
 import { HunterStatusStep } from '../hunter.types';
-import { Body, Label } from '@/components/atoms/typography';
-import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { Body } from '@/components/atoms/typography';
+import { Colors, Radius } from '@/constants/theme';
 
 interface HunterStatusTickerProps {
   steps: HunterStatusStep[];
@@ -26,9 +27,20 @@ interface HunterStatusTickerProps {
 }
 
 export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps) {
-  const [isExpanded, setIsExpanded] = useState<boolean>(true);
+  const [isExpanded, setIsExpanded] = useState<boolean>(Boolean(isHunting));
+  const prevHuntingRef = useRef<boolean>(Boolean(isHunting));
   const reducedMotion = useReducedMotion();
   const pulseOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    const active = Boolean(isHunting);
+    if (active && !prevHuntingRef.current) {
+      setIsExpanded(true);
+    } else if (!active && prevHuntingRef.current) {
+      setIsExpanded(false);
+    }
+    prevHuntingRef.current = active;
+  }, [isHunting]);
 
   useEffect(() => {
     if (isHunting && !reducedMotion) {
@@ -54,58 +66,55 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
     opacity: pulseOpacity.value,
   }));
 
-  if (!steps || steps.length === 0) return null;
+  if (!steps || steps.length === 0 || (!isHunting && isTrivialPlanOnlySteps(steps))) {
+    return null;
+  }
 
-  const completedCount = steps.filter(s => s.status === 'completed').length;
+  const meaningfulSteps = steps.filter(
+    (s) =>
+      (s.id !== 'step-plan' && !s.label.trim().toLowerCase().startsWith('planned')) ||
+      Boolean(s.meta)
+  );
+  const displaySteps = meaningfulSteps.length > 0 ? meaningfulSteps : steps;
+  const completedCount = displaySteps.filter((s) => s.status === 'completed').length;
+  const summaryLabel = getStatusTickerSummary(steps, Boolean(isHunting));
 
   return (
     <View style={styles.container}>
-      {/* Ticker Header / Accordion trigger */}
       <Pressable
-        onPress={() => setIsExpanded(prev => !prev)}
-        style={state => [
+        onPress={() => setIsExpanded((prev) => !prev)}
+        style={(state) => [
           styles.headerRow,
+          (state as { hovered?: boolean }).hovered && styles.headerRowHovered,
           state.pressed && styles.pressedFade,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.webFocusRing
-            : null,
         ]}
         accessibilityRole="button"
         accessibilityState={{ expanded: isExpanded }}
-        accessibilityLabel="Toggle agent telemetry log">
+        accessibilityLabel={`Toggle activity details: ${summaryLabel}`}>
         <View style={styles.headerLeft}>
-          <View style={styles.terminalIconWrap} accessibilityElementsHidden>
-            <Terminal size={13} color="#121212" />
-          </View>
-          <Animated.View
-            style={[
-              styles.pulseDot,
-              isHunting ? styles.pulseDotActive : styles.pulseDotFinished,
-              animatedDotStyle,
-            ]}
-            accessibilityElementsHidden
-          />
-          <Label style={styles.headerTitle}>
-            {isHunting ? 'AGENT DISCOVERY IN PROGRESS' : 'DISCOVERY TELEMETRY LOG'}
-          </Label>
+          {isHunting ? (
+            <Animated.View
+              style={[styles.pulseDot, animatedDotStyle]}
+              accessibilityElementsHidden
+            />
+          ) : (
+            <CheckCircle2 size={14} color="#2F4F00" />
+          )}
+          <Body style={styles.headerSummary} numberOfLines={1}>
+            {summaryLabel}
+          </Body>
         </View>
 
-        <View style={styles.headerRight}>
-          <Label style={styles.counterText}>
-            {completedCount}/{steps.length} STEPS
-          </Label>
-          {isExpanded ? (
-            <ChevronUp size={14} color="#5A5D54" />
-          ) : (
-            <ChevronDown size={14} color="#5A5D54" />
-          )}
-        </View>
+        {isExpanded ? (
+          <ChevronUp size={14} color="#5A5D54" />
+        ) : (
+          <ChevronDown size={14} color="#5A5D54" />
+        )}
       </Pressable>
 
-      {/* Expanded Checklist Steps */}
       {isExpanded ? (
         <View style={styles.stepsList}>
-          {steps.map((step, idx) => {
+          {displaySteps.map((step, idx) => {
             const isCompleted = step.status === 'completed';
             const isRunning =
               step.status === 'running' || (Boolean(isHunting) && idx === completedCount);
@@ -114,7 +123,7 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
               <View key={step.id || `step-${idx}`} style={styles.stepRow}>
                 <View style={styles.iconBox}>
                   {isCompleted ? (
-                    <CheckCircle2 size={14} color="#2F4F00" />
+                    <CheckCircle2 size={13} color="#2F4F00" />
                   ) : isRunning ? (
                     <ActivityIndicator size="small" color="#121212" />
                   ) : (
@@ -141,72 +150,53 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
 
 const styles = StyleSheet.create({
   container: {
-    ...SurfacePresets.inset,
+    backgroundColor: '#F8FAF4',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     overflow: 'hidden',
-    marginTop: 8,
-    marginBottom: 8,
   },
   headerRow: {
-    minHeight: 44,
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: '#EFF3E8',
+    paddingVertical: 8,
     gap: 8,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  headerRowHovered: {
+    backgroundColor: '#EFF3E8',
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     flex: 1,
-  },
-  terminalIconWrap: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
+    minWidth: 0,
   },
   pulseDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  pulseDotActive: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
     backgroundColor: '#15803D',
   },
-  pulseDotFinished: {
-    backgroundColor: '#2F4F00',
-  },
-  headerTitle: {
-    fontSize: 10,
-    letterSpacing: 0.6,
-    color: '#121212',
-    fontWeight: '700',
-    flexShrink: 1,
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  counterText: {
-    fontSize: 10,
-    color: '#5A5D54',
-    letterSpacing: 0.4,
-    fontWeight: '700',
+  headerSummary: {
+    fontFamily: 'Inter_500Medium',
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: '#3E4239',
+    flex: 1,
   },
   stepsList: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.light.border,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
+    paddingVertical: 9,
+    gap: 7,
   },
   stepRow: {
     flexDirection: 'row',
@@ -241,10 +231,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: -2,
-  } as any,
 });

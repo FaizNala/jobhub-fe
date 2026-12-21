@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
   Platform,
   Pressable,
   PressableStateCallbackType,
@@ -33,8 +32,11 @@ import {
   X,
 } from 'lucide-react-native';
 import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
+import { useResponsive } from '@/hooks/use-responsive';
 import { DisplayText, Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { useAuthStore } from '@/modules/auth/auth.store';
+import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { useJobs } from '@/modules/vacancies';
 import { useCvAudits, useRunCvAudit } from '../cv.hooks';
 import type { CvAudit, CvHealthMetrics } from '../cv.types';
@@ -115,6 +117,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
   onClose,
 }) => {
   const insets = useSafeAreaInsets();
+  const { isDesktop } = useResponsive();
   const reducedMotion = useReducedMotion();
   const walletCredits = useAuthStore((s) => s.wallet?.availableCredits ?? 0);
 
@@ -189,6 +192,18 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
 
   const handleLaunchHunterChat = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    const targetVacancyId = activeAudit?.vacancyId ?? selectedVacancyId;
+    const contextLabel = targetVacancyId
+      ? `CV Audit: ${findJobLabel(targetVacancyId)}`
+      : 'CV Studio Profile';
+    useHunterLaunchStore.getState().queueLaunch({
+      title: contextLabel,
+      focus: {
+        kind: 'cv',
+        ...(targetVacancyId ? { vacancyId: targetVacancyId } : {}),
+        label: contextLabel,
+      },
+    });
     onClose();
     router.push('/agent' as any);
   };
@@ -217,21 +232,15 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
       : 'Review of your core CV sections against hiring screening structure and applicant tracking readability.';
 
   return (
-    <Modal
+    <AdaptiveModal
       visible={visible}
-      transparent
-      statusBarTranslucent
-      animationType={reducedMotion ? 'fade' : 'slide'}
-      onRequestClose={onClose}
+      onClose={onClose}
+      desktopMode="drawer"
+      maxWidth={560}
+      accessibilityLabel="Close audit modal"
+      contentStyle={isDesktop ? styles.drawerSurfaceDesktop : styles.sheetSurfaceMobile}
     >
-      <View style={styles.overlay}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          accessibilityLabel="Close audit modal"
-        />
-
-        <View style={styles.sheetContainer}>
+      <View style={styles.sheetContainer}>
           {/* Header */}
           <View style={styles.sheetHeader}>
             <View style={styles.headerLeft}>
@@ -575,29 +584,24 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
               <Label style={styles.secondaryLinkText}>Consult Hunter in chat</Label>
             </Pressable>
           </View>
-        </View>
       </View>
-    </Modal>
+    </AdaptiveModal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 18, 18, 0.5)',
-    justifyContent: 'flex-end',
+  sheetSurfaceMobile: {
+    height: '84%',
+    maxHeight: '88%',
+  },
+  drawerSurfaceDesktop: {
+    height: '100%',
   },
   sheetContainer: {
+    flex: 1,
+    minHeight: 0,
     width: '100%',
-    maxWidth: 520,
-    alignSelf: 'center',
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    height: '82%',
-    maxHeight: '88%',
-    borderWidth: 1,
-    borderColor: '#E2E6DC',
   },
   sheetHeader: {
     flexDirection: 'row',

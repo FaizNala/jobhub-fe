@@ -1,12 +1,8 @@
-import {
-  Body,
-  Display,
-  Heading,
-  Label,
-  Text,
-} from "@/components/atoms/typography";
-import { Colors, ControlPresets, Radius } from "@/constants/theme";
+import { Body, Heading, Label, Text } from "@/components/atoms/typography";
+import { Colors, ControlPresets, Layout, Radius } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
+import { WorkspaceHeader } from "@/components/organisms/workspace-header";
+import { useResponsive } from "@/hooks/use-responsive";
 import { Job, JobDetailModal } from "@/modules/vacancies";
 import {
   PipelineCard,
@@ -23,7 +19,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { AlertCircle, Briefcase, SlidersHorizontal } from "lucide-react-native";
+import { AlertCircle, SlidersHorizontal } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -33,7 +29,6 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -57,11 +52,24 @@ const STAGE_LABELS: Record<string, string> = {
   scouted: "Scouted",
 };
 
+const SORT_OPTIONS: { id: PipelineSortOption; label: string }[] = [
+  { id: "updated", label: "Recent" },
+  { id: "score", label: "ATS Score" },
+  { id: "interview", label: "Interview" },
+];
+
+const WORKPLACE_OPTIONS: { id: PipelineWorkplaceFilter; label: string }[] = [
+  { id: "all", label: "All Types" },
+  { id: "Remote", label: "Remote" },
+  { id: "Hybrid", label: "Hybrid" },
+  { id: "On-Site", label: "On-site" },
+];
+
 export default function JobsScreen() {
-  const { width } = useWindowDimensions();
-  const isTablet = width >= 640;
-  const isDesktop = width >= 1024;
-  const dockClearance = useDockClearance();
+  const { isDesktop, isTablet, isTabletUp, gutter, contentWidth } = useResponsive();
+  const isThreeCol = isDesktop && contentWidth >= 920;
+  const isTwoCol = isTabletUp && !isThreeCol;
+  const dockClearance = useDockClearance(undefined, 28);
 
   const {
     items,
@@ -135,13 +143,43 @@ export default function JobsScreen() {
   };
 
   const desktopCardWidth =
-    Platform.OS !== "web" && isDesktop
-      ? Math.floor((Math.min(width, 1200) - 64 - 32) / 3)
+    Platform.OS !== "web" && isThreeCol
+      ? Math.floor((Math.min(contentWidth, Layout.maxWidthWorkspace) - 64 - 32) / 3)
       : undefined;
   const tabletCardWidth =
-    Platform.OS !== "web" && isTablet && !isDesktop
-      ? Math.floor((width - 48 - 16) / 2)
+    Platform.OS !== "web" && isTwoCol
+      ? Math.floor((contentWidth - 48 - 16) / 2)
       : undefined;
+
+  const filterButton = !isDesktop ? (
+    <Pressable
+      onPress={handleOpenFilter}
+      style={(state) => [
+        styles.filterButton,
+        isTablet && styles.filterButtonTablet,
+        activeFilterCount > 0 && styles.filterButtonActive,
+        state.pressed && styles.pressedFade,
+        Platform.OS === "web" && (state as { focused?: boolean }).focused
+          ? styles.webFocusRing
+          : null,
+        Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel={
+        activeFilterCount > 0
+          ? `Sort and filter applications, ${activeFilterCount} active`
+          : "Sort and filter applications"
+      }
+    >
+      <SlidersHorizontal size={16} color="#121212" strokeWidth={2.2} />
+      <Text style={styles.filterButtonText}>Filter</Text>
+      {activeFilterCount > 0 ? (
+        <View style={styles.filterCountBadge}>
+          <Text style={styles.filterCountText}>{activeFilterCount}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  ) : undefined;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -151,61 +189,111 @@ export default function JobsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: dockClearance + 24 }}
       >
-        <View style={[styles.pageColumn, isDesktop && styles.pageColumnDesktop, isTablet && !isDesktop && styles.pageColumnTablet]}>
+        <View
+          style={[
+            styles.pageColumn,
+            isTablet && styles.pageColumnTablet,
+            isDesktop && styles.pageColumnDesktop,
+            { paddingHorizontal: gutter },
+          ]}
+        >
           {/* Header Section */}
-          <View style={[styles.header, isDesktop ? styles.headerDesktop : isTablet ? styles.headerTablet : styles.headerMobile]}>
-            <View style={styles.badgeRow}>
-              <View style={styles.iconCircle}>
-                <Briefcase size={15} color="#121212" strokeWidth={2.2} />
-              </View>
-              <Label style={styles.badgeText}>APPLICATION TRACKER</Label>
-            </View>
-
-            <View style={styles.titleRow}>
-              <Display style={styles.heroText}>TRACKED PIPELINE</Display>
-
-              <Pressable
-                onPress={handleOpenFilter}
-                style={(state) => [
-                  styles.filterButton,
-                  activeFilterCount > 0 && styles.filterButtonActive,
-                  state.pressed && styles.pressedFade,
-                  Platform.OS === "web" &&
-                  (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
-                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  activeFilterCount > 0
-                    ? `Sort and filter applications, ${activeFilterCount} active`
-                    : "Sort and filter applications"
-                }
-              >
-                <SlidersHorizontal
-                  size={16}
-                  color="#121212"
-                  strokeWidth={2.2}
-                />
-                <Text style={styles.filterButtonText}>Filter</Text>
-                {activeFilterCount > 0 ? (
-                  <View style={styles.filterCountBadge}>
-                    <Text style={styles.filterCountText}>
-                      {activeFilterCount}
-                    </Text>
-                  </View>
-                ) : null}
-              </Pressable>
-            </View>
-          </View>
+          <WorkspaceHeader
+            eyebrow="APPLICATION TRACKER"
+            title="Tracked Pipeline"
+            subtitle={
+              visibleItems.length === 1
+                ? "1 tracked application in active view"
+                : `${visibleItems.length} tracked applications in active view`
+            }
+            rightAccessory={filterButton}
+          />
 
           {/* Stage Filter Pills */}
           <PipelineStageTabs
             selectedStage={selectedStage}
             onSelectStage={setSelectedStage}
             counts={countsByStage}
+            compact={isTabletUp}
+            contentContainerStyle={styles.flushStageTabs}
           />
+
+          {/* Inline Desktop Sort & Workplace Toolbar */}
+          {isDesktop ? (
+            <View style={styles.desktopFiltersRow}>
+              <View style={styles.desktopFilterGroup}>
+                <Label style={styles.desktopFilterLabel}>SORT</Label>
+                {SORT_OPTIONS.map((opt) => {
+                  const selected = sortBy === opt.id;
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() => setSortBy(opt.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={(state) => [
+                        styles.desktopFilterPill,
+                        selected
+                          ? styles.desktopFilterPillActive
+                          : (state as { hovered?: boolean }).hovered &&
+                            styles.desktopFilterPillHovered,
+                        state.pressed && styles.pressedFade,
+                        process.env.EXPO_OS === "web" &&
+                        (state as { focused?: boolean }).focused
+                          ? styles.webFocusRing
+                          : null,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.desktopFilterPillText,
+                          selected && styles.desktopFilterPillTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={styles.desktopFilterGroup}>
+                <Label style={styles.desktopFilterLabel}>WORKPLACE</Label>
+                {WORKPLACE_OPTIONS.map((opt) => {
+                  const selected = workplaceFilter === opt.id;
+                  return (
+                    <Pressable
+                      key={opt.id}
+                      onPress={() => setWorkplaceFilter(opt.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={(state) => [
+                        styles.desktopFilterPill,
+                        selected
+                          ? styles.desktopFilterPillActive
+                          : (state as { hovered?: boolean }).hovered &&
+                            styles.desktopFilterPillHovered,
+                        state.pressed && styles.pressedFade,
+                        process.env.EXPO_OS === "web" &&
+                        (state as { focused?: boolean }).focused
+                          ? styles.webFocusRing
+                          : null,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.desktopFilterPillText,
+                          selected && styles.desktopFilterPillTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
 
           {/* List Header */}
           <View style={styles.listHeader}>
@@ -275,20 +363,20 @@ export default function JobsScreen() {
             <View
               style={[
                 styles.cardsGrid,
-                isDesktop
+                isThreeCol
                   ? styles.cardsGridDesktop
-                  : isTablet
+                  : isTwoCol
                     ? styles.cardsGridTablet
                     : null,
               ]}
             >
               {visibleItems.map((item) => {
-                const cardStyle: StyleProp<ViewStyle> = isDesktop
+                const cardStyle: StyleProp<ViewStyle> = isThreeCol
                   ? [
                       styles.cardGridItemDesktop,
                       desktopCardWidth ? { width: desktopCardWidth } : null,
                     ]
-                  : isTablet
+                  : isTwoCol
                     ? [
                         styles.cardGridItemTablet,
                         tabletCardWidth ? { width: tabletCardWidth } : null,
@@ -358,15 +446,18 @@ const styles = StyleSheet.create({
   },
   pageColumn: {
     width: "100%",
-    maxWidth: 1200,
+    maxWidth: Layout.maxWidthContent,
     alignSelf: "center",
-    paddingHorizontal: 16,
   },
   pageColumnTablet: {
-    paddingHorizontal: 24,
+    maxWidth: Layout.maxWidthWide,
   },
   pageColumnDesktop: {
-    paddingHorizontal: 32,
+    maxWidth: Layout.maxWidthWorkspace,
+  },
+  flushStageTabs: {
+    paddingHorizontal: 0,
+    paddingVertical: 8,
   },
   cardsGrid: {
     display: "flex",
@@ -406,59 +497,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
     minHeight: 260,
   },
-  header: {
-    paddingVertical: 14,
-    gap: 10,
-  },
-  headerMobile: {
-    paddingVertical: 12,
-  },
-  headerTablet: {
-    paddingVertical: 14,
-  },
-  headerDesktop: {
-    paddingVertical: 16,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  iconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: Radius.full,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: {
-    flexShrink: 1,
-    fontSize: 11,
-    letterSpacing: 0.5,
-    color: "#121212",
-    fontWeight: "800",
-  },
-  titleRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    columnGap: 12,
-    rowGap: 10,
-  },
-  heroText: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 160,
-    fontSize: 26,
-    lineHeight: 30,
-    color: "#121212",
-    fontWeight: "900",
-    letterSpacing: -0.6,
-  },
   filterButton: {
     ...ControlPresets.secondaryOutline,
     flexShrink: 0,
@@ -468,6 +506,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 7,
+  },
+  filterButtonTablet: {
+    borderRadius: Radius.full,
+    borderCurve: "continuous",
   },
   filterButtonActive: {
     borderColor: "#121212",
@@ -491,6 +533,56 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: "800",
     color: "#B8F23E",
+  },
+  desktopFiltersRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 12,
+  },
+  desktopFilterGroup: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+  },
+  desktopFilterLabel: {
+    fontSize: 10.5,
+    fontWeight: "800",
+    letterSpacing: 0.7,
+    color: "#5A5D54",
+    marginRight: 2,
+  },
+  desktopFilterPill: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radius.full,
+    borderCurve: "continuous",
+    backgroundColor: Colors.light.card,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    justifyContent: "center",
+    ...(process.env.EXPO_OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
+  desktopFilterPillHovered: {
+    backgroundColor: Colors.light.tagBackground,
+    borderColor: Colors.light.borderStrong,
+  },
+  desktopFilterPillActive: {
+    backgroundColor: Colors.light.darkAnchor,
+    borderColor: Colors.light.darkAnchor,
+  },
+  desktopFilterPillText: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: Colors.light.text,
+  },
+  desktopFilterPillTextActive: {
+    color: Colors.light.primary,
+    fontWeight: "700",
   },
   listHeader: {
     flexDirection: "row",

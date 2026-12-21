@@ -49,9 +49,6 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
         style={state => [
           styles.cardHeaderPressable,
           state.pressed && styles.pressedFade,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.webFocusRing
-            : null,
         ]}
         accessibilityRole="button"
         accessibilityLabel={`View full details for ${job.title} at ${job.company}`}>
@@ -112,9 +109,6 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
               styles.saveButton,
               isSaving && styles.disabledBtn,
               state.pressed && !isSaving && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
             ]}
             accessibilityRole="button"
             accessibilityState={{ busy: isSaving, disabled: isSaving }}
@@ -276,10 +270,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

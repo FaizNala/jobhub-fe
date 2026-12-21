@@ -14,7 +14,7 @@ export function useIntegrations() {
     isSyncing: null,
   });
 
-  // Simulate initial load with skeleton
+  // Local mock state while external OAuth integrations remain deferred.
   useEffect(() => {
     const timer = setTimeout(() => {
       setState(prev => ({
@@ -32,8 +32,6 @@ export function useIntegrations() {
       return new Promise(resolve => {
         setState(prev => ({ ...prev, isConnecting: true }));
 
-        // TODO: replace with real API
-        // POST /api/integrations/{integrationId}/connect
         const timer = setTimeout(() => {
           setState(prev => ({
             ...prev,
@@ -62,8 +60,6 @@ export function useIntegrations() {
       return new Promise(resolve => {
         setState(prev => ({ ...prev, isDisconnecting: true }));
 
-        // TODO: replace with real API
-        // POST /api/integrations/{integrationId}/disconnect
         const timer = setTimeout(() => {
           setState(prev => ({
             ...prev,
@@ -93,8 +89,6 @@ export function useIntegrations() {
       return new Promise(resolve => {
         setState(prev => ({ ...prev, isSyncing: integrationId }));
 
-        // TODO: replace with real API
-        // POST /api/integrations/{integrationId}/sync
         const timer = setTimeout(() => {
           setState(prev => ({
             ...prev,
@@ -115,8 +109,6 @@ export function useIntegrations() {
   const toggleFeature = useCallback(
     async (integrationId: IntegrationId, featureId: string, enabled: boolean): Promise<void> => {
       return new Promise(resolve => {
-        // TODO: replace with real API
-        // PATCH /api/integrations/{integrationId}/features/{featureId}
         setState(prev => ({
           ...prev,
           integrations: prev.integrations.map(i =>

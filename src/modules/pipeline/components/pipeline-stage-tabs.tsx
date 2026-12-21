@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, ScrollView, Pressable, View, StyleSheet } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
@@ -23,12 +23,16 @@ interface PipelineStageTabsProps {
   selectedStage: PipelineStage | 'all';
   onSelectStage: (stage: PipelineStage | 'all') => void;
   counts: Record<string, number>;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+  compact?: boolean;
 }
 
 export function PipelineStageTabs({
   selectedStage,
   onSelectStage,
   counts,
+  contentContainerStyle,
+  compact = false,
 }: PipelineStageTabsProps) {
   const handleSelect = (stage: PipelineStage | 'all') => {
     Haptics.selectionAsync().catch(() => {});
@@ -39,7 +43,7 @@ export function PipelineStageTabs({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.container}>
+      contentContainerStyle={[styles.container, contentContainerStyle]}>
       {STAGE_OPTIONS.map(tab => {
         const isSelected = selectedStage === tab.id;
         const count = counts[tab.id] ?? 0;
@@ -53,7 +57,14 @@ export function PipelineStageTabs({
             accessibilityLabel={`${tab.label}, ${count} roles`}
             style={state => [
               styles.pill,
+              compact && styles.pillCompact,
+              compact && process.env.EXPO_OS === 'web' && styles.pillCompactWeb,
               isSelected ? styles.pillSelected : styles.pillDefault,
+              process.env.EXPO_OS === 'web' &&
+              !isSelected &&
+              (state as { hovered?: boolean }).hovered
+                ? styles.pillHovered
+                : null,
               state.pressed && styles.pillPressed,
               Platform.OS === 'web' && (state as { focused?: boolean }).focused
                 ? styles.webFocusRing
@@ -100,12 +111,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: Radius.full,
+    borderCurve: "continuous",
     borderWidth: 1,
     flexShrink: 0,
     ...(Platform.OS === "web" ? ({ whiteSpace: "nowrap" } as any) : {}),
   },
+  pillCompact: {
+    borderRadius: Radius.full,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+  },
+  pillCompactWeb: {
+    minHeight: 38,
+  },
   pillDefault: {
     ...ControlPresets.tabDefault,
+  },
+  pillHovered: {
+    backgroundColor: "#F4F6F0",
+    borderColor: Colors.light.borderStrong,
   },
   pillSelected: {
     ...ControlPresets.selectableActiveLime,

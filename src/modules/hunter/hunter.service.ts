@@ -13,12 +13,14 @@ import {
   mapApiHunterMessage,
   mapApiHunterSession,
   mapApiHunterStepPayload,
+  mapFocusContextToApiPayload,
   mapSendPromptDtoToPayload,
   parseSSEBuffer,
 } from './hunter.mapper';
 import {
   CreateSessionDto,
   HunterExecutionOutcome,
+  HunterFocusContext,
   HunterMessage,
   HunterSession,
   HunterStreamCallbacks,
@@ -90,20 +92,65 @@ export const hunterService = {
       await new Promise((r) => setTimeout(r, 40));
       const newSession: HunterSession = {
         id: `sess-${Date.now()}`,
-        title: dto?.title || 'New Hunt',
+        title: dto?.title || dto?.focusContext?.label || 'New Hunt',
         createdAt: Date.now(),
         updatedAt: Date.now(),
         lastSnippet: 'Session started.',
         jobsFoundCount: 0,
+        focusContext: dto?.focusContext ?? null,
       };
       MOCK_SESSIONS.unshift(newSession);
       MOCK_SESSION_MESSAGES[newSession.id] = [createWelcomeMessage()];
       return { success: true, status: 201, data: { ...newSession } };
     }
 
-    const res = await apiClient.post<ApiHunterSession, CreateSessionDto>(
+    const focusPayload = mapFocusContextToApiPayload(dto?.focusContext);
+    const payload: Record<string, unknown> = {
+      ...(dto?.title?.trim() ? { title: dto.title.trim() } : {}),
+      ...(focusPayload ? { focus_context: focusPayload } : {}),
+    };
+
+    const res = await apiClient.post<ApiHunterSession, Record<string, unknown>>(
       '/api/v1/hunter/sessions',
-      dto ?? {}
+      payload
+    );
+    return {
+      ...res,
+      data: mapApiHunterSession(res.data ?? {}),
+    };
+  },
+
+  updateSessionFocus: async (
+    sessionId: string,
+    focusContext: HunterFocusContext | null,
+  ): Promise<ApiResponse<HunterSession>> => {
+    if (apiClient.isHunterMockMode()) {
+      await new Promise((r) => setTimeout(r, 30));
+      const existing = MOCK_SESSIONS.find((s) => s.id === sessionId);
+      if (existing) {
+        existing.focusContext = focusContext;
+        existing.updatedAt = Date.now();
+      }
+      return {
+        success: true,
+        status: 200,
+        data: existing
+          ? { ...existing }
+          : {
+              id: sessionId,
+              title: 'New Hunt',
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              jobsFoundCount: 0,
+              focusContext,
+            },
+      };
+    }
+
+    const focusPayload = mapFocusContextToApiPayload(focusContext);
+    const res = await apiClient.patch<ApiHunterSession, Record<string, unknown>>(
+      `/api/v1/hunter/sessions/${sessionId}`,
+      focusPayload ? { focus_context: focusPayload } : { clear_focus: true }
     );
     return {
       ...res,
@@ -209,7 +256,7 @@ export const hunterService = {
       const res = await apiClient.postForm<Record<string, unknown>>(
         '/api/v1/hunter/prompt',
         formData,
-        { timeoutMs: 60000 }
+        { timeoutMs: 120000 }
       );
       return {
         ...res,
@@ -220,7 +267,7 @@ export const hunterService = {
     const res = await apiClient.post<Record<string, unknown>, Record<string, unknown>>(
       '/api/v1/hunter/prompt',
       mapSendPromptDtoToPayload(dto),
-      { timeoutMs: 60000 }
+      { timeoutMs: 120000 }
     );
     return {
       ...res,
@@ -272,7 +319,7 @@ export const hunterService = {
         ? setTimeout(() => {
             timedOut = true;
             controller.abort();
-          }, 60000)
+          }, 120000)
         : undefined;
 
     try {

@@ -1,0 +1,261 @@
+import React from 'react';
+import { Pressable, View } from 'react-native';
+import { Plus, X } from 'lucide-react-native';
+import { Label, Text, TextInput } from '@/components/atoms/typography';
+import { cvBuilderStyles as styles } from './cv-builder-modal.styles';
+
+interface IdentityTabProps {
+  fullName: string;
+  setFullName: (value: string) => void;
+  headline: string;
+  setHeadline: (value: string) => void;
+  location: string;
+  setLocation: (value: string) => void;
+  email: string;
+  setEmail: (value: string) => void;
+  phone: string;
+  setPhone: (value: string) => void;
+  portfolio: string;
+  setPortfolio: (value: string) => void;
+  github: string;
+  setGithub: (value: string) => void;
+  linkedin: string;
+  setLinkedin: (value: string) => void;
+  summary: string;
+  setSummary: (value: string) => void;
+}
+
+export function IdentityTab({
+  fullName,
+  setFullName,
+  headline,
+  setHeadline,
+  location,
+  setLocation,
+  email,
+  setEmail,
+  phone,
+  setPhone,
+  portfolio,
+  setPortfolio,
+  github,
+  setGithub,
+  linkedin,
+  setLinkedin,
+  summary,
+  setSummary,
+}: IdentityTabProps) {
+  return (
+    <View style={styles.tabContent}>
+      <View style={styles.editorBox}>
+        <View style={styles.inputGroup}>
+          <Label style={styles.inputLabel}>FULL NAME</Label>
+          <TextInput
+            style={styles.input}
+            value={fullName}
+            onChangeText={setFullName}
+            placeholder="e.g. Alex Morgan"
+            placeholderTextColor="#5A5D54"
+          />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Label style={styles.inputLabel}>PROFESSIONAL HEADLINE</Label>
+          <TextInput
+            style={styles.input}
+            value={headline}
+            onChangeText={setHeadline}
+            placeholder="e.g. Senior Mobile Systems Architect"
+            placeholderTextColor="#5A5D54"
+          />
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Label style={styles.inputLabel}>PRIMARY LOCATION</Label>
+          <TextInput
+            style={styles.input}
+            value={location}
+            onChangeText={setLocation}
+            placeholder="e.g. San Francisco, CA (Open to Remote)"
+            placeholderTextColor="#5A5D54"
+          />
+        </View>
+
+        <View style={styles.rowInputs}>
+          <View style={[styles.inputGroup, styles.flexInput]}>
+            <Label style={styles.inputLabel} numberOfLines={1}>
+              EMAIL ADDRESS
+            </Label>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              placeholder="e.g. alex@example.com"
+              placeholderTextColor="#5A5D54"
+            />
+          </View>
+          <View style={[styles.inputGroup, styles.flexInput]}>
+            <Label style={styles.inputLabel} numberOfLines={1}>
+              PHONE NUMBER
+            </Label>
+            <TextInput
+              style={styles.input}
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              placeholder="e.g. +1 (555) 019-2834"
+              placeholderTextColor="#5A5D54"
+            />
+          </View>
+        </View>
+
+        <View style={styles.inputGroup}>
+          <Label style={styles.inputLabel}>PORTFOLIO / WEBSITE URL</Label>
+          <TextInput
+            style={styles.input}
+            value={portfolio}
+            onChangeText={setPortfolio}
+            autoCapitalize="none"
+            placeholder="e.g. https://alexmorgan.dev"
+            placeholderTextColor="#5A5D54"
+          />
+        </View>
+
+        <View style={styles.rowInputs}>
+          <View style={[styles.inputGroup, styles.flexInput]}>
+            <Label style={styles.inputLabel} numberOfLines={1}>
+              GITHUB HANDLE / URL
+            </Label>
+            <TextInput
+              style={styles.input}
+              value={github}
+              onChangeText={setGithub}
+              autoCapitalize="none"
+              placeholder="e.g. github.com/alexmorgan"
+              placeholderTextColor="#5A5D54"
+            />
+          </View>
+          <View style={[styles.inputGroup, styles.flexInput]}>
+            <Label style={styles.inputLabel} numberOfLines={1}>
+              LINKEDIN PROFILE
+            </Label>
+            <TextInput
+              style={styles.input}
+              value={linkedin}
+              onChangeText={setLinkedin}
+              autoCapitalize="none"
+              placeholder="e.g. linkedin.com/in/alexmorgan"
+              placeholderTextColor="#5A5D54"
+            />
+          </View>
+        </View>
+
+        <View style={styles.inputGroup}>
+          <View style={styles.labelCountRow}>
+            <Label style={styles.inputLabel}>EXECUTIVE NARRATIVE (SUMMARY)</Label>
+            <Text style={styles.charCount}>{summary.length} / 600 chars</Text>
+          </View>
+          <TextInput
+            style={[styles.input, styles.textArea]}
+            value={summary}
+            onChangeText={t => setSummary(t.slice(0, 600))}
+            placeholder="Write a high-impact executive summary describing your domain expertise, engineering track record, and technical leadership..."
+            placeholderTextColor="#5A5D54"
+            multiline
+            textAlignVertical="top"
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+interface SkillsTabProps {
+  hardSkills: string[];
+  newHardSkill: string;
+  setNewHardSkill: (value: string) => void;
+  onAddHardSkill: () => void;
+  onRemoveHardSkill: (skill: string) => void;
+  softSkills: string[];
+  newSoftSkill: string;
+  setNewSoftSkill: (value: string) => void;
+  onAddSoftSkill: () => void;
+  onRemoveSoftSkill: (skill: string) => void;
+}
+
+export function SkillsTab({
+  hardSkills,
+  newHardSkill,
+  setNewHardSkill,
+  onAddHardSkill,
+  onRemoveHardSkill,
+  softSkills,
+  newSoftSkill,
+  setNewSoftSkill,
+  onAddSoftSkill,
+  onRemoveSoftSkill,
+}: SkillsTabProps) {
+  return (
+    <View style={styles.tabContent}>
+      <View style={styles.editorBox}>
+        <View style={styles.inputGroup}>
+          <Label style={styles.inputLabel}>TECHNICAL SKILLS (HARD SKILLS)</Label>
+          <View style={styles.addTagRow}>
+            <TextInput
+              style={[styles.input, styles.rowFlexInput]}
+              value={newHardSkill}
+              onChangeText={setNewHardSkill}
+              placeholder="e.g. Swift, Docker, GraphQL, Redis"
+              placeholderTextColor="#5A5D54"
+              onSubmitEditing={onAddHardSkill}
+            />
+            <Pressable onPress={onAddHardSkill} style={styles.addTagBtn}>
+              <Plus size={14} color="#121212" />
+              <Text style={styles.addTagBtnText}>Add</Text>
+            </Pressable>
+          </View>
+          <View style={styles.chipsWrap}>
+            {hardSkills.map(s => (
+              <View key={s} style={styles.tagChip}>
+                <Text style={styles.tagText}>{s}</Text>
+                <Pressable onPress={() => onRemoveHardSkill(s)} accessibilityLabel={`Remove ${s}`}>
+                  <X size={12} color="#2F4F00" />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={[styles.inputGroup, { marginTop: 18 }]}>
+          <Label style={styles.inputLabel}>SOFT SKILLS & LEADERSHIP</Label>
+          <View style={styles.addTagRow}>
+            <TextInput
+              style={[styles.input, styles.rowFlexInput]}
+              value={newSoftSkill}
+              onChangeText={setNewSoftSkill}
+              placeholder="e.g. Mentorship, Cross-functional Squads"
+              placeholderTextColor="#5A5D54"
+              onSubmitEditing={onAddSoftSkill}
+            />
+            <Pressable onPress={onAddSoftSkill} style={styles.addTagBtn}>
+              <Plus size={14} color="#121212" />
+              <Text style={styles.addTagBtnText}>Add</Text>
+            </Pressable>
+          </View>
+          <View style={styles.chipsWrap}>
+            {softSkills.map(s => (
+              <View key={s} style={[styles.tagChip, styles.softTagChip]}>
+                <Text style={[styles.tagText, styles.softTagText]}>{s}</Text>
+                <Pressable onPress={() => onRemoveSoftSkill(s)} accessibilityLabel={`Remove ${s}`}>
+                  <X size={12} color="#5A5D54" />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}

@@ -1,18 +1,52 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { Text } from '@/components/atoms/typography';
 
 interface CompanyLogoProps {
   company: string;
   size?: number;
 }
 
+const MONOGRAM_PALETTES: readonly [string, string][] = [
+  ['#121212', '#B8F23E'],
+  ['#1F3A2E', '#D9F99D'],
+  ['#1E293B', '#F8FAFC'],
+  ['#2E2347', '#E9D5FF'],
+  ['#3F2A1A', '#FDE68A'],
+  ['#1B365D', '#DBEAFE'],
+];
+
+function getCompanyInitials(company: string): string {
+  const words = company
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  if (words.length === 1) {
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  return 'JH';
+}
+
+function getMonogramTone(company: string): readonly [string, string] {
+  let hash = 0;
+  for (let i = 0; i < company.length; i += 1) {
+    hash = (hash * 31 + company.charCodeAt(i)) | 0;
+  }
+  return MONOGRAM_PALETTES[Math.abs(hash) % MONOGRAM_PALETTES.length];
+}
+
 export function CompanyLogo({ company, size = 44 }: CompanyLogoProps) {
   const norm = company.toLowerCase();
+  const radiusStyle = { borderRadius: Math.max(8, Math.round(size * 0.25)) };
 
   if (norm.includes('uber')) {
     return (
-      <View style={[styles.container, { width: size, height: size, backgroundColor: '#000000' }]}>
+      <View style={[styles.container, radiusStyle, { width: size, height: size, backgroundColor: '#000000' }]}>
         <Svg width={size * 0.55} height={size * 0.55} viewBox="0 0 24 24" fill="none">
           {/* Uber geometric "U" symbol */}
           <Path
@@ -26,7 +60,7 @@ export function CompanyLogo({ company, size = 44 }: CompanyLogoProps) {
 
   if (norm.includes('amazon')) {
     return (
-      <View style={[styles.container, { width: size, height: size, backgroundColor: '#FFFFFF', borderColor: '#E5E8DE', borderWidth: 1 }]}>
+      <View style={[styles.container, radiusStyle, { width: size, height: size, backgroundColor: '#FFFFFF', borderColor: '#E5E8DE', borderWidth: 1 }]}>
         <Svg width={size * 0.65} height={size * 0.65} viewBox="0 0 24 24" fill="none">
           {/* Amazon 'a' glyph */}
           <Path
@@ -54,7 +88,7 @@ export function CompanyLogo({ company, size = 44 }: CompanyLogoProps) {
 
   if (norm.includes('spotify')) {
     return (
-      <View style={[styles.container, { width: size, height: size, backgroundColor: '#121212' }]}>
+      <View style={[styles.container, radiusStyle, { width: size, height: size, backgroundColor: '#121212' }]}>
         <Svg width={size * 0.58} height={size * 0.58} viewBox="0 0 24 24" fill="none">
           <Circle cx="12" cy="12" r="10" fill="#1DB954" />
           {/* 3 sound waves */}
@@ -83,7 +117,7 @@ export function CompanyLogo({ company, size = 44 }: CompanyLogoProps) {
 
   if (norm.includes('stripe')) {
     return (
-      <View style={[styles.container, { width: size, height: size, backgroundColor: '#635BFF' }]}>
+      <View style={[styles.container, radiusStyle, { width: size, height: size, backgroundColor: '#635BFF' }]}>
         <Svg width={size * 0.55} height={size * 0.55} viewBox="0 0 24 24" fill="none">
           <Path
             d="M13.976 9.15c-2.172-.806-3.356-1.426-3.356-2.409 0-.831.683-1.305 1.901-1.305 2.227 0 4.515.858 6.09 1.631l.89-5.494C17.652.71 14.996 0 12.193 0 6.643 0 2.87 2.836 2.87 7.502c0 4.887 4.195 6.059 7.64 7.29 2.198.784 3.01 1.488 3.01 2.477 0 .979-.867 1.5-2.28 1.5-2.278 0-5.188-1.077-7.23-2.193l-.934 5.568c2.298 1.258 5.767 1.856 8.79 1.856 5.867 0 9.874-2.738 9.874-7.618 0-4.99-4.22-6.208-7.854-7.382z"
@@ -96,7 +130,7 @@ export function CompanyLogo({ company, size = 44 }: CompanyLogoProps) {
 
   if (norm.includes('google')) {
     return (
-      <View style={[styles.container, { width: size, height: size, backgroundColor: '#FFFFFF', borderColor: '#E5E8DE', borderWidth: 1 }]}>
+      <View style={[styles.container, radiusStyle, { width: size, height: size, backgroundColor: '#FFFFFF', borderColor: '#E5E8DE', borderWidth: 1 }]}>
         <Svg width={size * 0.55} height={size * 0.55} viewBox="0 0 24 24" fill="none">
           {/* Clean Google 'G' geometric vector */}
           <Path
@@ -120,21 +154,36 @@ export function CompanyLogo({ company, size = 44 }: CompanyLogoProps) {
     );
   }
 
-  // Default clean dark monogram container
+  const [bgColor, textColor] = getMonogramTone(norm);
+  const initials = getCompanyInitials(company);
+
   return (
-    <View style={[styles.container, { width: size, height: size, backgroundColor: '#121212' }]}>
-      <Svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none">
-        <Rect x="4" y="4" width="16" height="16" rx="4" stroke="#FFFFFF" strokeWidth="2" />
-        <Path d="M9 12H15M12 9V15" stroke="#B8F23E" strokeWidth="2" strokeLinecap="round" />
-      </Svg>
+    <View
+      style={[
+        styles.container,
+        radiusStyle,
+        { width: size, height: size, backgroundColor: bgColor },
+      ]}>
+      <Text
+        style={[
+          styles.monogramText,
+          { color: textColor, fontSize: Math.max(10, Math.round(size * 0.36)) },
+        ]}>
+        {initials}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    borderRadius: 14,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
+  },
+  monogramText: {
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
 });

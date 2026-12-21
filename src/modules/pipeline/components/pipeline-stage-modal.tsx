@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Modal,
   View,
   ScrollView,
   StyleSheet,
@@ -9,9 +8,10 @@ import {
   Platform,
 } from 'react-native';
 import { router } from 'expo-router';
-import { useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
+import { useResponsive } from '@/hooks/use-responsive';
 import {
   Bot,
   Check,
@@ -26,6 +26,7 @@ import {
 import { PipelineEmailDraft, PipelineItem, PipelineStage } from '../pipeline.types';
 import { copyEmailDraft, openDraftInGmail } from '../email-draft.actions';
 import { hasEmailDraftContent } from '../email-draft.utils';
+import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { Heading, Body, Label, TextInput } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
 
@@ -74,7 +75,7 @@ function PipelineStageModalBody({
   onRemove,
 }: PipelineStageModalProps) {
   const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
+  const { isDesktop } = useResponsive();
   const [selectedStage, setSelectedStage] = useState<PipelineStage>(
     item?.stage ?? 'shortlisted'
   );
@@ -93,18 +94,6 @@ function PipelineStageModalBody({
     const timer = setTimeout(() => setCopiedDraft(false), 1800);
     return () => clearTimeout(timer);
   }, [copiedDraft]);
-
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !visible) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [onClose, visible]);
 
   if (!item) return null;
 
@@ -148,14 +137,17 @@ function PipelineStageModalBody({
   const handleAskHunter = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const contextLabel = `${item.job.title} @ ${item.job.company}`;
-    onClose();
-    router.push({
-      pathname: '/agent' as any,
-      params: {
+    useHunterLaunchStore.getState().queueLaunch({
+      title: contextLabel,
+      focus: {
+        kind: 'pipeline',
         pipelineItemId: item.id,
-        contextLabel,
+        vacancyId: item.job.id,
+        label: contextLabel,
       },
     });
+    onClose();
+    router.push('/agent' as any);
   };
 
   const handleCopyDraft = async () => {
@@ -190,28 +182,21 @@ function PipelineStageModalBody({
   };
 
   return (
-    <Modal
+    <AdaptiveModal
       visible={visible}
-      transparent
-      statusBarTranslucent
-      animationType={reducedMotion ? 'fade' : 'slide'}
-      onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable
-          style={styles.backdrop}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Close stage update modal"
-        />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.sheetContainer}>
-          <View
-            style={[
-              styles.sheetContent,
-              { paddingBottom: Math.max(insets.bottom + 18, 28) },
-            ]}>
+      onClose={onClose}
+      desktopMode="drawer"
+      maxWidth={560}
+      accessibilityLabel="Close stage update modal"
+      contentStyle={isDesktop ? styles.drawerSurfaceDesktop : styles.sheetSurfaceMobile}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.sheetContainer}>
+        <View
+          style={[
+            styles.sheetContent,
+            { paddingBottom: Math.max(insets.bottom + 18, 24) },
+          ]}>
             {/* Header */}
             <View style={styles.headerRow}>
               <View style={styles.headerTitleCol}>
@@ -475,38 +460,32 @@ function PipelineStageModalBody({
               ) : null}
             </View>
           </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+      </KeyboardAvoidingView>
+    </AdaptiveModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
+  sheetSurfaceMobile: {
+    height: '86%',
+    maxHeight: '90%',
   },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(18, 18, 18, 0.5)',
+  drawerSurfaceDesktop: {
+    height: '100%',
   },
   sheetContainer: {
+    flex: 1,
+    minHeight: 0,
     width: '100%',
-    maxWidth: 520,
-    maxHeight: '88%',
-    alignSelf: 'center',
   },
   sheetContent: {
+    flex: 1,
+    minHeight: 0,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    borderTopWidth: 1.5,
-    borderTopColor: '#E2E6DC',
     paddingHorizontal: 20,
     paddingTop: 20,
-    paddingBottom: 28,
+    paddingBottom: 24,
     gap: 14,
-    maxHeight: '100%',
   },
   bodyScroll: {
     gap: 16,

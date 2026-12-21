@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -11,9 +10,10 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
 import { Briefcase, Check, Plus, User, X } from 'lucide-react-native';
+import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { Body, Heading, Label, Text, TextInput } from '@/components/atoms/typography';
 import {
   CandidateProfile,
@@ -59,7 +59,7 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
   onSave,
 }) => {
   const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
+  const { isDesktop } = useResponsive();
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
   const [headline, setHeadline] = useState(profile?.headline ?? '');
   const [location, setLocation] = useState(profile?.location ?? '');
@@ -87,17 +87,11 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (Platform.OS !== 'web' || !visible) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSaving) {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isSaving, onClose, visible]);
+  const handleRequestClose = () => {
+    if (!isSaving) {
+      onClose();
+    }
+  };
 
   const handleAddRole = (roleToAdd?: string) => {
     const role = (roleToAdd || newRoleInput).trim();
@@ -200,48 +194,42 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
   if (!profile) return null;
 
   return (
-    <Modal
+    <AdaptiveModal
       visible={visible}
-      transparent
-      statusBarTranslucent
-      animationType={reducedMotion ? 'fade' : 'slide'}
-      onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => {
-            if (!isSaving) onClose();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Close profile edit modal"
-        />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.sheetContainer}>
-          {/* Header */}
-          <View style={styles.sheetHeader}>
-            <View style={styles.sheetTitleBlock}>
-              <Heading style={styles.sheetTitle}>Edit Profile</Heading>
-              <Body style={styles.sheetSubtitle}>
-                Identity details & career search preferences
-              </Body>
-            </View>
-            <Pressable
-              onPress={onClose}
-              disabled={isSaving}
-              style={state => [
-                styles.closeButton,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Close modal">
-              <X size={18} color="#121212" />
-            </Pressable>
+      onClose={handleRequestClose}
+      desktopMode="dialog"
+      maxWidth={680}
+      accessibilityLabel="Close profile edit modal"
+      contentStyle={isDesktop ? styles.sheetSurfaceDesktop : styles.sheetSurfaceMobile}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.sheetContainer}>
+        {/* Header */}
+        <View style={styles.sheetHeader}>
+          <View style={styles.sheetTitleBlock}>
+            <Heading style={styles.sheetTitle}>Edit Profile</Heading>
+            <Body style={styles.sheetSubtitle}>
+              Identity details & career search preferences
+            </Body>
           </View>
+          <Pressable
+            onPress={onClose}
+            disabled={isSaving}
+            style={state => [
+              styles.closeButton,
+              process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                ? styles.webSurfaceHover
+                : null,
+              state.pressed && styles.pressedFade,
+              Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                ? styles.webFocusRing
+                : null,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Close modal">
+            <X size={18} color="#121212" />
+          </Pressable>
+        </View>
 
           {formError ? (
             <View style={styles.formErrorBanner} accessibilityLiveRegion="polite">
@@ -328,6 +316,9 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
                     onPress={() => handleAddRole()}
                     style={state => [
                       styles.addTagButton,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webLimeHover
+                        : null,
                       state.pressed && styles.pressedFade,
                       Platform.OS === 'web' && (state as { focused?: boolean }).focused
                         ? styles.webFocusRing
@@ -372,6 +363,9 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
                       onPress={() => handleAddRole(s)}
                       style={state => [
                         styles.suggestionPill,
+                        process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                          ? styles.webSurfaceHover
+                          : null,
                         state.pressed && styles.pressedFade,
                         Platform.OS === 'web' && (state as { focused?: boolean }).focused
                           ? styles.webFocusRing
@@ -398,6 +392,11 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
                         style={state => [
                           styles.selectorPill,
                           isSelected && styles.selectorPillActive,
+                          process.env.EXPO_OS === 'web' &&
+                          !isSelected &&
+                          (state as { hovered?: boolean }).hovered
+                            ? styles.webSurfaceHover
+                            : null,
                           state.pressed && styles.pressedFade,
                           Platform.OS === 'web' && (state as { focused?: boolean }).focused
                             ? styles.webFocusRing
@@ -439,6 +438,9 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
                     onPress={() => handleAddLocation()}
                     style={state => [
                       styles.addTagButton,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webLimeHover
+                        : null,
                       state.pressed && styles.pressedFade,
                       Platform.OS === 'web' && (state as { focused?: boolean }).focused
                         ? styles.webFocusRing
@@ -483,6 +485,9 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
                       onPress={() => handleAddLocation(s)}
                       style={state => [
                         styles.suggestionPill,
+                        process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                          ? styles.webSurfaceHover
+                          : null,
                         state.pressed && styles.pressedFade,
                         Platform.OS === 'web' && (state as { focused?: boolean }).focused
                           ? styles.webFocusRing
@@ -514,7 +519,7 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
           <View
             style={[
               styles.sheetFooter,
-              { paddingBottom: Math.max(insets.bottom + 14, 20) },
+              { paddingBottom: isDesktop ? 18 : Math.max(insets.bottom + 14, 20) },
             ]}>
             <Pressable
               onPress={handleSave}
@@ -522,6 +527,11 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
               style={state => [
                 styles.saveButton,
                 isSaving && styles.disabledButton,
+                process.env.EXPO_OS === 'web' &&
+                !isSaving &&
+                (state as { hovered?: boolean }).hovered
+                  ? styles.webDarkHover
+                  : null,
                 state.pressed && !isSaving && styles.pressedFade,
                 Platform.OS === 'web' && (state as { focused?: boolean }).focused
                   ? styles.webFocusRing
@@ -540,29 +550,25 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
               )}
             </Pressable>
           </View>
-        </KeyboardAvoidingView>
-      </View>
-    </Modal>
+      </KeyboardAvoidingView>
+    </AdaptiveModal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 18, 18, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheetContainer: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
+  sheetSurfaceMobile: {
     height: '86%',
     maxHeight: '92%',
-    borderWidth: 1.5,
-    borderColor: Colors.light.border,
+  },
+  sheetSurfaceDesktop: {
+    height: '84%',
+    maxHeight: 780,
+  },
+  sheetContainer: {
+    flex: 1,
+    minHeight: 0,
+    width: '100%',
+    backgroundColor: '#FFFFFF',
     overflow: 'hidden',
   },
   modalScrollView: {
@@ -802,6 +808,15 @@ const styles = StyleSheet.create({
   },
   pressedFade: {
     opacity: 0.78,
+  },
+  webSurfaceHover: {
+    backgroundColor: '#F4F6F0',
+  },
+  webLimeHover: {
+    backgroundColor: '#C5F65D',
+  },
+  webDarkHover: {
+    backgroundColor: '#252622',
   },
   webFocusRing: {
     outlineWidth: 2,

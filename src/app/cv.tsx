@@ -1,6 +1,7 @@
-import { Body, Display, Heading, Label } from "@/components/atoms/typography";
+import { Body, Heading, Label } from "@/components/atoms/typography";
 import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
+import { WorkspaceHeader } from "@/components/organisms/workspace-header";
 import {
   CvBuilderModal,
   CvCertificationsSection,
@@ -29,6 +30,7 @@ import {
   Pencil,
   Phone,
 } from "lucide-react-native";
+import { useResponsive } from "@/hooks/use-responsive";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -36,7 +38,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -44,9 +45,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 type ViewMode = "builder" | "preview";
 
 export default function CvStudioScreen() {
-  const { width } = useWindowDimensions();
-  const isWideGrid = width >= 860;
-  const dockClearance = useDockClearance();
+  const { isDesktop, isTablet, isTabletUp, gutter, contentWidth } = useResponsive();
+  const isSplitDesktop = isDesktop && contentWidth >= 900;
+  const isWideContainer = isTablet && !isSplitDesktop;
+  const dockClearance = useDockClearance(undefined, 28);
 
   const { profile, isLoading, error, getProfile, updateProfile } =
     useCandidateProfile();
@@ -75,6 +77,91 @@ export default function CvStudioScreen() {
   const education = profile?.education || [];
   const certifications = profile?.certifications || [];
 
+  const builderContent = profile ? (
+    <>
+      <CvHealthIndexCard
+        metrics={cvHealth}
+        onAuditPress={() => setIsHunterAuditVisible(true)}
+        containerStyle={isTabletUp ? styles.healthCardFlush : undefined}
+      />
+
+      {/* Candidate Identity & Contact Summary */}
+      <View style={[styles.identityCard, isTabletUp && styles.identityCardWide]}>
+        <View style={styles.identityTop}>
+          <View style={styles.identityTitleBlock}>
+            <Heading style={styles.identityName}>{displayName}</Heading>
+            <Body style={styles.identityRole}>{displayRole}</Body>
+          </View>
+          <View style={styles.locationTag}>
+            <MapPin size={11} color="#2F4F00" />
+            <Body style={styles.locationTagText}>
+              {displayLocation}
+            </Body>
+          </View>
+        </View>
+
+        <View style={styles.contactsRow}>
+          {displayContact?.email ? (
+            <View style={styles.contactItem}>
+              <Mail size={12} color="#5A5D54" />
+              <Body style={styles.contactItemText}>
+                {displayContact.email}
+              </Body>
+            </View>
+          ) : null}
+          {displayContact?.phone ? (
+            <View style={styles.contactItem}>
+              <Phone size={12} color="#5A5D54" />
+              <Body style={styles.contactItemText}>
+                {displayContact.phone}
+              </Body>
+            </View>
+          ) : null}
+          {displayContact?.portfolio ? (
+            <View style={styles.contactItem}>
+              <Globe size={12} color="#5A5D54" />
+              <Body style={styles.contactItemText}>
+                {displayContact.portfolio.replace(/^https?:\/\//, "")}
+              </Body>
+            </View>
+          ) : null}
+          {displayContact?.github ? (
+            <View style={styles.contactItem}>
+              <Code2 size={12} color="#5A5D54" />
+              <Body style={styles.contactItemText}>
+                {displayContact.github}
+              </Body>
+            </View>
+          ) : null}
+          {displayContact?.linkedin ? (
+            <View style={styles.contactItem}>
+              <Link2 size={12} color="#5A5D54" />
+              <Body style={styles.contactItemText}>
+                {displayContact.linkedin}
+              </Body>
+            </View>
+          ) : null}
+        </View>
+
+        {displaySummary ? (
+          <View style={styles.summaryContainer}>
+            <Body style={styles.summaryText}>{displaySummary}</Body>
+          </View>
+        ) : null}
+      </View>
+
+      <CvSkillsCategorizedSection
+        hardSkills={hardSkills}
+        softSkills={softSkills}
+      />
+      <CvExperienceList experiences={experiences} />
+      <CvProjectsSection projects={projects} />
+      <CvOrganizationSection organizations={organizations} />
+      <CvEducationSection education={education} />
+      <CvCertificationsSection certifications={certifications} />
+    </>
+  ) : null;
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <StatusBar style="dark" />
@@ -83,102 +170,114 @@ export default function CvStudioScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: dockClearance }}
       >
-        <View style={[styles.pageColumn, isWideGrid && styles.pageColumnWide]}>
+        <View
+          style={[
+            styles.pageColumn,
+            isWideContainer && styles.pageColumnWide,
+            isSplitDesktop && styles.pageColumnSplitDesktop,
+            isTabletUp && { paddingHorizontal: Math.max(0, gutter - 20) },
+          ]}
+        >
           {/* Screen Header */}
           <View style={styles.header}>
-            <View style={styles.badgeRow}>
-              <View style={styles.iconCircle}>
-                <FileText size={13} color="#121212" />
+            <WorkspaceHeader
+              eyebrow="CAREER DOSSIER"
+              title="CV Studio"
+              rightAccessory={
+                <Pressable
+                  onPress={() => setIsEditModalVisible(true)}
+                  style={(state) => [
+                    styles.editHeaderButton,
+                    isTabletUp && styles.editHeaderButtonWide,
+                    (state as { hovered?: boolean }).hovered && styles.controlHovered,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === "web" &&
+                    (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                    Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit master dossier"
+                >
+                  <Pencil size={13} color="#121212" />
+                  <Label style={styles.editHeaderText}>BUILD CV</Label>
+                </Pressable>
+              }
+            />
+
+            {/* Segmented View Mode Toggle (hidden on wide split desktop) */}
+            {!isSplitDesktop ? (
+              <View style={[styles.toggleRow, isTablet && styles.toggleRowWide]}>
+                <Pressable
+                  onPress={() => handleToggleViewMode("builder")}
+                  style={(state) => [
+                    styles.togglePill,
+                    isTablet && styles.togglePillWide,
+                    viewMode === "builder"
+                      ? styles.togglePillActive
+                      : (state as { hovered?: boolean }).hovered && styles.togglePillHovered,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === "web" &&
+                    (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                    Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityLabel="Modular Builder"
+                  accessibilityState={{ selected: viewMode === "builder" }}
+                >
+                  <FileText
+                    size={14}
+                    color={viewMode === "builder" ? "#121212" : "#5A5D54"}
+                  />
+                  <Label
+                    numberOfLines={1}
+                    style={[
+                      styles.toggleText,
+                      viewMode === "builder" && styles.toggleTextActive,
+                    ]}
+                  >
+                    Builder
+                  </Label>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => handleToggleViewMode("preview")}
+                  style={(state) => [
+                    styles.togglePill,
+                    isTablet && styles.togglePillWide,
+                    viewMode === "preview"
+                      ? styles.togglePillActive
+                      : (state as { hovered?: boolean }).hovered && styles.togglePillHovered,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === "web" &&
+                    (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                    Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityLabel="ATS Preview & Export"
+                  accessibilityState={{ selected: viewMode === "preview" }}
+                >
+                  <Eye
+                    size={14}
+                    color={viewMode === "preview" ? "#121212" : "#5A5D54"}
+                  />
+                  <Label
+                    numberOfLines={1}
+                    style={[
+                      styles.toggleText,
+                      viewMode === "preview" && styles.toggleTextActive,
+                    ]}
+                  >
+                    ATS Preview
+                  </Label>
+                </Pressable>
               </View>
-              <Label style={styles.badgeText}>CAREER DOSSIER STUDIO</Label>
-            </View>
-
-            <View style={styles.titleRow}>
-              <Display style={styles.title}>CV STUDIO & BUILDER</Display>
-
-              <Pressable
-                onPress={() => setIsEditModalVisible(true)}
-                style={(state) => [
-                  styles.editHeaderButton,
-                  state.pressed && styles.pressedFade,
-                  Platform.OS === "web" &&
-                  (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
-                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Edit master dossier"
-              >
-                <Pencil size={13} color="#121212" />
-                <Label style={styles.editHeaderText}>BUILD CV</Label>
-              </Pressable>
-            </View>
-
-            {/* Segmented View Mode Toggle */}
-            <View style={styles.toggleRow}>
-              <Pressable
-                onPress={() => handleToggleViewMode("builder")}
-                style={(state) => [
-                  styles.togglePill,
-                  viewMode === "builder" && styles.togglePillActive,
-                  state.pressed && styles.pressedFade,
-                  Platform.OS === "web" &&
-                  (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
-                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-                ]}
-                accessibilityRole="tab"
-                accessibilityLabel="Modular Builder"
-                accessibilityState={{ selected: viewMode === "builder" }}
-              >
-                <FileText
-                  size={14}
-                  color={viewMode === "builder" ? "#121212" : "#5A5D54"}
-                />
-                <Label
-                  numberOfLines={1}
-                  style={[
-                    styles.toggleText,
-                    viewMode === "builder" && styles.toggleTextActive,
-                  ]}
-                >
-                  Builder
-                </Label>
-              </Pressable>
-
-              <Pressable
-                onPress={() => handleToggleViewMode("preview")}
-                style={(state) => [
-                  styles.togglePill,
-                  viewMode === "preview" && styles.togglePillActive,
-                  state.pressed && styles.pressedFade,
-                  Platform.OS === "web" &&
-                  (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
-                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-                ]}
-                accessibilityRole="tab"
-                accessibilityLabel="ATS Preview & Export"
-                accessibilityState={{ selected: viewMode === "preview" }}
-              >
-                <Eye
-                  size={14}
-                  color={viewMode === "preview" ? "#121212" : "#5A5D54"}
-                />
-                <Label
-                  numberOfLines={1}
-                  style={[
-                    styles.toggleText,
-                    viewMode === "preview" && styles.toggleTextActive,
-                  ]}
-                >
-                  ATS Preview
-                </Label>
-              </Pressable>
-            </View>
+            ) : null}
           </View>
 
           {/* Loading, Error, Empty, or Data Views */}
@@ -221,88 +320,15 @@ export default function CvStudioScreen() {
                 skills, and education.
               </Body>
             </View>
-          ) : viewMode === "builder" ? (
-            <>
-              <CvHealthIndexCard
-                metrics={cvHealth}
-                onAuditPress={() => setIsHunterAuditVisible(true)}
-              />
-
-              {/* Candidate Identity & Contact Summary */}
-              <View style={styles.identityCard}>
-                <View style={styles.identityTop}>
-                  <View style={styles.identityTitleBlock}>
-                    <Heading style={styles.identityName}>{displayName}</Heading>
-                    <Body style={styles.identityRole}>{displayRole}</Body>
-                  </View>
-                  <View style={styles.locationTag}>
-                    <MapPin size={11} color="#2F4F00" />
-                    <Body style={styles.locationTagText}>
-                      {displayLocation}
-                    </Body>
-                  </View>
-                </View>
-
-                <View style={styles.contactsRow}>
-                  {displayContact?.email ? (
-                    <View style={styles.contactItem}>
-                      <Mail size={12} color="#5A5D54" />
-                      <Body style={styles.contactItemText}>
-                        {displayContact.email}
-                      </Body>
-                    </View>
-                  ) : null}
-                  {displayContact?.phone ? (
-                    <View style={styles.contactItem}>
-                      <Phone size={12} color="#5A5D54" />
-                      <Body style={styles.contactItemText}>
-                        {displayContact.phone}
-                      </Body>
-                    </View>
-                  ) : null}
-                  {displayContact?.portfolio ? (
-                    <View style={styles.contactItem}>
-                      <Globe size={12} color="#5A5D54" />
-                      <Body style={styles.contactItemText}>
-                        {displayContact.portfolio.replace(/^https?:\/\//, "")}
-                      </Body>
-                    </View>
-                  ) : null}
-                  {displayContact?.github ? (
-                    <View style={styles.contactItem}>
-                      <Code2 size={12} color="#5A5D54" />
-                      <Body style={styles.contactItemText}>
-                        {displayContact.github}
-                      </Body>
-                    </View>
-                  ) : null}
-                  {displayContact?.linkedin ? (
-                    <View style={styles.contactItem}>
-                      <Link2 size={12} color="#5A5D54" />
-                      <Body style={styles.contactItemText}>
-                        {displayContact.linkedin}
-                      </Body>
-                    </View>
-                  ) : null}
-                </View>
-
-                {displaySummary ? (
-                  <View style={styles.summaryContainer}>
-                    <Body style={styles.summaryText}>{displaySummary}</Body>
-                  </View>
-                ) : null}
+          ) : isSplitDesktop ? (
+            <View style={styles.splitRow}>
+              <View style={styles.splitLeft}>{builderContent}</View>
+              <View style={styles.splitRight}>
+                <CvDocumentPreview profile={profile} embedded />
               </View>
-
-              <CvSkillsCategorizedSection
-                hardSkills={hardSkills}
-                softSkills={softSkills}
-              />
-              <CvExperienceList experiences={experiences} />
-              <CvProjectsSection projects={projects} />
-              <CvOrganizationSection organizations={organizations} />
-              <CvEducationSection education={education} />
-              <CvCertificationsSection certifications={certifications} />
-            </>
+            </View>
+          ) : viewMode === "builder" ? (
+            builderContent
           ) : (
             <CvDocumentPreview profile={profile} />
           )}
@@ -338,53 +364,35 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   pageColumnWide: {
-    maxWidth: 820,
-    paddingHorizontal: 12,
+    maxWidth: Layout.maxWidthWide,
+  },
+  pageColumnSplitDesktop: {
+    maxWidth: Layout.maxWidthWorkspace,
+  },
+  healthCardFlush: {
+    marginTop: 4,
+  },
+  splitRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 4,
+    paddingRight: 20,
+  },
+  splitLeft: {
+    flex: 1.12,
+    minWidth: 0,
+  },
+  splitRight: {
+    flex: 0.88,
+    minWidth: 0,
+    ...(process.env.EXPO_OS === "web"
+      ? ({ position: "sticky", top: 16 } as any)
+      : null),
   },
   header: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 14,
     gap: 10,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  iconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: Radius.full,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  badgeText: {
-    flexShrink: 1,
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#121212",
-    letterSpacing: 0.5,
-  },
-  titleRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignItems: "flex-end",
-    columnGap: 12,
-    rowGap: 10,
-  },
-  title: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 160,
-    fontSize: 26,
-    lineHeight: 30,
-    color: "#121212",
-    fontWeight: "900",
+    marginBottom: 8,
   },
   editHeaderButton: {
     ...ControlPresets.secondaryOutline,
@@ -395,6 +403,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     paddingHorizontal: 14,
+  },
+  editHeaderButtonWide: {
+    minHeight: 40,
+    borderRadius: Radius.full,
+    borderCurve: "continuous",
   },
   editHeaderText: {
     fontSize: 11,
@@ -407,8 +420,11 @@ const styles = StyleSheet.create({
     backgroundColor: "#EAEFE2",
     borderRadius: Radius.full,
     padding: 4,
-    marginTop: 4,
     gap: 4,
+  },
+  toggleRowWide: {
+    maxWidth: 340,
+    borderRadius: Radius.full,
   },
   togglePill: {
     flex: 1,
@@ -421,10 +437,21 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: Radius.full,
   },
+  togglePillWide: {
+    minHeight: 38,
+    borderRadius: Radius.full,
+  },
   togglePillActive: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: Colors.light.border,
+  },
+  togglePillHovered: {
+    backgroundColor: "rgba(255, 255, 255, 0.55)",
+  },
+  controlHovered: {
+    backgroundColor: Colors.light.background,
+    borderColor: Colors.light.text,
   },
   toggleText: {
     fontSize: 12,
@@ -474,10 +501,16 @@ const styles = StyleSheet.create({
   identityCard: {
     ...SurfacePresets.cardStatic,
     borderRadius: Radius.lg,
+    borderCurve: "continuous",
     padding: 18,
     marginHorizontal: 20,
     marginTop: 24,
     gap: 12,
+  },
+  identityCardWide: {
+    borderRadius: Radius.lg,
+    boxShadow: "none",
+    marginTop: 18,
   },
   identityTop: {
     flexDirection: "row",

@@ -18,8 +18,9 @@ import Animated, {
 import { StatusBar } from 'expo-status-bar';
 import { CheckCircle2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Radius } from '@/constants/theme';
+import { Colors, Radius } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
+import { useResponsive } from '@/hooks/use-responsive';
 import { Job } from '../vacancies.types';
 import { useVacanciesStore } from '../vacancies.store';
 import { usePipeline } from '@/modules/pipeline';
@@ -49,6 +50,8 @@ export function DailyMatchModal({
   matchScores = {},
 }: DailyMatchModalProps) {
   const reducedMotion = useReducedMotion();
+  const { isDesktop } = useResponsive();
+  const isDesktopFrame = isDesktop && process.env.EXPO_OS === 'web';
 
   const [deckJobs, setDeckJobs] = useState<Job[]>(jobs);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -197,6 +200,9 @@ export function DailyMatchModal({
     if (Platform.OS !== 'web' || !visible || activeJobDetail) return;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      const targetTag = (event.target as { tagName?: string } | null)?.tagName;
+      if (targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
+
       if (event.key === 'Escape') {
         event.preventDefault();
         handleClose();
@@ -215,6 +221,9 @@ export function DailyMatchModal({
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         handleTrack();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        setActiveJobDetail(currentJob);
       }
     };
 
@@ -257,12 +266,16 @@ export function DailyMatchModal({
   return (
     <Modal
       visible={visible}
-      animationType={reducedMotion ? 'fade' : 'slide'}
-      presentationStyle="fullScreen"
+      transparent={isDesktopFrame}
+      statusBarTranslucent
+      animationType={reducedMotion ? 'fade' : isDesktopFrame ? 'fade' : 'slide'}
+      presentationStyle={isDesktopFrame ? undefined : 'fullScreen'}
       onRequestClose={handleClose}>
       <GestureHandlerRootView style={styles.gestureRoot}>
-        <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-          <StatusBar style="dark" />
+        <View style={[styles.mobileFullRoot, isDesktopFrame && styles.desktopBackdrop]}>
+          <View style={[styles.mobileFullRoot, isDesktopFrame && styles.desktopFrame]}>
+            <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
+              <StatusBar style="dark" />
 
           {/* Floating Minimal Top Bar */}
           <View style={styles.topBarWrapper}>
@@ -373,6 +386,11 @@ export function DailyMatchModal({
                   disabled={isAnimatingExit}
                 />
               </View>
+              {isDesktopFrame ? (
+                <Text style={styles.keyboardHintText}>
+                  ArrowLeft Pass · ArrowRight Save · Enter Details · Z Undo · Esc Close
+                </Text>
+              ) : null}
             </View>
           ) : null}
 
@@ -392,7 +410,9 @@ export function DailyMatchModal({
               setActiveJobDetail(null);
             }}
           />
-        </SafeAreaView>
+            </SafeAreaView>
+          </View>
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );
@@ -401,6 +421,27 @@ export function DailyMatchModal({
 const styles = StyleSheet.create({
   gestureRoot: {
     flex: 1,
+  },
+  mobileFullRoot: {
+    flex: 1,
+    width: '100%',
+  },
+  desktopBackdrop: {
+    backgroundColor: 'rgba(18, 18, 18, 0.52)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  desktopFrame: {
+    width: '100%',
+    maxWidth: 720,
+    maxHeight: '92%',
+    borderRadius: Radius.xl,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    backgroundColor: Colors.light.background,
+    overflow: 'hidden',
   },
   safeArea: {
     flex: 1,
@@ -509,6 +550,13 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
     paddingTop: 4,
     alignItems: 'center',
+    gap: 8,
+  },
+  keyboardHintText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: Colors.light.textMuted,
+    textAlign: 'center',
   },
   controlsInner: {
     width: '100%',

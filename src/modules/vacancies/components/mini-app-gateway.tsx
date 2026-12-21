@@ -1,22 +1,26 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { Bot, Briefcase, FileText, Layers } from 'lucide-react-native';
 import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { Label, Text } from '@/components/atoms/typography';
 
 interface MiniAppGatewayProps {
   onOpenDailyMatch: () => void;
   unreviewedMatchCount?: number;
   hunterDiscoveredCount?: number;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function MiniAppGateway({
   onOpenDailyMatch,
   unreviewedMatchCount = 0,
   hunterDiscoveredCount = 0,
+  containerStyle,
 }: MiniAppGatewayProps) {
+  const { isTabletUp } = useResponsive();
   const handleOpenDailyMatch = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     onOpenDailyMatch();
@@ -28,8 +32,8 @@ export function MiniAppGateway({
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
+    <View style={[styles.container, containerStyle]}>
+      <View style={[styles.card, isTabletUp && styles.cardFlatDesktop]}>
         <View style={styles.headerRow}>
           <Label style={styles.headerLabel}>Quick Access</Label>
           <Text style={styles.headerSub}>Workspace tools</Text>
@@ -129,6 +133,11 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     paddingHorizontal: 16,
     gap: 12,
+  },
+  cardFlatDesktop: {
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    boxShadow: 'none',
   },
   headerRow: {
     flexDirection: 'row',

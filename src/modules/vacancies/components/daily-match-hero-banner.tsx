@@ -1,9 +1,10 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { Heading, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { CandidateProfile } from '@/modules/cv-studio/cv.types';
@@ -18,6 +19,7 @@ interface DailyMatchHeroBannerProps {
   profile?: CandidateProfile | null;
   count?: number;
   topScore?: number;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 function HeroDarkScoreRing({ score }: { score: number }) {
@@ -72,7 +74,9 @@ export function DailyMatchHeroBanner({
   profile,
   count = 0,
   topScore,
+  containerStyle,
 }: DailyMatchHeroBannerProps) {
+  const { isTabletUp } = useResponsive();
   const hero = resolveDailyMatchHeroState(topJob, profile, count);
   const companyName = topJob?.company || 'Verified Employer';
   const salaryLabel = hero.mode === 'curated' ? topJob?.salary : undefined;
@@ -143,8 +147,8 @@ export function DailyMatchHeroBanner({
     );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
+    <View style={[styles.container, containerStyle]}>
+      <View style={[styles.card, isTabletUp && styles.cardWide]}>
         {/* Top Meta Header */}
         <View style={styles.topHeaderRow}>
           {hero.mode === 'curated' ? (
@@ -169,6 +173,9 @@ export function DailyMatchHeroBanner({
             onPress={handleInspect}
             style={state => [
               styles.inspectArea,
+              process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                ? styles.webInspectHover
+                : null,
               state.pressed && styles.pressedFade,
               Platform.OS === 'web' && (state as { focused?: boolean }).focused
                 ? styles.webDarkFocusRing
@@ -182,11 +189,15 @@ export function DailyMatchHeroBanner({
           heroPreviewContent
         )}
 
-        {/* Primary CTA Full-Width Button */}
+        {/* Primary CTA */}
         <Pressable
           onPress={handlePrimaryPress}
           style={state => [
             styles.actionBtn,
+            isTabletUp && styles.actionBtnWide,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.webActionHover
+              : null,
             state.pressed && styles.pressedFade,
             Platform.OS === 'web' && (state as { focused?: boolean }).focused
               ? styles.webDarkFocusRing
@@ -217,6 +228,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: 18,
     gap: 12,
+  },
+  cardWide: {
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
+    padding: 20,
+    gap: 14,
   },
   topHeaderRow: {
     flexDirection: 'row',
@@ -381,6 +398,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     backgroundColor: '#B8F23E',
     borderRadius: Radius.full,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -389,6 +407,14 @@ const styles = StyleSheet.create({
     paddingRight: 10,
     marginTop: 2,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  actionBtnWide: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    borderRadius: Radius.full,
+    gap: 12,
+    paddingLeft: 18,
+    paddingRight: 10,
   },
   actionBtnText: {
     fontSize: 13,
@@ -403,6 +429,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  webInspectHover: {
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+  },
+  webActionHover: {
+    backgroundColor: '#C5F65D',
   },
   pressedFade: {
     opacity: 0.82,
