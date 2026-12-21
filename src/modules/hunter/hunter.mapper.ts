@@ -8,10 +8,13 @@ import {
 } from '@/services/api/api-utils';
 import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
 import { mapApiVacancyToJob } from '@/modules/vacancies/vacancies.mapper';
-import type { PipelineEmailDraft } from '@/modules/pipeline/pipeline.types';
+import type { PipelineEmailDraft, PipelineItem } from '@/modules/pipeline/pipeline.types';
+import type { Job } from '@/modules/vacancies/vacancies.types';
 import type {
   HunterCvUpdateMeta,
   HunterExecutionOutcome,
+  HunterFocusContext,
+  HunterMentionOption,
   HunterMessage,
   HunterMutatedDomain,
   HunterPipelineUpdateMeta,
@@ -28,6 +31,60 @@ const STEP_STATUSES = new Set<StepStatus>(['pending', 'running', 'completed', 'f
 export type ApiHunterSession = Record<string, unknown>;
 export type ApiHunterMessage = Record<string, unknown>;
 
+export function mapApiFocusContext(raw: unknown): HunterFocusContext | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const rawPipe = r.pipeline_item_id ?? r.pipelineItemId;
+  const rawVac = r.vacancy_id ?? r.vacancyId;
+  const pipelineItemId =
+    rawPipe !== undefined && rawPipe !== null && Number(rawPipe) > 0 ? String(rawPipe) : undefined;
+  const vacancyId =
+    rawVac !== undefined && rawVac !== null && Number(rawVac) > 0 ? String(rawVac) : undefined;
+  const rawKind = typeof r.kind === 'string' ? r.kind.trim().toLowerCase() : '';
+  const kind: HunterFocusContext['kind'] =
+    rawKind === 'cv'
+      ? 'cv'
+      : rawKind === 'pipeline' || pipelineItemId
+        ? 'pipeline'
+        : vacancyId
+          ? 'vacancy'
+          : undefined;
+  if (!kind && !pipelineItemId && !vacancyId) return null;
+
+  const label =
+    (typeof r.label === 'string' ? r.label.trim() : '') ||
+    (kind === 'cv'
+      ? 'CV Studio Profile'
+      : pipelineItemId
+        ? `Tracked Role #${pipelineItemId}`
+        : `Role #${vacancyId}`);
+
+  return {
+    kind,
+    ...(pipelineItemId ? { pipelineItemId } : {}),
+    ...(vacancyId ? { vacancyId } : {}),
+    label,
+  };
+}
+
+export function mapFocusContextToApiPayload(
+  focus: HunterFocusContext | null | undefined,
+): Record<string, unknown> | null {
+  if (!focus) return null;
+  const pipeId = focus.pipelineItemId ? toNumericApiId(focus.pipelineItemId) : 0;
+  const vacId = focus.vacancyId ? toNumericApiId(focus.vacancyId) : 0;
+  const kind = focus.kind ?? (pipeId > 0 ? 'pipeline' : vacId > 0 ? 'vacancy' : 'cv');
+  if (pipeId <= 0 && vacId <= 0 && kind !== 'cv') {
+    return null;
+  }
+  return {
+    kind,
+    ...(pipeId > 0 ? { pipeline_item_id: pipeId } : {}),
+    ...(vacId > 0 ? { vacancy_id: vacId } : {}),
+    ...(focus.label?.trim() ? { label: focus.label.trim() } : {}),
+  };
+}
+
 export function mapApiHunterSession(raw: ApiHunterSession): HunterSession {
   const data = camelize<{
     id?: string | number;
@@ -37,6 +94,7 @@ export function mapApiHunterSession(raw: ApiHunterSession): HunterSession {
     createdAt?: string | number | null;
     updatedAt?: string | number | null;
   }>(raw);
+  const focusContext = mapApiFocusContext(raw.focus_context ?? raw.focusContext);
 
   return {
     id: String(data.id ?? ''),
@@ -45,6 +103,7 @@ export function mapApiHunterSession(raw: ApiHunterSession): HunterSession {
     updatedAt: parseApiTimestamp(data.updatedAt),
     lastSnippet: data.lastSnippet,
     jobsFoundCount: Number(data.jobsFoundCount ?? 0),
+    ...(focusContext ? { focusContext } : {}),
   };
 }
 
@@ -148,7 +207,12 @@ export function extractPipelineUpdatesFromSteps(
 
     results.push({
       type: 'pipeline_updated',
-      action: meta.action === 'added' ? 'added' : 'updated',
+      action:
+        meta.action === 'added'
+          ? 'added'
+          : meta.action === 'removed'
+            ? 'removed'
+            : 'updated',
       pipelineItemId: String(meta.pipeline_item_id ?? meta.pipelineItemId ?? ''),
       vacancyId: String(meta.vacancy_id ?? meta.vacancyId ?? ''),
       title: typeof meta.title === 'string' ? meta.title : undefined,
@@ -170,6 +234,18 @@ export function mapApiHunterMessage(raw: ApiHunterMessage): HunterMessage {
     : Array.isArray(raw.suggestedPrompts)
       ? raw.suggestedPrompts
       : [];
+  const rawCtx = raw.context_meta ?? raw.contextMeta;
+  const ctxRecord =
+    rawCtx && typeof rawCtx === 'object' && !Array.isArray(rawCtx)
+      ? (rawCtx as Record<string, unknown>)
+      : null;
+  const attachmentName =
+    ctxRecord && typeof ctxRecord.attachment_name === 'string' && ctxRecord.attachment_name.trim()
+      ? ctxRecord.attachment_name.trim()
+      : ctxRecord && typeof ctxRecord.attachmentName === 'string' && ctxRecord.attachmentName.trim()
+        ? ctxRecord.attachmentName.trim()
+        : undefined;
+  const focusContext = ctxRecord ? mapApiFocusContext(ctxRecord.focus) : null;
 
   return {
     id: String(raw.id ?? ''),
@@ -181,6 +257,8 @@ export function mapApiHunterMessage(raw: ApiHunterMessage): HunterMessage {
     steps: rawSteps.map((s) => mapApiHunterStep((s ?? {}) as Record<string, unknown>)),
     jobs: rawJobs.map((j) => mapApiVacancyToJob((j ?? {}) as Record<string, unknown>)),
     suggestedPrompts: rawPrompts.filter((p): p is string => typeof p === 'string' && p.length > 0),
+    ...(attachmentName ? { attachmentName } : {}),
+    ...(focusContext ? { focusContext } : {}),
   };
 }
 
@@ -276,6 +354,181 @@ export function parseSSEBuffer(chunked: string): { frames: ParsedSSEFrame[]; res
   }
 
   return { frames, rest };
+}
+
+export function getLatestSuggestedPrompts(
+  messages: HunterMessage[],
+  isHunting: boolean,
+): string[] {
+  if (isHunting || messages.length === 0) return [];
+  const last = messages[messages.length - 1];
+  if (last.role !== 'agent' || last.isStreaming) return [];
+  return last.suggestedPrompts && last.suggestedPrompts.length > 0 ? last.suggestedPrompts : [];
+}
+
+function isPlanStep(step: HunterStatusStep): boolean {
+  return step.id === 'step-plan' || step.label.trim().toLowerCase().startsWith('planned');
+}
+
+export function isTrivialPlanOnlySteps(steps?: HunterStatusStep[]): boolean {
+  if (!steps || steps.length === 0) return true;
+  if (steps.length !== 1) return false;
+  const only = steps[0];
+  return !only.meta && only.status === 'completed' && isPlanStep(only);
+}
+
+export function getStatusTickerSummary(
+  steps: HunterStatusStep[],
+  isHunting: boolean,
+): string {
+  if (steps.length === 0) {
+    return isHunting ? 'Thinking...' : 'Done';
+  }
+  if (isHunting) {
+    for (let i = steps.length - 1; i >= 0; i--) {
+      if (steps[i].status === 'running' && steps[i].label.trim()) {
+        return steps[i].label.trim();
+      }
+    }
+    const lastLabel = steps[steps.length - 1]?.label?.trim();
+    return lastLabel || 'Thinking...';
+  }
+
+  const meaningful = steps.filter((s) => !isPlanStep(s) || Boolean(s.meta));
+  const target = meaningful.length > 0 ? meaningful : steps;
+  if (target.length === 1) {
+    return target[0].label.trim() || '1 action completed';
+  }
+  return `${target.length} actions completed`;
+}
+
+export function extractMentionQuery(text: string): {
+  active: boolean;
+  query: string;
+  startIndex: number;
+} {
+  const match = text.match(/(?:^|\s)@([^\s@]*)$/);
+  if (!match || match.index === undefined) {
+    return { active: false, query: '', startIndex: -1 };
+  }
+  const atOffset = match[0].indexOf('@');
+  return {
+    active: true,
+    query: match[1] ?? '',
+    startIndex: match.index + atOffset,
+  };
+}
+
+export function stripMentionToken(text: string, startIndex: number): string {
+  if (startIndex < 0 || startIndex > text.length) return text;
+  const before = text.slice(0, startIndex).replace(/[ \t]+$/, '');
+  return before ? `${before} ` : '';
+}
+
+export function buildHunterMentionOptions(
+  query: string,
+  pipelineItems: PipelineItem[],
+  jobs: Job[],
+): HunterMentionOption[] {
+  const needle = query.trim().toLowerCase();
+  const options: HunterMentionOption[] = [];
+
+  const matches = (label: string, subtitle: string, badge?: string) => {
+    if (!needle) return true;
+    return `${label} ${subtitle} ${badge ?? ''}`.toLowerCase().includes(needle);
+  };
+
+  if (matches('CV Studio Profile', 'Your current resume, skills, and preferences', 'CV')) {
+    options.push({
+      id: 'cv-studio-profile',
+      kind: 'cv',
+      label: 'CV Studio Profile',
+      subtitle: 'Resume, skills, experience & preferences',
+      badge: 'CV',
+    });
+  }
+
+  const trackedVacancyIds = new Set<string>();
+  for (const item of pipelineItems) {
+    trackedVacancyIds.add(item.job.id);
+    const label = `${item.job.title} @ ${item.job.company}`;
+    const subtitle = [item.job.location, item.atsScore ? `ATS ${item.atsScore}%` : '']
+      .filter(Boolean)
+      .join(' · ');
+    const badge = item.stage.toUpperCase();
+    if (matches(label, subtitle, badge)) {
+      options.push({
+        id: `pipeline-${item.id}`,
+        kind: 'pipeline',
+        label,
+        subtitle: subtitle || 'Saved in Tracker',
+        badge,
+        pipelineItemId: item.id,
+        vacancyId: item.job.id,
+      });
+    }
+    if (options.length >= 8) return options;
+  }
+
+  for (const job of jobs) {
+    if (trackedVacancyIds.has(job.id)) continue;
+    const label = `${job.title} @ ${job.company}`;
+    const subtitle = [job.location, job.salary].filter(Boolean).join(' · ');
+    if (matches(label, subtitle, job.workplaceType)) {
+      options.push({
+        id: `vacancy-${job.id}`,
+        kind: 'vacancy',
+        label,
+        subtitle: subtitle || job.workplaceType,
+        badge: 'JOB',
+        vacancyId: job.id,
+      });
+    }
+    if (options.length >= 8) break;
+  }
+
+  return options;
+}
+
+export function parseUserMessageDisplay(
+  content: string,
+  meta?: { attachmentName?: string; focusContext?: HunterFocusContext | null },
+): {
+  attachedPdfName: string | null;
+  focusedRoleLabel: string | null;
+  bodyText: string;
+} {
+  let remaining = content;
+  let attachedPdfName: string | null = meta?.attachmentName?.trim() || null;
+  let focusedRoleLabel: string | null = meta?.focusContext?.label?.trim() || null;
+
+  for (let i = 0; i < 2; i++) {
+    const pdfMatch = remaining.match(/^\[Attached PDF:\s*([^\]]+)\](?:\r?\n)?([\s\S]*)$/);
+    if (pdfMatch) {
+      if (attachedPdfName === null) {
+        attachedPdfName = pdfMatch[1].trim() || 'resume.pdf';
+      }
+      remaining = pdfMatch[2];
+      continue;
+    }
+
+    const focusMatch = remaining.match(/^\[Focused(?: Tracked)? Role:\s*([^\]]+)\](?:\r?\n)?([\s\S]*)$/);
+    if (focusMatch) {
+      if (focusedRoleLabel === null) {
+        const rawLabel = focusMatch[1].split('|')[0]?.trim();
+        focusedRoleLabel = rawLabel || 'Focused Role';
+      }
+      remaining = focusMatch[2];
+      continue;
+    }
+    break;
+  }
+
+  return {
+    attachedPdfName,
+    focusedRoleLabel,
+    bodyText: remaining.trim(),
+  };
 }
 
 export function formatHunterErrorMessage(err: unknown, fallback: string): string {

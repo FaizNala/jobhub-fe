@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Crypto from 'expo-crypto';
-import { ApiRequestError } from '@/services/api/api-client';
+import { ApiRequestError, isAbortError } from '@/services/api/api-client';
 import { queryClient, queryKeys } from '@/services/api/query-client';
 import { useAuthStore } from '@/modules/auth/auth.store';
 import {
   extractCvUpdateFromSteps,
   extractPipelineUpdatesFromSteps,
   formatHunterErrorMessage,
+  getLatestSuggestedPrompts,
 } from './hunter.mapper';
 import { hunterService } from './hunter.service';
 import {
+  CreateSessionDto,
   HunterAttachment,
   HunterFocusContext,
   HunterMessage,
   HunterSession,
 } from './hunter.types';
 
-export function useHunterChat() {
+export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
+  const deferInitialLoadRef = useRef(Boolean(options?.deferInitialLoad));
   const [sessions, setSessions] = useState<HunterSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>('');
   const [messages, setMessages] = useState<HunterMessage[]>([]);
@@ -35,6 +38,7 @@ export function useHunterChat() {
   }, [activeSessionId]);
 
   const latestMessageReqRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const pendingKeyRef = useRef<{ sessionId: string; prompt: string; key: string } | null>(null);
 
   const refreshSessions = useCallback(async (preferredId?: string): Promise<HunterSession[]> => {
@@ -76,6 +80,8 @@ export function useHunterChat() {
 
   const switchSession = useCallback(
     async (sessionId: string) => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
       activeSessionIdRef.current = sessionId;
       setActiveSessionId(sessionId);
       setError(null);
@@ -90,24 +96,54 @@ export function useHunterChat() {
   );
 
   const createNewSession = useCallback(
-    async (title?: string): Promise<HunterSession | null> => {
+    async (titleOrDto?: string | CreateSessionDto): Promise<HunterSession | null> => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
       setError(null);
       setIsInsufficientCredits(false);
       setLastFailedPrompt(null);
       setLastFailedAttachment(null);
       setLastFailedFocus(null);
       pendingKeyRef.current = null;
+      const dto: CreateSessionDto =
+        typeof titleOrDto === 'string'
+          ? { title: titleOrDto }
+          : (titleOrDto ?? {});
       try {
-        const res = await hunterService.createSession({ title });
+        const res = await hunterService.createSession(dto);
+        setSessions((prev) => [res.data, ...prev.filter((s) => s.id !== res.data.id)]);
+        activeSessionIdRef.current = res.data.id;
+        setActiveSessionId(res.data.id);
+        await loadSessionMessages(res.data.id);
         await refreshSessions(res.data.id);
-        await switchSession(res.data.id);
         return res.data;
       } catch (err) {
         setError(formatHunterErrorMessage(err, 'Unable to create a new conversation.'));
         return null;
       }
     },
-    [refreshSessions, switchSession]
+    [loadSessionMessages, refreshSessions]
+  );
+
+  const updateActiveSessionFocus = useCallback(
+    async (focus: HunterFocusContext | null): Promise<HunterSession | null> => {
+      const targetId = activeSessionIdRef.current;
+      if (!targetId) return null;
+      setSessions((prev) =>
+        prev.map((s) => (s.id === targetId ? { ...s, focusContext: focus } : s))
+      );
+      try {
+        const res = await hunterService.updateSessionFocus(targetId, focus);
+        setSessions((prev) =>
+          prev.map((s) => (s.id === targetId ? res.data : s))
+        );
+        return res.data;
+      } catch (err) {
+        setError(formatHunterErrorMessage(err, 'Unable to update active chat context.'));
+        return null;
+      }
+    },
+    []
   );
 
   const deleteSession = useCallback(
@@ -178,14 +214,13 @@ export function useHunterChat() {
       }
 
       const now = Date.now();
-      const displayContent = attachment
-        ? `[Attached PDF: ${attachment.name}]\n${trimmed}`
-        : trimmed;
       const userMsg: HunterMessage = {
         id: `user-${now}`,
         role: 'user',
-        content: displayContent,
+        content: trimmed,
         timestamp: now,
+        ...(attachment?.name ? { attachmentName: attachment.name } : {}),
+        ...(focusContext ? { focusContext } : {}),
       };
       const streamingId = `agent-stream-${now}`;
       const streamingPlaceholder: HunterMessage = {
@@ -199,6 +234,9 @@ export function useHunterChat() {
       };
 
       setMessages((prev) => [...prev, userMsg, streamingPlaceholder]);
+
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       try {
         const outcome = await hunterService.sendPromptStream(
@@ -240,7 +278,8 @@ export function useHunterChat() {
                 )
               );
             },
-          }
+          },
+          controller.signal
         );
 
         pendingKeyRef.current = null;
@@ -250,6 +289,11 @@ export function useHunterChat() {
             prev.map((m) =>
               m.id === streamingId ? { ...outcome.message, isStreaming: false } : m
             )
+          );
+        }
+        if (outcome.session) {
+          setSessions((prev) =>
+            prev.map((s) => (s.id === outcome.session!.id ? outcome.session! : s))
           );
         }
 
@@ -278,6 +322,22 @@ export function useHunterChat() {
         await refreshSessions(targetSessionId);
         return true;
       } catch (err) {
+        if (isAbortError(err)) {
+          pendingKeyRef.current = null;
+          if (activeSessionIdRef.current === targetSessionId) {
+            setMessages((prev) =>
+              prev.flatMap((m) => {
+                if (m.id !== streamingId) return [m];
+                const hasPartial =
+                  m.content.trim().length > 0 ||
+                  (m.jobs?.length ?? 0) > 0 ||
+                  Boolean(m.steps?.some((s) => s.status === 'completed'));
+                return hasPartial ? [{ ...m, isStreaming: false }] : [];
+              })
+            );
+          }
+          return false;
+        }
         if (activeSessionIdRef.current === targetSessionId) {
           setMessages((prev) =>
             prev.filter((m) => m.id !== userMsg.id && m.id !== streamingId)
@@ -290,11 +350,18 @@ export function useHunterChat() {
         setError(formatHunterErrorMessage(err, "Couldn't finish hunting right now. No credits were used."));
         return false;
       } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         setIsHunting(false);
       }
     },
     [isHunting, refreshSessions]
   );
+
+  const stopGeneration = useCallback(() => {
+    abortControllerRef.current?.abort();
+  }, []);
 
   const retryLastPrompt = useCallback(async (): Promise<boolean> => {
     if (!lastFailedPrompt && !lastFailedAttachment) {
@@ -348,7 +415,7 @@ export function useHunterChat() {
       setIsInitialLoading(true);
       try {
         let sessionList = await refreshSessions();
-        if (!mounted) return;
+        if (!mounted || deferInitialLoadRef.current) return;
         if (sessionList.length === 0) {
           try {
             const created = await hunterService.createSession({ title: 'New Hunt' });
@@ -382,13 +449,8 @@ export function useHunterChat() {
   }, [sessions, activeSessionId]);
 
   const latestSuggestedPrompts = useMemo(() => {
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].suggestedPrompts && messages[i].suggestedPrompts!.length > 0) {
-        return messages[i].suggestedPrompts!;
-      }
-    }
-    return [];
-  }, [messages]);
+    return getLatestSuggestedPrompts(messages, isHunting);
+  }, [isHunting, messages]);
 
   return {
     sessions,
@@ -403,11 +465,13 @@ export function useHunterChat() {
     lastFailedPrompt,
     suggestedPrompts: latestSuggestedPrompts,
     sendMessage,
+    stopGeneration,
     retryLastPrompt,
     clearError,
     clearChat,
     switchSession,
     createNewSession,
+    updateActiveSessionFocus,
     deleteSession,
     refreshSessions,
   };

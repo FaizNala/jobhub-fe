@@ -1,33 +1,47 @@
-import React from 'react';
-import { Platform, View, StyleSheet, Pressable } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { ArrowUpRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Colors, ControlPresets, Radius, Shadows, SurfacePresets } from '@/constants/theme';
-import { Job } from '../vacancies.types';
+import { useResponsive } from '@/hooks/use-responsive';
 import { Heading, Body, Label } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
 import { CompanyLogo } from '@/components/atoms/company-logo';
+import { Job } from '../vacancies.types';
 
 interface BentoJobCardProps {
   job: Job;
   onPress: (job: Job) => void;
+  variant?: 'card' | 'row';
+  selected?: boolean;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
+export function BentoJobCard({
+  job,
+  onPress,
+  variant = 'card',
+  selected = false,
+  style,
+}: BentoJobCardProps) {
+  const { isTabletUp } = useResponsive();
+  const [isFocusVisible, setIsFocusVisible] = useState(false);
   const scale = useSharedValue(1);
-  const isDarkHero = Boolean(job.isFeatured);
+  const isRow = variant === 'row';
+  const isDarkHero = !isRow && Boolean(job.isFeatured);
+  const showArrowCircle = !isRow && !isTabletUp;
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
 
   const handlePressIn = () => {
-    scale.set(withSpring(0.97, { damping: 14, stiffness: 300 }));
+    scale.set(withSpring(0.985, { damping: 16, stiffness: 320 }));
   };
 
   const handlePressOut = () => {
-    scale.set(withSpring(1, { damping: 14, stiffness: 300 }));
+    scale.set(withSpring(1, { damping: 16, stiffness: 320 }));
   };
 
   const handlePress = () => {
@@ -36,30 +50,77 @@ export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
   };
 
   return (
-    <Animated.View style={[animatedStyle, styles.outerWrapper]}>
+    <Animated.View
+      style={[
+        animatedStyle,
+        styles.outerWrapper,
+        !isRow && isTabletUp && styles.outerStretch,
+        style,
+      ]}>
       <Pressable
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         onPress={handlePress}
+        onFocus={event => {
+          if (Platform.OS === 'web') {
+            const target = event.target as unknown as { matches?: (selector: string) => boolean };
+            setIsFocusVisible(Boolean(target?.matches?.(':focus-visible')));
+          }
+        }}
+        onBlur={() => setIsFocusVisible(false)}
         accessibilityRole="button"
+        accessibilityState={isRow ? { selected } : undefined}
         accessibilityLabel={`${job.title} at ${job.company}`}
         style={state => [
-          styles.card,
-          isDarkHero ? styles.cardHero : styles.cardLight,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? (isDarkHero ? styles.webDarkFocusRing : styles.webFocusRing)
+          styles.cardBase,
+          isRow
+            ? styles.cardRow
+            : isTabletUp
+              ? styles.cardGridDesktop
+              : styles.cardMobile,
+          isDarkHero
+            ? styles.cardHero
+            : isRow && selected
+              ? styles.cardRowSelected
+              : isTabletUp || isRow
+                ? styles.cardFlatDesktop
+                : styles.cardLight,
+          process.env.EXPO_OS === 'web' &&
+          !isDarkHero &&
+          !selected &&
+          (state as { hovered?: boolean }).hovered
+            ? styles.webCardHover
+            : null,
+          Platform.OS === 'web' ? styles.webNoDefaultOutline : null,
+          Platform.OS === 'web' && isFocusVisible
+            ? isDarkHero
+              ? styles.webDarkFocusRing
+              : styles.webFocusRing
             : null,
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}>
-        {/* Header row: Role Title & Company + Real Brand Logo + Arrow */}
+        {/* Header row: Role Title & Company + Monogram Logo */}
         <View style={styles.headerRow}>
-          <View style={styles.companyInfo}>
-            <CompanyLogo company={job.company} size={42} />
+          <View style={[styles.companyInfo, isRow && styles.companyInfoTop]}>
+            <CompanyLogo company={job.company} size={isRow ? 38 : 42} />
             <View style={styles.companyTextCol}>
-              <Heading style={[styles.jobTitle, isDarkHero && styles.textWhite]} numberOfLines={2}>
+              <Heading
+                style={[
+                  styles.jobTitle,
+                  isRow && styles.jobTitleCompact,
+                  !isRow && isTabletUp && styles.jobTitleGrid,
+                  isDarkHero && styles.textWhite,
+                ]}
+                numberOfLines={2}>
                 {job.title}
               </Heading>
-              <Label style={[styles.companyName, isDarkHero && styles.textMuted]} numberOfLines={1}>
+              <Label
+                style={[
+                  styles.companyName,
+                  isRow && styles.companyNameCompact,
+                  isDarkHero && styles.textMuted,
+                ]}
+                numberOfLines={1}>
                 {job.company}
               </Label>
               <Body style={[styles.locationText, isDarkHero && styles.textMuted]} numberOfLines={1}>
@@ -68,27 +129,26 @@ export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
             </View>
           </View>
 
-          <View style={[styles.actionCircle, isDarkHero ? styles.actionCircleHero : styles.actionCircleLight]}>
-            <ArrowUpRight
-              size={18}
-              color="#121212"
-              strokeWidth={2.4}
-            />
-          </View>
+          {showArrowCircle ? (
+            <View
+              style={[
+                styles.actionCircle,
+                isDarkHero ? styles.actionCircleHero : styles.actionCircleLight,
+              ]}>
+              <ArrowUpRight size={18} color="#121212" strokeWidth={2.4} />
+            </View>
+          ) : null}
         </View>
 
         {/* Tags and Salary row */}
         <View style={styles.bottomRow}>
-          <BadgeChip
-            label={job.salary}
-            variant="lime"
-          />
+          <BadgeChip label={job.salary} variant="lime" />
           <BadgeChip
             label={job.employmentType}
             variant={isDarkHero ? 'dark' : 'neutral'}
             style={isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
           />
-          {job.tags[0] ? (
+          {!isRow && job.tags[0] ? (
             <BadgeChip
               label={job.tags[0]}
               variant={isDarkHero ? 'dark' : 'neutral'}
@@ -103,16 +163,46 @@ export function BentoJobCard({ job, onPress }: BentoJobCardProps) {
 
 const styles = StyleSheet.create({
   outerWrapper: {
-    marginHorizontal: 20,
-    marginVertical: 6,
+    alignSelf: 'stretch',
+    minWidth: 0,
   },
-  card: {
+  outerStretch: {
+    height: '100%',
+  },
+  cardBase: {
+    minWidth: 0,
+    overflow: 'hidden',
+    borderCurve: 'continuous',
+    justifyContent: 'space-between',
+  },
+  cardMobile: {
     borderRadius: Radius.lg,
-    padding: 20,
+    padding: 18,
     gap: 14,
+  },
+  cardGridDesktop: {
+    height: '100%',
+    borderRadius: Radius.lg,
+    padding: 16,
+    gap: 14,
+  },
+  cardRow: {
+    borderRadius: Radius.md,
+    padding: 14,
+    gap: 10,
   },
   cardLight: {
     ...SurfacePresets.cardInteractive,
+  },
+  cardFlatDesktop: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+  },
+  cardRowSelected: {
+    backgroundColor: '#F7FBE9',
+    borderWidth: 1.5,
+    borderColor: '#121212',
   },
   cardHero: {
     ...SurfacePresets.heroDark,
@@ -121,7 +211,7 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
   },
   companyInfo: {
@@ -130,8 +220,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  companyInfoTop: {
+    alignItems: 'flex-start',
+    gap: 10,
+  },
   companyTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   companyName: {
     fontSize: 13,
@@ -139,14 +234,18 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
     marginTop: 2,
   },
+  companyNameCompact: {
+    fontSize: 12.5,
+  },
   locationText: {
     fontSize: 12,
     color: '#5A5D54',
+    marginTop: 1,
   },
   actionCircle: {
     width: 38,
     height: 38,
-    borderRadius: Radius.full,
+    borderRadius: 9999,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -154,19 +253,30 @@ const styles = StyleSheet.create({
     ...ControlPresets.iconCircle,
   },
   actionCircleHero: {
-    backgroundColor: Colors.light.primary, // Electric Lime in dark hero card
+    backgroundColor: Colors.light.primary,
   },
   jobTitle: {
-    fontSize: 19,
-    lineHeight: 24,
+    fontSize: 18,
+    lineHeight: 23,
     fontWeight: '800',
     letterSpacing: -0.4,
     color: '#121212',
   },
+  jobTitleGrid: {
+    fontSize: 16,
+    lineHeight: 21,
+    letterSpacing: -0.3,
+  },
+  jobTitleCompact: {
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: -0.25,
+  },
   bottomRow: {
+    minWidth: 0,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
     alignItems: 'center',
   },
   textWhite: {
@@ -175,16 +285,23 @@ const styles = StyleSheet.create({
   textMuted: {
     color: '#A0A49B',
   },
+  webCardHover: {
+    backgroundColor: '#FAFBF7',
+    borderColor: Colors.light.borderStrong,
+  },
+  webNoDefaultOutline: {
+    outlineStyle: 'none',
+  } as any,
   webFocusRing: {
     outlineWidth: 2,
     outlineStyle: 'solid',
     outlineColor: '#121212',
-    outlineOffset: 2,
+    outlineOffset: 1,
   } as any,
   webDarkFocusRing: {
     outlineWidth: 2,
     outlineStyle: 'solid',
     outlineColor: '#B8F23E',
-    outlineOffset: 2,
+    outlineOffset: 1,
   } as any,
 });

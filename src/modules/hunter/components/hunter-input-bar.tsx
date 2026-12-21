@@ -1,9 +1,30 @@
 import { Body, Label, TextInput } from "@/components/atoms/typography";
 import { Colors, Layout, Radius } from "@/constants/theme";
+import { useResponsive } from "@/hooks/use-responsive";
 import * as Haptics from "expo-haptics";
-import { ArrowUp, Bot, FileText, Paperclip, X } from "lucide-react-native";
-import type { HunterAttachment, HunterFocusContext } from "../hunter.types";
-import { useRef, useState } from "react";
+import {
+  AtSign,
+  ArrowUp,
+  Bookmark,
+  Briefcase,
+  FileText,
+  Paperclip,
+  Square,
+  X,
+} from "lucide-react-native";
+import type {
+  HunterAttachment,
+  HunterFocusContext,
+  HunterMentionOption,
+} from "../hunter.types";
+import {
+  buildHunterMentionOptions,
+  extractMentionQuery,
+  stripMentionToken,
+} from "../hunter.mapper";
+import type { PipelineItem } from "@/modules/pipeline/pipeline.types";
+import type { Job } from "@/modules/vacancies/vacancies.types";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -22,6 +43,7 @@ interface HunterInputBarProps {
   value: string;
   onChangeText: (text: string) => void;
   onSend: (text: string) => Promise<boolean> | boolean;
+  onStop?: () => void;
   isHunting: boolean;
   suggestedPrompts?: string[];
   onSelectPrompt?: (prompt: string) => void;
@@ -31,6 +53,11 @@ interface HunterInputBarProps {
   attachmentError?: string | null;
   focusContext?: HunterFocusContext | null;
   onClearFocusContext?: () => void;
+  pipelineItems?: PipelineItem[];
+  jobs?: Job[];
+  onSelectMention?: (option: HunterMentionOption) => void;
+  onMentionQueryChange?: (query: string) => void;
+  isSearchingMentions?: boolean;
 }
 
 function formatAttachmentSize(bytes?: number): string {
@@ -45,6 +72,7 @@ export function HunterInputBar({
   value,
   onChangeText,
   onSend,
+  onStop,
   isHunting,
   suggestedPrompts,
   onSelectPrompt,
@@ -54,15 +82,52 @@ export function HunterInputBar({
   attachmentError,
   focusContext,
   onClearFocusContext,
+  pipelineItems = [],
+  jobs = [],
+  onSelectMention,
+  onMentionQueryChange,
+  isSearchingMentions = false,
 }: HunterInputBarProps) {
+  const { isTabletUp } = useResponsive();
   const [inputHeight, setInputHeight] = useState(MIN_HEIGHT);
+  const [isMentionManuallyOpen, setIsMentionManuallyOpen] = useState(false);
+  const [highlightedMentionIdx, setHighlightedMentionIdx] = useState(0);
   const isMultiline = inputHeight > MIN_HEIGHT + 4;
   const canSend = (value.trim().length > 0 || Boolean(attachment)) && !isHunting;
   const inputRef = useRef<any>(null);
 
+  const mentionMatch = useMemo(() => extractMentionQuery(value), [value]);
+  const mentionOptions = useMemo(() => {
+    const query = mentionMatch.active ? mentionMatch.query : "";
+    return buildHunterMentionOptions(query, pipelineItems, jobs);
+  }, [jobs, mentionMatch.active, mentionMatch.query, pipelineItems]);
+  const isMentionOpen = !isHunting && (mentionMatch.active || isMentionManuallyOpen);
+  const safeHighlightIdx =
+    mentionOptions.length > 0
+      ? Math.min(highlightedMentionIdx, mentionOptions.length - 1)
+      : 0;
+
+  useEffect(() => {
+    onMentionQueryChange?.(isMentionOpen && mentionMatch.active ? mentionMatch.query : "");
+  }, [isMentionOpen, mentionMatch.active, mentionMatch.query, onMentionQueryChange]);
+
+  const handleSelectMentionOption = (option: HunterMentionOption) => {
+    Haptics.selectionAsync().catch(() => {});
+    if (mentionMatch.active) {
+      onChangeText(stripMentionToken(value, mentionMatch.startIndex));
+    }
+    setIsMentionManuallyOpen(false);
+    setHighlightedMentionIdx(0);
+    onSelectMention?.(option);
+    if (Platform.OS === "web") {
+      requestAnimationFrame(() => inputRef.current?.focus?.());
+    }
+  };
+
   const handleSend = async () => {
     if (!canSend) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setIsMentionManuallyOpen(false);
     const textToSend = value;
     onChangeText("");
     setInputHeight(MIN_HEIGHT);
@@ -79,7 +144,32 @@ export function HunterInputBar({
 
   const handleKeyPress = (e: any) => {
     if (Platform.OS !== "web") return;
-    if (e?.nativeEvent?.key === "Enter" && !e?.nativeEvent?.shiftKey) {
+    const key = e?.nativeEvent?.key;
+    if (isMentionOpen) {
+      if (key === "Escape") {
+        e.preventDefault?.();
+        setIsMentionManuallyOpen(false);
+        return;
+      }
+      if (key === "ArrowDown" && mentionOptions.length > 0) {
+        e.preventDefault?.();
+        setHighlightedMentionIdx((prev) => (prev + 1) % mentionOptions.length);
+        return;
+      }
+      if (key === "ArrowUp" && mentionOptions.length > 0) {
+        e.preventDefault?.();
+        setHighlightedMentionIdx(
+          (prev) => (prev - 1 + mentionOptions.length) % mentionOptions.length
+        );
+        return;
+      }
+      if ((key === "Enter" || key === "Tab") && !e?.nativeEvent?.shiftKey && mentionOptions.length > 0) {
+        e.preventDefault?.();
+        handleSelectMentionOption(mentionOptions[safeHighlightIdx]);
+        return;
+      }
+    }
+    if (key === "Enter" && !e?.nativeEvent?.shiftKey) {
       e.preventDefault?.();
       handleSend();
     }
@@ -102,17 +192,15 @@ export function HunterInputBar({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.promptsScrollContent}
         >
-          {suggestedPrompts.map((prompt) => (
+            {suggestedPrompts.map((prompt) => (
             <Pressable
               key={prompt}
               onPress={() => handlePromptPress(prompt)}
               style={(state) => [
                 styles.quickPill,
+                isTabletUp && styles.quickPillWide,
+                (state as { hovered?: boolean }).hovered && styles.quickPillHovered,
                 state.pressed && styles.quickPillPressed,
-                Platform.OS === "web" &&
-                (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="button"
               accessibilityLabel={`Select prompt: ${prompt}`}
@@ -131,18 +219,101 @@ export function HunterInputBar({
         </Body>
       ) : null}
 
+      {isMentionOpen ? (
+        <View style={styles.mentionPanel}>
+          <View style={styles.mentionHeader}>
+            <View style={styles.mentionHeaderLeft}>
+              <Label style={styles.mentionHeaderTitle}>Attach CV or Role Context</Label>
+              {isSearchingMentions ? (
+                <ActivityIndicator size="small" color="#5A5D54" />
+              ) : null}
+            </View>
+            <Pressable
+              onPress={() => setIsMentionManuallyOpen(false)}
+              hitSlop={6}
+              style={styles.mentionCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close mention picker"
+            >
+              <X size={13} color="#5A5D54" />
+            </Pressable>
+          </View>
+          <ScrollView
+            style={styles.mentionListScroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={true}
+          >
+            {mentionOptions.length === 0 ? (
+              <Body style={styles.mentionEmptyText}>
+                No matching CV section, tracked job, or opening.
+              </Body>
+            ) : (
+              mentionOptions.map((option, idx) => {
+                const isActive = idx === safeHighlightIdx;
+                return (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => handleSelectMentionOption(option)}
+                    style={(state) => [
+                      styles.mentionRow,
+                      isActive && styles.mentionRowActive,
+                      (state as { hovered?: boolean }).hovered && styles.mentionRowActive,
+                      state.pressed && styles.quickPillPressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Attach ${option.label}`}
+                  >
+                    <View style={styles.attachmentIconBox}>
+                      {option.kind === "cv" ? (
+                        <FileText size={13} color="#2F4F00" />
+                      ) : option.kind === "pipeline" ? (
+                        <Bookmark size={13} color="#2F4F00" />
+                      ) : (
+                        <Briefcase size={13} color="#2F4F00" />
+                      )}
+                    </View>
+                    <View style={styles.mentionRowTextCol}>
+                      <Label style={styles.mentionRowLabel} numberOfLines={1}>
+                        {option.label}
+                      </Label>
+                      <Body style={styles.mentionRowSubtitle} numberOfLines={1}>
+                        {option.subtitle}
+                      </Body>
+                    </View>
+                    {option.badge ? (
+                      <Label style={styles.mentionRowBadge}>{option.badge}</Label>
+                    ) : null}
+                  </Pressable>
+                );
+              })
+            )}
+          </ScrollView>
+        </View>
+      ) : null}
+
       {focusContext ? (
         <View style={styles.attachmentChipRow}>
           <View style={styles.attachmentChip}>
             <View style={styles.attachmentIconBox}>
-              <Bot size={14} color="#2F4F00" />
+              {focusContext.kind === "cv" ? (
+                <FileText size={14} color="#2F4F00" />
+              ) : focusContext.kind === "pipeline" ? (
+                <Bookmark size={14} color="#2F4F00" />
+              ) : (
+                <Briefcase size={14} color="#2F4F00" />
+              )}
             </View>
             <View style={styles.attachmentMeta}>
               <Label style={styles.attachmentName} numberOfLines={1}>
                 {focusContext.label}
               </Label>
-              <Body style={styles.attachmentSize}>
-                {focusContext.pipelineItemId ? "Tracked Role Context" : "Role Context"}
+              <Body style={styles.attachmentSize} numberOfLines={1}>
+                {focusContext.subtitle ||
+                  (focusContext.kind === "cv"
+                    ? "CV Studio Context"
+                    : focusContext.pipelineItemId
+                      ? "Tracked Role Context"
+                      : "Role Context")}
               </Body>
             </View>
             {onClearFocusContext ? (
@@ -152,10 +323,6 @@ export function HunterInputBar({
                 style={(state) => [
                   styles.attachmentClearBtn,
                   state.pressed && !isHunting && styles.quickPillPressed,
-                  Platform.OS === "web" &&
-                  (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel={`Clear context ${focusContext.label}`}
@@ -187,10 +354,6 @@ export function HunterInputBar({
               style={(state) => [
                 styles.attachmentClearBtn,
                 state.pressed && !isHunting && styles.quickPillPressed,
-                Platform.OS === "web" &&
-                (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="button"
               accessibilityLabel={`Remove attached PDF ${attachment.name}`}
@@ -212,10 +375,8 @@ export function HunterInputBar({
           disabled={isHunting}
           style={(state) => [
             styles.attachButton,
+            !isHunting && (state as { hovered?: boolean }).hovered && styles.attachButtonPressed,
             state.pressed && !isHunting && styles.attachButtonPressed,
-            Platform.OS === "web" && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}
           accessibilityRole="button"
           accessibilityLabel="Attach PDF resume"
@@ -223,6 +384,29 @@ export function HunterInputBar({
         >
           <Paperclip size={18} color={isHunting ? "#9CA3AF" : "#121212"} />
         </Pressable>
+
+        {onSelectMention ? (
+          <Pressable
+            onPress={() => {
+              if (isHunting) return;
+              Haptics.selectionAsync().catch(() => {});
+              setHighlightedMentionIdx(0);
+              setIsMentionManuallyOpen((prev) => !prev);
+            }}
+            disabled={isHunting}
+            style={(state) => [
+              styles.mentionTriggerBtn,
+              isMentionOpen && styles.attachButtonPressed,
+              !isHunting && (state as { hovered?: boolean }).hovered && styles.attachButtonPressed,
+              state.pressed && !isHunting && styles.attachButtonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Mention CV or job"
+            accessibilityState={{ expanded: isMentionOpen, disabled: isHunting }}
+          >
+            <AtSign size={17} color={isHunting ? "#9CA3AF" : "#121212"} />
+          </Pressable>
+        ) : null}
 
         <TextInput
           ref={inputRef}
@@ -233,11 +417,11 @@ export function HunterInputBar({
           }}
           onContentSizeChange={handleContentSizeChange}
           onKeyPress={handleKeyPress}
-          placeholder={isHunting ? "Hunting..." : "Ask Hunter..."}
+          placeholder="Ask Hunter..."
           placeholderTextColor="#5A5D54"
           multiline
-          maxLength={2000}
-          editable={!isHunting}
+          maxLength={12000}
+          editable={true}
           style={[
             styles.textInput,
             { height: inputHeight },
@@ -246,31 +430,41 @@ export function HunterInputBar({
           accessibilityLabel="Message input for Career Agent"
         />
 
-        <Pressable
-          onPress={handleSend}
-          disabled={!canSend && !isHunting}
-          style={(state) => [
-            styles.sendButton,
-            canSend ? styles.sendButtonActive : styles.sendButtonDisabled,
-            state.pressed && canSend && styles.sendButtonPressed,
-            Platform.OS === "web" && (state as { focused?: boolean }).focused
-              ? styles.webFocusRingBtn
-              : null,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ busy: isHunting, disabled: !canSend }}
-          accessibilityLabel="Send message to Hunter Agent"
-        >
-          {isHunting ? (
-            <ActivityIndicator size="small" color="#121212" />
-          ) : (
+        {isHunting ? (
+          <Pressable
+            onPress={onStop}
+            disabled={!onStop}
+            style={(state) => [
+              styles.sendButton,
+              styles.sendButtonStop,
+              state.pressed && Boolean(onStop) && styles.sendButtonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ busy: true, disabled: !onStop }}
+            accessibilityLabel="Stop generating response"
+          >
+            <Square size={14} fill="#FFFFFF" color="#FFFFFF" />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={handleSend}
+            disabled={!canSend}
+            style={(state) => [
+              styles.sendButton,
+              canSend ? styles.sendButtonActive : styles.sendButtonDisabled,
+              state.pressed && canSend && styles.sendButtonPressed,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ busy: false, disabled: !canSend }}
+            accessibilityLabel="Send message to Hunter Agent"
+          >
             <ArrowUp
               size={17}
               color={canSend ? "#121212" : "#9CA3AF"}
               strokeWidth={2.5}
             />
-          )}
-        </Pressable>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -300,9 +494,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
+  quickPillWide: {
+    minHeight: 38,
+    borderRadius: Radius.full,
+    borderCurve: "continuous",
+    paddingVertical: 7,
+  },
   quickPillPressed: {
     backgroundColor: "#EFF3E8",
     borderColor: "#2E6F00",
+  },
+  quickPillHovered: {
+    backgroundColor: Colors.light.background,
+    borderColor: Colors.light.text,
   },
   quickPillText: {
     fontSize: 12,
@@ -316,6 +520,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: "#FFFFFF",
     borderRadius: Radius.full,
+    borderCurve: "continuous",
     borderWidth: 1.5,
     borderColor: Colors.light.borderStrong,
     paddingLeft: 6,
@@ -334,6 +539,94 @@ const styles = StyleSheet.create({
   attachButtonPressed: {
     backgroundColor: "#EAEFE2",
   },
+  mentionTriggerBtn: {
+    width: 38,
+    height: 44,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
+  mentionPanel: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    borderRadius: Radius.md,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
+  mentionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: "#F8FAF4",
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+  },
+  mentionHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  mentionHeaderTitle: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#3E4239",
+    letterSpacing: 0.3,
+  },
+  mentionCloseBtn: {
+    padding: 4,
+    borderRadius: Radius.xs,
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
+  mentionListScroll: {
+    maxHeight: 220,
+  },
+  mentionEmptyText: {
+    fontSize: 12,
+    color: "#5A5D54",
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+  },
+  mentionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 9,
+    minHeight: 46,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: "#F2F4EE",
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
+  mentionRowActive: {
+    backgroundColor: "#F4F6F0",
+  },
+  mentionRowTextCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  mentionRowLabel: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: "#121212",
+  },
+  mentionRowSubtitle: {
+    fontSize: 11,
+    color: "#5A5D54",
+  },
+  mentionRowBadge: {
+    fontSize: 9.5,
+    fontWeight: "800",
+    color: "#2F4F00",
+    backgroundColor: "#EFFCD3",
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+  },
   attachmentChipRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -347,6 +640,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
     borderRadius: Radius.lg,
+    borderCurve: "continuous",
     paddingLeft: 10,
     paddingRight: 2,
     paddingVertical: 2,
@@ -415,22 +709,13 @@ const styles = StyleSheet.create({
   sendButtonActive: {
     backgroundColor: "#B8F23E",
   },
+  sendButtonStop: {
+    backgroundColor: "#121212",
+  },
   sendButtonDisabled: {
     backgroundColor: "#EFF3E8",
   },
   sendButtonPressed: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: "#121212",
-    outlineOffset: 2,
-  } as any,
-  webFocusRingBtn: {
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: "#B8F23E",
-    outlineOffset: 2,
-  } as any,
 });

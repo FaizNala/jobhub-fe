@@ -1,20 +1,24 @@
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { ShieldCheck, CheckCircle2, AlertCircle, Bot, ArrowRight } from 'lucide-react-native';
 import { Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { Display, Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CvHealthMetrics } from '../cv.types';
 
 export interface CvHealthIndexCardProps {
   metrics: CvHealthMetrics | null;
   onAuditPress: () => void;
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
   metrics,
   onAuditPress,
+  containerStyle,
 }) => {
+  const { isTabletUp } = useResponsive();
   if (!metrics) return null;
 
   const { score, level, completedSections, totalSections, auditItems } = metrics;
@@ -27,7 +31,7 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
   const topItems = auditItems.slice(0, 2);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, isTabletUp && styles.cardWide, containerStyle]}>
       {/* Top Header */}
       <View style={styles.headerRow}>
         <Heading style={styles.cardTitle}>Dossier Strength</Heading>
@@ -81,6 +85,10 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
         onPress={handleAudit}
         style={state => [
           styles.auditBtn,
+          isTabletUp && styles.auditBtnWide,
+          process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+            ? styles.auditBtnHovered
+            : null,
           state.pressed && styles.pressedFade,
           Platform.OS === 'web' && (state as { focused?: boolean }).focused
             ? styles.webFocusRingLight
@@ -107,6 +115,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginTop: 18,
     gap: 14,
+  },
+  cardWide: {
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
   },
   headerRow: {
     flexDirection: 'row',
@@ -221,9 +233,19 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     paddingHorizontal: 16,
     borderRadius: Radius.full,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  auditBtnWide: {
+    alignSelf: 'flex-start',
+    borderRadius: Radius.full,
+    gap: 12,
+    paddingHorizontal: 18,
+  },
+  auditBtnHovered: {
+    backgroundColor: '#C5F65D',
   },
   auditBtnContent: {
     flexDirection: 'row',

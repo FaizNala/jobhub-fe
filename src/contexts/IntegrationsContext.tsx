@@ -19,7 +19,7 @@ export function IntegrationsProvider({ children }: { children: React.ReactNode }
   const [isLoading, setIsLoading] = useState(true);
   const [error] = useState<string | null>(null);
 
-  // Simulate initial load
+  // Local mock state while external OAuth integrations remain deferred.
   useEffect(() => {
     const timer = setTimeout(() => {
       setIntegrations([...MOCK_INTEGRATIONS]);
@@ -31,7 +31,6 @@ export function IntegrationsProvider({ children }: { children: React.ReactNode }
 
   const connect = async (integrationId: string): Promise<void> => {
     return new Promise(resolve => {
-      // TODO: replace with real API
       const timer = setTimeout(() => {
         setIntegrations(prev =>
           prev.map(i =>
@@ -53,7 +52,6 @@ export function IntegrationsProvider({ children }: { children: React.ReactNode }
 
   const disconnect = async (integrationId: string): Promise<void> => {
     return new Promise(resolve => {
-      // TODO: replace with real API
       const timer = setTimeout(() => {
         setIntegrations(prev =>
           prev.map(i =>
@@ -76,7 +74,6 @@ export function IntegrationsProvider({ children }: { children: React.ReactNode }
 
   const sync = async (integrationId: string): Promise<void> => {
     return new Promise(resolve => {
-      // TODO: replace with real API
       const timer = setTimeout(() => {
         setIntegrations(prev =>
           prev.map(i =>
@@ -96,7 +93,6 @@ export function IntegrationsProvider({ children }: { children: React.ReactNode }
     enabled: boolean
   ): Promise<void> => {
     return new Promise(resolve => {
-      // TODO: replace with real API
       setIntegrations(prev =>
         prev.map(i =>
           i.id === integrationId

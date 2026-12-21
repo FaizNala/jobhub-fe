@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,10 +23,11 @@ import {
   Pencil,
   ShieldCheck,
   TrendingUp,
-  User,
 } from 'lucide-react-native';
 import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useDockClearance } from '@/components/organisms/floating-dock';
+import { WorkspaceHeader } from '@/components/organisms/workspace-header';
 import { Body, Display, Heading, Label, Text } from '@/components/atoms/typography';
 import { CandidateAvatar } from '@/components/atoms/candidate-avatar';
 import { ProfileEditModal, useCandidateProfile } from '@/modules/cv-studio';
@@ -39,9 +39,8 @@ import { IntegrationSheet } from '@/components/molecules/IntegrationSheet';
 import { IntegrationSkeleton } from '@/components/molecules/IntegrationSkeleton';
 
 export default function ProfileScreen() {
-  const { width } = useWindowDimensions();
-  const isWideGrid = width >= 860;
-  const dockClearance = useDockClearance();
+  const { isDesktop, isTablet, isTabletUp, gutter } = useResponsive();
+  const dockClearance = useDockClearance(undefined, 28);
 
   const { profile, isLoading, error, getProfile, updateProfile } = useCandidateProfile();
   const { user, subscription, wallet, isLoading: isAuthLoading, logout } = useAuth();
@@ -92,9 +91,269 @@ export default function ProfileScreen() {
   const targetLocations = profile?.preferences?.targetLocations ?? [];
   const minCompensation = profile?.preferences?.minCompensation ?? '';
 
+  const connectedIntegrations = integrations.filter(i => i.status === 'connected');
   const interviewCount = countsByStage.interviewing ?? 0;
   const shortlistCount = countsByStage.shortlisted ?? 0;
   const scoutedCount = countsByStage.scouted ?? 0;
+
+  const editHeaderAction = profile ? (
+    <Pressable
+      onPress={() => setIsEditModalVisible(true)}
+      style={state => [
+        styles.editHeaderButton,
+        isTabletUp && styles.editHeaderButtonWide,
+        process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+          ? styles.webSurfaceHover
+          : null,
+        state.pressed && styles.pressedFade,
+        Platform.OS === 'web' && (state as { focused?: boolean }).focused
+          ? styles.webFocusRing
+          : null,
+      ]}
+      accessibilityRole="button"
+      accessibilityLabel="Edit profile details and preferences">
+      <Pencil size={13} color="#121212" />
+      <Label style={styles.editHeaderText}>EDIT PROFILE</Label>
+    </Pressable>
+  ) : undefined;
+
+  const preferencesSection = (
+    <View style={[styles.section, isDesktop && styles.sectionFlushTop]}>
+      <View style={styles.sectionHeader}>
+        <Heading style={styles.sectionTitle}>Job Preferences & Targets</Heading>
+      </View>
+
+      <View style={[styles.preferencesCard, isTabletUp && styles.cardFlatWide]}>
+        <View style={styles.preferenceBlock}>
+          <Label style={styles.preferenceLabel}>TARGET ROLES</Label>
+          <View style={styles.chipsRow}>
+            {targetRoles.length > 0 ? (
+              targetRoles.map(role => (
+                <View key={role} style={styles.roleChip}>
+                  <Briefcase size={12} color="#2F4F00" />
+                  <Body style={styles.roleChipText}>{role}</Body>
+                </View>
+              ))
+            ) : (
+              <Body style={styles.emptyPreferenceText}>No target roles specified yet</Body>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.preferenceBlock}>
+          <Label style={styles.preferenceLabel}>WORK MODEL PREFERENCE</Label>
+          <View style={styles.chipsRow}>
+            {workModels.length > 0 ? (
+              workModels.map(model => (
+                <View key={model} style={styles.modelChip}>
+                  <Body style={styles.modelChipText}>{model}</Body>
+                </View>
+              ))
+            ) : (
+              <Body style={styles.emptyPreferenceText}>Open to any work arrangement</Body>
+            )}
+          </View>
+        </View>
+
+        <View style={styles.preferenceBlock}>
+          <Label style={styles.preferenceLabel}>TARGET LOCATIONS</Label>
+          <View style={styles.chipsRow}>
+            {targetLocations.length > 0 ? (
+              targetLocations.map(loc => (
+                <View key={loc} style={styles.locationChip}>
+                  <MapPin size={11} color="#5A5D54" />
+                  <Body style={styles.locationChipText}>{loc}</Body>
+                </View>
+              ))
+            ) : (
+              <Body style={styles.emptyPreferenceText}>Open to any location or remote</Body>
+            )}
+          </View>
+        </View>
+
+        <View style={[styles.preferenceBlock, styles.preferenceBlockLast]}>
+          <Label style={styles.preferenceLabel}>EXPECTED COMPENSATION</Label>
+          <View style={styles.compensationRow}>
+            <Banknote size={15} color="#2F4F00" />
+            <Heading style={styles.compensationValue}>
+              {minCompensation || 'Open to discussion'}
+            </Heading>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+
+  const pipelineSection = (
+    <View style={[styles.section, isDesktop && styles.sectionFlushTop]}>
+      <View style={styles.sectionHeader}>
+        <Heading style={styles.sectionTitle}>Hiring Pipeline</Heading>
+        <Pressable
+          onPress={() => router.push('/jobs' as any)}
+          style={state => [
+            styles.viewTrackerBtn,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.webLinkHover
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Open hiring pipeline tracker">
+          <Body style={styles.viewTrackerLink}>Open tracker</Body>
+        </Pressable>
+      </View>
+
+      {pipelineError ? (
+        <View style={styles.inlineWarning} accessibilityLiveRegion="polite">
+          <AlertCircle size={14} color="#991B1B" />
+          <Body style={styles.inlineWarningText}>Pipeline counts unavailable right now.</Body>
+        </View>
+      ) : null}
+
+      <View style={styles.metricsContainer}>
+        <Pressable
+          onPress={() => router.push('/jobs?stage=interviewing' as any)}
+          style={state => [
+            styles.metricBox,
+            isTabletUp && styles.metricBoxCompact,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.webCardHover
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${interviewCount} applications in Interview Loop`}>
+          <Briefcase size={15} color="#121212" />
+          <Display style={styles.metricValue}>{isPipelineLoading ? '-' : interviewCount}</Display>
+          <Body style={styles.metricLabel}>Interview Loop</Body>
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push('/jobs?stage=shortlisted' as any)}
+          style={state => [
+            styles.metricBox,
+            isTabletUp && styles.metricBoxCompact,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.webCardHover
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${shortlistCount} shortlisted applications`}>
+          <TrendingUp size={15} color="#2F4F00" />
+          <Display style={[styles.metricValue, styles.metricValueAccent]}>
+            {isPipelineLoading ? '-' : shortlistCount}
+          </Display>
+          <Body style={styles.metricLabel}>Shortlisted</Body>
+        </Pressable>
+
+        <Pressable
+          onPress={() => router.push('/jobs?stage=scouted' as any)}
+          style={state => [
+            styles.metricBox,
+            isTabletUp && styles.metricBoxCompact,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.webCardHover
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${scoutedCount} AI scouted roles`}>
+          <Bot size={15} color="#5A5D54" />
+          <Display style={styles.metricValue}>{isPipelineLoading ? '-' : scoutedCount}</Display>
+          <Body style={styles.metricLabel}>AI Scouted</Body>
+        </Pressable>
+      </View>
+    </View>
+  );
+
+  const integrationsSection = (
+    <View style={[styles.section, isDesktop && styles.sectionFlushTop]}>
+      <View style={styles.sectionHeader}>
+        <Heading style={styles.sectionTitle}>
+          Integrations · {connectedIntegrations.length}
+        </Heading>
+        <Pressable
+          onPress={() => router.push('/integrations' as any)}
+          style={state => [
+            styles.viewTrackerBtn,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.webLinkHover
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Manage all integrations">
+          <Body style={styles.viewTrackerLink}>Manage all</Body>
+        </Pressable>
+      </View>
+
+      {isIntegrationsLoading ? (
+        <View style={styles.integrationsGrid}>
+          {[1, 2].map(idx => (
+            <IntegrationSkeleton key={idx} />
+          ))}
+        </View>
+      ) : connectedIntegrations.length > 0 ? (
+        <View style={styles.integrationsGrid}>
+          {connectedIntegrations.map(integration => (
+            <IntegrationCard
+              key={integration.id}
+              integration={integration}
+              onPress={() => {
+                setSelectedIntegration(integration);
+                setIsSheetVisible(true);
+              }}
+              onSync={(id: string) => sync(id as any)}
+              onDisconnect={(id: string) => disconnect(id as any)}
+            />
+          ))}
+        </View>
+      ) : (
+        <View style={[styles.emptyStateCard, isTabletUp && styles.cardFlatWide]}>
+          <View style={styles.emptyStateIcon}>
+            <FileText size={26} color="#5A5D54" />
+          </View>
+          <Heading style={styles.emptyStateTitle}>No apps connected yet</Heading>
+          <Body style={styles.emptyStateBody}>
+            Connect your favorite tools to sync data and automate your job search.
+          </Body>
+          <Pressable
+            onPress={() => router.push('/integrations' as any)}
+            style={state => [
+              styles.emptyStateButton,
+              isTabletUp && styles.emptyStateButtonWide,
+              process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                ? styles.webSurfaceHover
+                : null,
+              state.pressed && styles.emptyStateButtonPressed,
+              Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                ? styles.webFocusRing
+                : null,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Connect an app">
+            <Label style={styles.emptyStateButtonText}>Connect an app</Label>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -103,36 +362,18 @@ export default function ProfileScreen() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: dockClearance }}>
-        <View style={[styles.contentWrapper, isWideGrid && styles.contentWrapperWide]}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.badgeRow}>
-              <View style={styles.iconCircle} accessibilityElementsHidden>
-                <User size={14} color="#121212" />
-              </View>
-              <Label style={styles.badgeText}>CANDIDATE DOSSIER</Label>
-            </View>
-
-            <View style={styles.titleRow}>
-              <Display style={styles.title}>APPLICANT PROFILE</Display>
-              {profile ? (
-                <Pressable
-                  onPress={() => setIsEditModalVisible(true)}
-                  style={state => [
-                    styles.editHeaderButton,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit profile details and preferences">
-                  <Pencil size={13} color="#121212" />
-                  <Label style={styles.editHeaderText}>EDIT PROFILE</Label>
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
+        <View
+          style={[
+            styles.contentWrapper,
+            isTablet && styles.contentWrapperTablet,
+            isDesktop && styles.contentWrapperDesktop,
+            { paddingHorizontal: gutter },
+          ]}>
+          <WorkspaceHeader
+            eyebrow="CANDIDATE DOSSIER"
+            title="Profile"
+            rightAccessory={editHeaderAction}
+          />
 
           {(isLoading || isAuthLoading) && !profile ? (
             <View style={styles.stateBox} accessibilityLiveRegion="polite">
@@ -180,15 +421,54 @@ export default function ProfileScreen() {
             </View>
           ) : (
             <>
-              <View style={isWideGrid ? styles.heroSplitRow : undefined}>
-                {/* Primary Identity Anchor Card (Obsidian Focal Point) */}
-                <View style={[styles.profileCard, isWideGrid && styles.profileCardWide]}>
-                  <CandidateAvatar size={64} name={displayName} tone="dark" />
+              {/* Identity Anchor Card: Compact Horizontal Banner on Tablet/Desktop, Centered Card on Mobile */}
+              {isTabletUp ? (
+                <View style={styles.profileBanner}>
+                  <View style={styles.bannerLeft}>
+                    <CandidateAvatar size={54} name={displayName} tone="dark" />
+                    <View style={styles.bannerTextCol}>
+                      <Heading style={styles.bannerName}>{displayName}</Heading>
+                      <Body style={styles.bannerRole} numberOfLines={1}>
+                        {displayRole}
+                      </Body>
+                      <View style={styles.bannerMetaRow}>
+                        <View style={styles.metaItem}>
+                          <MapPin size={12} color="#D1D5DB" />
+                          <Body style={styles.metaText}>{displayLocation}</Body>
+                        </View>
+                        <View style={styles.metaItem}>
+                          <Mail size={12} color="#D1D5DB" />
+                          <Body style={styles.metaText}>{displayEmail}</Body>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
 
+                  <Pressable
+                    onPress={() => router.push('/billing' as any)}
+                    style={state => [
+                      styles.verifiedBadge,
+                      styles.verifiedBadgeWide,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webBadgeDarkHover
+                        : null,
+                      state.pressed && styles.pressedFade,
+                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                        ? styles.webFocusRingOnDark
+                        : null,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open billing plans and AI credit wallet">
+                    <ShieldCheck size={14} color="#B8F23E" />
+                    <Label style={styles.verifiedText}>{planBadgeLabel}</Label>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.profileCard}>
+                  <CandidateAvatar size={64} name={displayName} tone="dark" />
                   <Heading style={styles.name}>{displayName}</Heading>
                   <Body style={styles.role}>{displayRole}</Body>
 
-                  {/* Location & Email */}
                   <View style={styles.metaRow}>
                     <View style={styles.metaItem}>
                       <MapPin size={12} color="#D1D5DB" />
@@ -205,6 +485,9 @@ export default function ProfileScreen() {
                     style={state => [
                       styles.verifiedBadge,
                       state.pressed && styles.pressedFade,
+                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                        ? styles.webFocusRingOnDark
+                        : null,
                     ]}
                     accessibilityRole="button"
                     accessibilityLabel="Open billing plans and AI credit wallet">
@@ -212,238 +495,24 @@ export default function ProfileScreen() {
                     <Label style={styles.verifiedText}>{planBadgeLabel}</Label>
                   </Pressable>
                 </View>
+              )}
 
-                {/* Section: Target Roles & Career Preferences */}
-                <View style={[styles.section, isWideGrid && styles.preferencesSectionWide]}>
-                  <View style={styles.sectionHeader}>
-                    <Heading style={styles.sectionTitle}>Job Preferences & Targets</Heading>
-                  </View>
-
-                  <View style={styles.preferencesCard}>
-                    {/* Target Roles */}
-                    <View style={styles.preferenceBlock}>
-                      <Label style={styles.preferenceLabel}>TARGET ROLES</Label>
-                      <View style={styles.chipsRow}>
-                        {targetRoles.length > 0 ? (
-                          targetRoles.map(role => (
-                            <View key={role} style={styles.roleChip}>
-                              <Briefcase size={12} color="#2F4F00" />
-                              <Body style={styles.roleChipText}>{role}</Body>
-                            </View>
-                          ))
-                        ) : (
-                          <Body style={styles.emptyPreferenceText}>
-                            No target roles specified yet
-                          </Body>
-                        )}
-                      </View>
-                    </View>
-
-                    {/* Work Model Preference */}
-                    <View style={styles.preferenceBlock}>
-                      <Label style={styles.preferenceLabel}>WORK MODEL PREFERENCE</Label>
-                      <View style={styles.chipsRow}>
-                        {workModels.length > 0 ? (
-                          workModels.map(model => (
-                            <View key={model} style={styles.modelChip}>
-                              <Body style={styles.modelChipText}>{model}</Body>
-                            </View>
-                          ))
-                        ) : (
-                          <Body style={styles.emptyPreferenceText}>
-                            Open to any work arrangement
-                          </Body>
-                        )}
-                      </View>
-                    </View>
-
-                    {/* Target Locations */}
-                    <View style={styles.preferenceBlock}>
-                      <Label style={styles.preferenceLabel}>TARGET LOCATIONS</Label>
-                      <View style={styles.chipsRow}>
-                        {targetLocations.length > 0 ? (
-                          targetLocations.map(loc => (
-                            <View key={loc} style={styles.locationChip}>
-                              <MapPin size={11} color="#5A5D54" />
-                              <Body style={styles.locationChipText}>{loc}</Body>
-                            </View>
-                          ))
-                        ) : (
-                          <Body style={styles.emptyPreferenceText}>
-                            Open to any location or remote
-                          </Body>
-                        )}
-                      </View>
-                    </View>
-
-                    {/* Expected Compensation */}
-                    <View style={[styles.preferenceBlock, styles.preferenceBlockLast]}>
-                      <Label style={styles.preferenceLabel}>EXPECTED COMPENSATION</Label>
-                      <View style={styles.compensationRow}>
-                        <Banknote size={15} color="#2F4F00" />
-                        <Heading style={styles.compensationValue}>
-                          {minCompensation || 'Open to discussion'}
-                        </Heading>
-                      </View>
-                    </View>
+              {/* Middle Section: Balanced 2-Column Split on Desktop, Stacked on Tablet/Mobile */}
+              {isDesktop ? (
+                <View style={styles.desktopSplitRow}>
+                  <View style={styles.desktopSplitLeft}>{preferencesSection}</View>
+                  <View style={styles.desktopSplitRight}>
+                    {pipelineSection}
+                    {integrationsSection}
                   </View>
                 </View>
-              </View>
-
-              {/* Section: Active Hiring Loops Momentum */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Heading style={styles.sectionTitle}>Hiring Pipeline</Heading>
-                  <Pressable
-                    onPress={() => router.push('/jobs' as any)}
-                    style={state => [
-                      styles.viewTrackerBtn,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Open hiring pipeline tracker">
-                    <Body style={styles.viewTrackerLink}>Open tracker</Body>
-                  </Pressable>
-                </View>
-
-                {pipelineError ? (
-                  <View style={styles.inlineWarning} accessibilityLiveRegion="polite">
-                    <AlertCircle size={14} color="#991B1B" />
-                    <Body style={styles.inlineWarningText}>
-                      Pipeline counts unavailable right now.
-                    </Body>
-                  </View>
-                ) : null}
-
-                <View style={styles.metricsContainer}>
-                  <Pressable
-                    onPress={() => router.push('/jobs?stage=interviewing' as any)}
-                    style={state => [
-                      styles.metricBox,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${interviewCount} applications in Interview Loop`}>
-                    <Briefcase size={16} color="#121212" />
-                    <Display style={styles.metricValue}>
-                      {isPipelineLoading ? '–' : interviewCount}
-                    </Display>
-                    <Body style={styles.metricLabel}>Interview Loop</Body>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => router.push('/jobs?stage=shortlisted' as any)}
-                    style={state => [
-                      styles.metricBox,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${shortlistCount} shortlisted applications`}>
-                    <TrendingUp size={16} color="#2F4F00" />
-                    <Display style={[styles.metricValue, styles.metricValueAccent]}>
-                      {isPipelineLoading ? '–' : shortlistCount}
-                    </Display>
-                    <Body style={styles.metricLabel}>Shortlisted</Body>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => router.push('/jobs?stage=scouted' as any)}
-                    style={state => [
-                      styles.metricBox,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`View ${scoutedCount} AI scouted roles`}>
-                    <Bot size={16} color="#5A5D54" />
-                    <Display style={styles.metricValue}>
-                      {isPipelineLoading ? '–' : scoutedCount}
-                    </Display>
-                    <Body style={styles.metricLabel}>AI Scouted</Body>
-                  </Pressable>
-                </View>
-              </View>
-
-              {/* Section: Connected Integrations */}
-              <View style={styles.section}>
-                <View style={styles.sectionHeader}>
-                  <Heading style={styles.sectionTitle}>
-                    Integrations · {integrations.filter(i => i.status === 'connected').length}
-                  </Heading>
-                  <Pressable
-                    onPress={() => router.push('/integrations' as any)}
-                    style={state => [
-                      styles.viewTrackerBtn,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Manage all integrations">
-                    <Body style={styles.viewTrackerLink}>Manage all</Body>
-                  </Pressable>
-                </View>
-
-                {isIntegrationsLoading ? (
-                  <View style={styles.integrationsGrid}>
-                    {[1, 2].map(idx => (
-                      <IntegrationSkeleton key={idx} />
-                    ))}
-                  </View>
-                ) : integrations.filter(i => i.status === 'connected').length > 0 ? (
-                  <View style={styles.integrationsGrid}>
-                    {integrations
-                      .filter(i => i.status === 'connected')
-                      .map(integration => (
-                        <IntegrationCard
-                          key={integration.id}
-                          integration={integration}
-                          onPress={() => {
-                            setSelectedIntegration(integration);
-                            setIsSheetVisible(true);
-                          }}
-                          onSync={(id: string) => sync(id as any)}
-                          onDisconnect={(id: string) => disconnect(id as any)}
-                        />
-                      ))}
-                  </View>
-                ) : (
-                  <View style={styles.emptyStateCard}>
-                    <View style={styles.emptyStateIcon}>
-                      <FileText size={28} color="#5A5D54" />
-                    </View>
-                    <Heading style={styles.emptyStateTitle}>No apps connected yet</Heading>
-                    <Body style={styles.emptyStateBody}>
-                      Connect your favorite tools to sync data and automate your job search.
-                    </Body>
-                    <Pressable
-                      onPress={() => router.push('/integrations' as any)}
-                      style={state => [
-                        styles.emptyStateButton,
-                        state.pressed && styles.emptyStateButtonPressed,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel="Connect an app">
-                      <Label style={styles.emptyStateButtonText}>Connect an app</Label>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
+              ) : (
+                <>
+                  {preferencesSection}
+                  {pipelineSection}
+                  {integrationsSection}
+                </>
+              )}
 
               {/* Section: Career Preparation & Tools */}
               <View style={styles.section}>
@@ -451,11 +520,20 @@ export default function ProfileScreen() {
                   <Heading style={styles.sectionTitle}>Career Tools</Heading>
                 </View>
 
-                <View style={styles.toolsContainer}>
+                <View
+                  style={[
+                    styles.toolsContainer,
+                    isTablet && styles.toolsGridTablet,
+                    isDesktop && styles.toolsGridDesktop,
+                  ]}>
                   <Pressable
                     onPress={() => router.push('/cv' as any)}
                     style={state => [
                       styles.toolCard,
+                      isTabletUp && styles.toolCardWide,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webCardHover
+                        : null,
                       state.pressed && styles.pressedFade,
                       Platform.OS === 'web' && (state as { focused?: boolean }).focused
                         ? styles.webFocusRing
@@ -478,6 +556,10 @@ export default function ProfileScreen() {
                     onPress={() => router.push('/billing' as any)}
                     style={state => [
                       styles.toolCard,
+                      isTabletUp && styles.toolCardWide,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webCardHover
+                        : null,
                       state.pressed && styles.pressedFade,
                       Platform.OS === 'web' && (state as { focused?: boolean }).focused
                         ? styles.webFocusRing
@@ -501,6 +583,10 @@ export default function ProfileScreen() {
                     style={state => [
                       styles.toolCard,
                       styles.toolCardHighlighted,
+                      isTabletUp && styles.toolCardWide,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webCardHover
+                        : null,
                       state.pressed && styles.pressedFade,
                       Platform.OS === 'web' && (state as { focused?: boolean }).focused
                         ? styles.webFocusRing
@@ -535,7 +621,13 @@ export default function ProfileScreen() {
                   disabled={isSigningOut}
                   style={state => [
                     styles.signOutButton,
+                    isTabletUp && styles.signOutButtonWide,
                     isSigningOut && styles.disabledButton,
+                    process.env.EXPO_OS === 'web' &&
+                    !isSigningOut &&
+                    (state as { hovered?: boolean }).hovered
+                      ? styles.webSignOutHover
+                      : null,
                     state.pressed && !isSigningOut && styles.pressedFade,
                     Platform.OS === 'web' && (state as { focused?: boolean }).focused
                       ? styles.webFocusRing
@@ -606,70 +698,16 @@ const styles = StyleSheet.create({
     maxWidth: Layout.maxWidthContent,
     alignSelf: 'center',
   },
-  contentWrapperWide: {
+  contentWrapperTablet: {
     maxWidth: Layout.maxWidthWide,
-    paddingHorizontal: 12,
   },
-  heroSplitRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 16,
-    paddingHorizontal: 20,
+  contentWrapperDesktop: {
+    maxWidth: Layout.maxWidthWorkspace,
   },
-  profileCardWide: {
-    flex: 0.9,
-    marginHorizontal: 0,
-    justifyContent: 'center',
-  },
-  preferencesSectionWide: {
-    flex: 1.1,
-    paddingHorizontal: 0,
-    marginTop: 0,
-  },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 14,
-    gap: 8,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  iconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 9999,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: {
-    flexShrink: 1,
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#121212',
-    letterSpacing: 0.5,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    columnGap: 12,
-    rowGap: 10,
-  },
-  title: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 160,
-    fontSize: 26,
-    lineHeight: 30,
-    color: '#121212',
-    fontWeight: '900',
+  cardFlatWide: {
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    boxShadow: 'none',
   },
   editHeaderButton: {
     ...ControlPresets.secondaryOutline,
@@ -678,9 +716,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  editHeaderButtonWide: {
+    minHeight: 40,
+    borderRadius: Radius.full,
+    borderCurve: 'continuous',
   },
   editHeaderText: {
     fontSize: 11,
@@ -725,11 +767,50 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.5,
   },
+  profileBanner: {
+    ...SurfacePresets.heroDark,
+    borderRadius: Radius.lg,
+    borderCurve: 'continuous',
+    padding: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 16,
+  },
+  bannerLeft: {
+    flex: 1,
+    minWidth: 260,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  bannerTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  bannerName: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+  },
+  bannerRole: {
+    fontSize: 13,
+    color: '#D1D5DB',
+  },
+  bannerMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 14,
+    alignItems: 'center',
+    marginTop: 2,
+  },
   profileCard: {
     ...SurfacePresets.heroDark,
     borderRadius: Radius.lg,
     padding: 22,
-    marginHorizontal: 20,
     alignItems: 'center',
     gap: 10,
   },
@@ -764,6 +845,7 @@ const styles = StyleSheet.create({
   },
   verifiedBadge: {
     marginTop: 4,
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -771,19 +853,43 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#2A2D26',
     borderRadius: Radius.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  verifiedBadgeWide: {
+    marginTop: 0,
+    minHeight: 40,
+    borderRadius: Radius.full,
+    paddingHorizontal: 14,
   },
   verifiedText: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#B8F23E',
     fontWeight: '800',
     letterSpacing: 0.5,
   },
+  desktopSplitRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 20,
+    marginTop: 22,
+  },
+  desktopSplitLeft: {
+    flex: 1.15,
+    minWidth: 0,
+  },
+  desktopSplitRight: {
+    flex: 0.85,
+    minWidth: 0,
+    gap: 20,
+  },
   section: {
-    paddingHorizontal: 20,
-    marginTop: 28,
+    marginTop: 22,
     gap: 12,
+  },
+  sectionFlushTop: {
+    marginTop: 0,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -792,16 +898,16 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
   },
   sectionTitle: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
     color: '#121212',
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   viewTrackerBtn: {
-    minHeight: 44,
+    minHeight: 36,
     justifyContent: 'center',
-    paddingHorizontal: 8,
-    borderRadius: Radius.sm,
+    paddingHorizontal: 10,
+    borderRadius: Radius.full,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   viewTrackerLink: {
@@ -921,17 +1027,22 @@ const styles = StyleSheet.create({
   metricBox: {
     ...SurfacePresets.cardInteractive,
     flex: 1,
-    minHeight: 96,
+    minHeight: 92,
     borderRadius: Radius.md,
-    padding: 14,
+    padding: 12,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
+  metricBoxCompact: {
+    minHeight: 82,
+    borderRadius: Radius.md,
+    boxShadow: 'none',
+  },
   metricValue: {
-    fontSize: 22,
-    lineHeight: 26,
+    fontSize: 20,
+    lineHeight: 24,
     color: '#121212',
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
@@ -940,13 +1051,39 @@ const styles = StyleSheet.create({
     color: '#2F4F00',
   },
   metricLabel: {
-    fontSize: 10.5,
+    fontSize: 11,
     color: '#5A5D54',
     fontWeight: '600',
     textAlign: 'center',
   },
   toolsContainer: {
     gap: 10,
+  },
+  toolsGridTablet: {
+    ...(process.env.EXPO_OS === 'web'
+      ? ({
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 12,
+        } as any)
+      : {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 12,
+        }),
+  },
+  toolsGridDesktop: {
+    ...(process.env.EXPO_OS === 'web'
+      ? ({
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+          gap: 12,
+        } as any)
+      : {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 12,
+        }),
   },
   toolCard: {
     ...SurfacePresets.cardInteractive,
@@ -958,16 +1095,23 @@ const styles = StyleSheet.create({
     gap: 12,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
+  toolCardWide: {
+    height: '100%',
+    alignItems: 'flex-start',
+    borderRadius: Radius.md,
+    boxShadow: 'none',
+  },
   toolCardHighlighted: {
     borderColor: '#C5D89B',
   },
   toolIconCircle: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     borderRadius: Radius.full,
     backgroundColor: '#F4F6F0',
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   toolIconLime: {
     backgroundColor: '#B8F23E',
@@ -982,9 +1126,9 @@ const styles = StyleSheet.create({
     color: '#121212',
   },
   toolSub: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#5A5D54',
-    lineHeight: 16,
+    lineHeight: 17,
   },
   integrationsGrid: {
     gap: 10,
@@ -992,13 +1136,13 @@ const styles = StyleSheet.create({
   emptyStateCard: {
     ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
-    padding: 24,
+    padding: 20,
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   emptyStateIcon: {
-    width: 56,
-    height: 56,
+    width: 48,
+    height: 48,
     borderRadius: Radius.full,
     backgroundColor: '#F4F6F0',
     alignItems: 'center',
@@ -1019,14 +1163,19 @@ const styles = StyleSheet.create({
   emptyStateButton: {
     minHeight: 44,
     minWidth: 140,
-    marginTop: 8,
+    marginTop: 6,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#E2E6DC',
+    borderColor: Colors.light.borderStrong,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  emptyStateButtonWide: {
+    borderRadius: Radius.full,
+    minHeight: 40,
+    paddingHorizontal: 16,
   },
   emptyStateButtonPressed: {
     backgroundColor: '#F4F6F0',
@@ -1038,24 +1187,31 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   signOutSection: {
-    paddingHorizontal: 20,
-    marginTop: 28,
+    marginTop: 26,
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   signOutButton: {
-    minHeight: 48,
+    minHeight: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     width: '100%',
+    maxWidth: 320,
+    alignSelf: 'center',
     backgroundColor: '#FFF5F5',
     borderWidth: 1,
     borderColor: '#FCA5A5',
     borderRadius: Radius.full,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  signOutButtonWide: {
+    maxWidth: 240,
+    minHeight: 42,
+    borderRadius: Radius.full,
   },
   signOutText: {
     fontSize: 13,
@@ -1075,10 +1231,32 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.78,
   },
+  webSurfaceHover: {
+    backgroundColor: '#F4F6F0',
+  },
+  webCardHover: {
+    backgroundColor: '#FAFBF7',
+    borderColor: Colors.light.borderStrong,
+  },
+  webLinkHover: {
+    backgroundColor: '#EFFCD3',
+  },
+  webBadgeDarkHover: {
+    backgroundColor: '#252822',
+  },
+  webSignOutHover: {
+    backgroundColor: '#FEE2E2',
+  },
   webFocusRing: {
     outlineWidth: 2,
     outlineStyle: 'solid',
     outlineColor: '#121212',
+    outlineOffset: 2,
+  } as any,
+  webFocusRingOnDark: {
+    outlineWidth: 2,
+    outlineStyle: 'solid',
+    outlineColor: '#B8F23E',
     outlineOffset: 2,
   } as any,
 });

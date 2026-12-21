@@ -3,7 +3,8 @@ import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'rea
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, Bot, Calendar } from 'lucide-react-native';
-import { Radius, SurfacePresets } from '@/constants/theme';
+import { Colors, Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { DisplayText, Label, Text } from '@/components/atoms/typography';
 
 interface CareerPulseCardProps {
@@ -23,6 +24,7 @@ export function CareerPulseCard({
   hunterDiscoveredCount = 0,
   containerStyle,
 }: CareerPulseCardProps) {
+  const { isTabletUp } = useResponsive();
   const handleOpenTracker = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     router.push('/jobs?stage=interviewing' as any);
@@ -51,7 +53,12 @@ export function CareerPulseCard({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <View style={[styles.card, containerStyle ? styles.cardStretch : null]}>
+      <View
+        style={[
+          styles.card,
+          isTabletUp && styles.cardFlatDesktop,
+          containerStyle ? styles.cardStretch : null,
+        ]}>
         <View style={styles.headerRow}>
           <Label style={styles.headerLabel}>Schedule & Pipeline</Label>
           <Text style={styles.headerSub}>Live Activity</Text>
@@ -62,6 +69,9 @@ export function CareerPulseCard({
           onPress={handleOpenTracker}
           style={state => [
             styles.actionRow,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.actionRowHover
+              : null,
             state.pressed && styles.pressedFade,
             Platform.OS === 'web' && (state as { focused?: boolean }).focused
               ? styles.webFocusRing
@@ -92,6 +102,9 @@ export function CareerPulseCard({
           onPress={handleOpenHunter}
           style={state => [
             styles.actionRow,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.actionRowHover
+              : null,
             state.pressed && styles.pressedFade,
             Platform.OS === 'web' && (state as { focused?: boolean }).focused
               ? styles.webFocusRing
@@ -128,6 +141,11 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
+  cardFlatDesktop: {
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    boxShadow: 'none',
+  },
   cardStretch: {
     flex: 1,
   },
@@ -152,9 +170,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
+    marginHorizontal: -6,
+    borderRadius: 10,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  actionRowHover: {
+    backgroundColor: Colors.light.background,
   },
   iconCircle: {
     width: 40,

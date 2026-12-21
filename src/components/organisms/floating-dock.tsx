@@ -6,13 +6,22 @@ import { Bot, Briefcase, Compass, FileText, User } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Layout, Radius, Shadows } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
+import { useResponsive } from '@/hooks/use-responsive';
 
 /**
  * Returns bottom scroll clearance matching FloatingDock's live safe-area geometry
- * so the final item on any screen is never obscured by the dock.
+ * so the final item on mobile/tablet is never obscured by the dock.
+ * On desktop viewports where the persistent sidebar is active, returns compact bottom breathing room.
  */
-export function useDockClearance(extraPadding: number = Layout.dockExtraBuffer): number {
+export function useDockClearance(
+  extraPadding: number = Layout.dockExtraBuffer,
+  desktopClearance?: number
+): number {
   const insets = useSafeAreaInsets();
+  const { showSidebar } = useResponsive();
+  if (showSidebar) {
+    return desktopClearance ?? Math.min(extraPadding, 24);
+  }
   const bottomInset = Math.max(insets.bottom + 8, 20);
   return bottomInset + Layout.dockHeight + extraPadding;
 }
@@ -42,6 +51,7 @@ export const DOCK_TABS: DockTabItem[] = [
 export function FloatingDock() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
+  const { showSidebar } = useResponsive();
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -56,7 +66,7 @@ export function FloatingDock() {
     };
   }, []);
 
-  if (isKeyboardVisible) {
+  if (showSidebar || isKeyboardVisible) {
     return null;
   }
 

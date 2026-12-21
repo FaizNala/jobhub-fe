@@ -9,9 +9,13 @@ import { exportResumePdf, shareResumePdf } from '../cv-pdf.service';
 
 export interface CvDocumentPreviewProps {
   profile: CandidateProfile;
+  embedded?: boolean;
 }
 
-export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({ profile }) => {
+export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
+  profile,
+  embedded = false,
+}) => {
   const { width } = useWindowDimensions();
   const isCompactPhone = width < 480;
   const [exported, setExported] = useState(false);
@@ -45,7 +49,7 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({ profile })
     profile.hardSkills?.length > 0 ? profile.hardSkills : profile.skills || [];
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, embedded && styles.containerEmbedded]}>
       {/* Action Toolbar */}
       <View style={styles.toolbar}>
         <Body style={styles.toolbarHint}>A4 ATS Print Layout</Body>
@@ -53,6 +57,7 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({ profile })
           onPress={handleExport}
           style={state => [
             styles.btnPrimary,
+            (state as { hovered?: boolean }).hovered && styles.btnPrimaryHovered,
             state.pressed && styles.pressedFade,
             Platform.OS === 'web' && (state as { focused?: boolean }).focused
               ? styles.webFocusRing
@@ -276,6 +281,10 @@ const styles = StyleSheet.create({
     marginTop: 18,
     gap: 14,
   },
+  containerEmbedded: {
+    paddingHorizontal: 0,
+    marginTop: 0,
+  },
   toolbar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -296,6 +305,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#121212',
     paddingHorizontal: 16,
     borderRadius: Radius.full,
+  },
+  btnPrimaryHovered: {
+    opacity: 0.9,
   },
   btnPrimaryText: {
     fontSize: 11.5,
@@ -319,6 +331,7 @@ const styles = StyleSheet.create({
   paper: {
     ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     padding: 26,
     gap: 16,
   },

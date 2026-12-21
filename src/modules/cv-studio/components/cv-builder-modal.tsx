@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  StyleSheet,
-  Modal,
   Pressable,
   ScrollView,
   KeyboardAvoidingView,
@@ -10,23 +8,16 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReducedMotion } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {
   X,
-  Plus,
-  Trash2,
-  Pencil,
   Check,
-  Briefcase,
-  GraduationCap,
-  Users2,
-  Award,
   ArrowRight,
   ChevronLeft,
 } from 'lucide-react-native';
-import { Colors, ControlPresets, Radius, Shadows } from '@/constants/theme';
-import { Heading, Body, Label, Text, TextInput } from '@/components/atoms/typography';
+import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
+import { useResponsive } from '@/hooks/use-responsive';
+import { Heading, Body, Text } from '@/components/atoms/typography';
 import {
   CandidateProfile,
   UpdateProfileDto,
@@ -36,6 +27,14 @@ import {
   Education,
   CertificationItem,
 } from '../cv.types';
+import { cvBuilderStyles as styles } from './cv-builder-modal.styles';
+import { IdentityTab, SkillsTab } from './cv-builder-identity-skills-tab';
+import { ExperienceTab, ProjectsTab } from './cv-builder-experience-projects-tab';
+import {
+  CertificationsTab,
+  EducationTab,
+  OrganizationsTab,
+} from './cv-builder-credentials-tab';
 
 export interface CvBuilderModalProps {
   visible: boolean;
@@ -138,7 +137,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   onSave,
 }) => {
   const insets = useSafeAreaInsets();
-  const reducedMotion = useReducedMotion();
+  const { isDesktop } = useResponsive();
   const [activeTab, setActiveTab] = useState<TabKey>('identity');
   const [editingMode, setEditingMode] = useState<EditingMode>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -824,22 +823,16 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   if (!profile) return null;
 
   return (
-    <Modal
+    <AdaptiveModal
       visible={visible}
-      transparent
-      statusBarTranslucent
-      animationType={reducedMotion ? 'fade' : 'slide'}
-      onRequestClose={editingMode ? handleCancelEditor : onClose}>
-      <View style={styles.overlay}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={onClose}
-          accessibilityLabel="Close CV builder modal"
-        />
-
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.sheetContainer}>
+      onClose={editingMode ? handleCancelEditor : onClose}
+      desktopMode="dialog"
+      maxWidth={780}
+      accessibilityLabel="Close CV builder modal"
+      contentStyle={isDesktop ? styles.dialogSurfaceDesktop : styles.sheetSurfaceMobile}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.sheetContainer}>
           {/* Top Header */}
           <View style={styles.sheetHeader}>
             <View style={styles.headerLeft}>
@@ -978,1209 +971,167 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
             showsVerticalScrollIndicator={true}
             style={styles.modalScroll}
             contentContainerStyle={styles.scrollBody}>
-            {/* ============================================================== */}
-            {/* 1. Identity & Contact */}
-            {/* ============================================================== */}
             {activeTab === 'identity' ? (
-              <View style={styles.tabContent}>
-                <View style={styles.editorBox}>
-                <View style={styles.inputGroup}>
-                  <Label style={styles.inputLabel}>FULL NAME</Label>
-                  <TextInput
-                    style={styles.input}
-                    value={fullName}
-                    onChangeText={setFullName}
-                    placeholder="e.g. Alex Morgan"
-                    placeholderTextColor="#5A5D54"
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Label style={styles.inputLabel}>PROFESSIONAL HEADLINE</Label>
-                  <TextInput
-                    style={styles.input}
-                    value={headline}
-                    onChangeText={setHeadline}
-                    placeholder="e.g. Senior Mobile Systems Architect"
-                    placeholderTextColor="#5A5D54"
-                  />
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Label style={styles.inputLabel}>PRIMARY LOCATION</Label>
-                  <TextInput
-                    style={styles.input}
-                    value={location}
-                    onChangeText={setLocation}
-                    placeholder="e.g. San Francisco, CA (Open to Remote)"
-                    placeholderTextColor="#5A5D54"
-                  />
-                </View>
-
-                <View style={styles.rowInputs}>
-                  <View style={[styles.inputGroup, styles.flexInput]}>
-                    <Label style={styles.inputLabel} numberOfLines={1}>
-                      EMAIL ADDRESS
-                    </Label>
-                    <TextInput
-                      style={styles.input}
-                      value={email}
-                      onChangeText={setEmail}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      placeholder="e.g. alex@example.com"
-                      placeholderTextColor="#5A5D54"
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, styles.flexInput]}>
-                    <Label style={styles.inputLabel} numberOfLines={1}>
-                      PHONE NUMBER
-                    </Label>
-                    <TextInput
-                      style={styles.input}
-                      value={phone}
-                      onChangeText={setPhone}
-                      keyboardType="phone-pad"
-                      placeholder="e.g. +1 (555) 019-2834"
-                      placeholderTextColor="#5A5D54"
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <Label style={styles.inputLabel}>PORTFOLIO / WEBSITE URL</Label>
-                  <TextInput
-                    style={styles.input}
-                    value={portfolio}
-                    onChangeText={setPortfolio}
-                    autoCapitalize="none"
-                    placeholder="e.g. https://alexmorgan.dev"
-                    placeholderTextColor="#5A5D54"
-                  />
-                </View>
-
-                <View style={styles.rowInputs}>
-                  <View style={[styles.inputGroup, styles.flexInput]}>
-                    <Label style={styles.inputLabel} numberOfLines={1}>
-                      GITHUB HANDLE / URL
-                    </Label>
-                    <TextInput
-                      style={styles.input}
-                      value={github}
-                      onChangeText={setGithub}
-                      autoCapitalize="none"
-                      placeholder="e.g. github.com/alexmorgan"
-                      placeholderTextColor="#5A5D54"
-                    />
-                  </View>
-                  <View style={[styles.inputGroup, styles.flexInput]}>
-                    <Label style={styles.inputLabel} numberOfLines={1}>
-                      LINKEDIN PROFILE
-                    </Label>
-                    <TextInput
-                      style={styles.input}
-                      value={linkedin}
-                      onChangeText={setLinkedin}
-                      autoCapitalize="none"
-                      placeholder="e.g. linkedin.com/in/alexmorgan"
-                      placeholderTextColor="#5A5D54"
-                    />
-                  </View>
-                </View>
-
-                <View style={styles.inputGroup}>
-                  <View style={styles.labelCountRow}>
-                    <Label style={styles.inputLabel}>EXECUTIVE NARRATIVE (SUMMARY)</Label>
-                    <Text style={styles.charCount}>{summary.length} / 600 chars</Text>
-                  </View>
-                  <TextInput
-                    style={[styles.input, styles.textArea]}
-                    value={summary}
-                    onChangeText={t => setSummary(t.slice(0, 600))}
-                    placeholder="Write a high-impact executive summary describing your domain expertise, engineering track record, and technical leadership..."
-                    placeholderTextColor="#5A5D54"
-                    multiline
-                    textAlignVertical="top"
-                  />
-                </View>
-                </View>
-              </View>
+              <IdentityTab
+                fullName={fullName}
+                setFullName={setFullName}
+                headline={headline}
+                setHeadline={setHeadline}
+                location={location}
+                setLocation={setLocation}
+                email={email}
+                setEmail={setEmail}
+                phone={phone}
+                setPhone={setPhone}
+                portfolio={portfolio}
+                setPortfolio={setPortfolio}
+                github={github}
+                setGithub={setGithub}
+                linkedin={linkedin}
+                setLinkedin={setLinkedin}
+                summary={summary}
+                setSummary={setSummary}
+              />
             ) : null}
 
-            {/* ============================================================== */}
-            {/* 2. Skills */}
-            {/* ============================================================== */}
             {activeTab === 'skills' ? (
-              <View style={styles.tabContent}>
-                <View style={styles.editorBox}>
-                <View style={styles.inputGroup}>
-                  <Label style={styles.inputLabel}>TECHNICAL SKILLS (HARD SKILLS)</Label>
-                  <View style={styles.addTagRow}>
-                    <TextInput
-                      style={[styles.input, styles.rowFlexInput]}
-                      value={newHardSkill}
-                      onChangeText={setNewHardSkill}
-                      placeholder="e.g. Swift, Docker, GraphQL, Redis"
-                      placeholderTextColor="#5A5D54"
-                      onSubmitEditing={handleAddHardSkill}
-                    />
-                    <Pressable
-                      onPress={handleAddHardSkill}
-                      style={styles.addTagBtn}>
-                      <Plus size={14} color="#121212" />
-                      <Text style={styles.addTagBtnText}>Add</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.chipsWrap}>
-                    {hardSkills.map(s => (
-                      <View key={s} style={styles.tagChip}>
-                        <Text style={styles.tagText}>{s}</Text>
-                        <Pressable
-                          onPress={() => handleRemoveHardSkill(s)}
-                          accessibilityLabel={`Remove ${s}`}>
-                          <X size={12} color="#2F4F00" />
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={[styles.inputGroup, { marginTop: 18 }]}>
-                  <Label style={styles.inputLabel}>SOFT SKILLS & LEADERSHIP</Label>
-                  <View style={styles.addTagRow}>
-                    <TextInput
-                      style={[styles.input, styles.rowFlexInput]}
-                      value={newSoftSkill}
-                      onChangeText={setNewSoftSkill}
-                      placeholder="e.g. Mentorship, Cross-functional Squads"
-                      placeholderTextColor="#5A5D54"
-                      onSubmitEditing={handleAddSoftSkill}
-                    />
-                    <Pressable
-                      onPress={handleAddSoftSkill}
-                      style={styles.addTagBtn}>
-                      <Plus size={14} color="#121212" />
-                      <Text style={styles.addTagBtnText}>Add</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.chipsWrap}>
-                    {softSkills.map(s => (
-                      <View key={s} style={[styles.tagChip, styles.softTagChip]}>
-                        <Text style={[styles.tagText, styles.softTagText]}>{s}</Text>
-                        <Pressable
-                          onPress={() => handleRemoveSoftSkill(s)}
-                          accessibilityLabel={`Remove ${s}`}>
-                          <X size={12} color="#5A5D54" />
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-                </View>
-              </View>
+              <SkillsTab
+                hardSkills={hardSkills}
+                newHardSkill={newHardSkill}
+                setNewHardSkill={setNewHardSkill}
+                onAddHardSkill={handleAddHardSkill}
+                onRemoveHardSkill={handleRemoveHardSkill}
+                softSkills={softSkills}
+                newSoftSkill={newSoftSkill}
+                setNewSoftSkill={setNewSoftSkill}
+                onAddSoftSkill={handleAddSoftSkill}
+                onRemoveSoftSkill={handleRemoveSoftSkill}
+              />
             ) : null}
 
-            {/* ============================================================== */}
-            {/* 3. Work Experience */}
-            {/* ============================================================== */}
             {activeTab === 'experience' ? (
-              <View style={styles.tabContent}>
-                {editingMode?.type === 'experience' ? (
-                  /* --- EXPERIENCE ITEM EDITOR --- */
-                  <View style={styles.editorBox}>
-                    <View style={styles.editorHeader}>
-                      <Heading style={styles.editorTitle}>
-                        {editingMode.id ? 'Edit Work Experience' : 'Add Work Experience'}
-                      </Heading>
-                      <Pressable
-                        onPress={handleCancelEditor}
-                        style={styles.cancelEditorBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Back to list">
-                        <ChevronLeft size={14} color="#121212" />
-                        <Text style={styles.cancelEditorBtnText}>List</Text>
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>JOB TITLE / ROLE</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={expRole}
-                        onChangeText={setExpRole}
-                        placeholder="e.g. Staff Mobile Architect"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>COMPANY OR ORGANIZATION</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={expCompany}
-                        onChangeText={setExpCompany}
-                        placeholder="e.g. Stripe"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.rowInputs}>
-                      <View style={[styles.inputGroup, styles.flexInput]}>
-                        <Label style={styles.inputLabel} numberOfLines={1}>
-                          EMPLOYMENT PERIOD
-                        </Label>
-                        <TextInput
-                          style={styles.input}
-                          value={expPeriod}
-                          onChangeText={setExpPeriod}
-                          placeholder="e.g. 2022 - Present"
-                          placeholderTextColor="#5A5D54"
-                        />
-                      </View>
-                      <View style={[styles.inputGroup, styles.flexInput]}>
-                        <Label style={styles.inputLabel} numberOfLines={1}>
-                          LOCATION & MODE
-                        </Label>
-                        <TextInput
-                          style={styles.input}
-                          value={expLocation}
-                          onChangeText={setExpLocation}
-                          placeholder="e.g. San Francisco, CA (Remote)"
-                          placeholderTextColor="#5A5D54"
-                        />
-                      </View>
-                    </View>
-
-                    {/* Google XYZ Impact Bullets Manager */}
-                    <View style={[styles.inputGroup, { marginTop: 8 }]}>
-                      <View style={styles.labelCountRow}>
-                        <Label style={styles.inputLabel}>IMPACT HIGHLIGHTS (GOOGLE XYZ)</Label>
-                        <Text style={styles.charCount}>{expBullets.length} bullets added</Text>
-                      </View>
-                      <Body style={styles.fieldHint}>
-                        Format: Accomplished [X] measured by [Y] by doing [Z].
-                      </Body>
-
-                      {/* Current Bullets List */}
-                      {expBullets.map((b, idx) => (
-                        <View key={idx} style={styles.bulletRow}>
-                          <Text style={styles.bulletPointDot}>•</Text>
-                          <Text style={styles.bulletRowText}>{b}</Text>
-                          <Pressable
-                            onPress={() => handleRemoveExpBullet(idx)}
-                            style={styles.removeBulletBtn}
-                            accessibilityLabel={`Delete bullet ${idx + 1}`}>
-                            <X size={14} color="#5A5D54" />
-                          </Pressable>
-                        </View>
-                      ))}
-
-                      {/* Add New Bullet Input */}
-                      <View style={styles.addBulletInputRow}>
-                        <TextInput
-                          style={[styles.input, { minHeight: 60 }]}
-                          value={newBulletText}
-                          onChangeText={setNewBulletText}
-                          placeholder="e.g. Decreased app cold-start latency by 42% across 3M MAU by rearchitecting Hermes bundle initialization..."
-                          placeholderTextColor="#5A5D54"
-                          multiline
-                        />
-                        <Pressable
-                          onPress={handleAddExpBullet}
-                          style={styles.addBulletBtn}>
-                          <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-
-                  </View>
-                ) : (
-                  /* --- EXPERIENCE LIST VIEW --- */
-                  <View style={styles.listViewContainer}>
-                    <View style={styles.listHeaderRow}>
-                      <View>
-                        <Heading style={styles.listSectionTitle}>Work Experience</Heading>
-                        <Body style={styles.listSectionSubtitle}>
-                          {experiences.length} career positions documented
-                        </Body>
-                      </View>
-                      <Pressable
-                        onPress={handleStartAddExperience}
-                        style={styles.addTagBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add Work Experience">
-                        <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>Add</Text>
-                      </Pressable>
-                    </View>
-
-                    {experiences.length === 0 ? (
-                      <View style={styles.emptyStateCard}>
-                        <Briefcase size={28} color="#5A5D54" />
-                        <Heading style={styles.emptyStateTitle}>No work experience added yet</Heading>
-                        <Body style={styles.emptyStateText}>
-                          Add your employment history with quantified achievements in Google XYZ format.
-                        </Body>
-                        <Pressable
-                          onPress={handleStartAddExperience}
-                          style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#FFFFFF" />
-                          <Text style={styles.emptyStateBtnText}>Add First Experience</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      experiences.map(e => (
-                        <View key={e.id} style={styles.cardItem}>
-                          <View style={styles.cardItemHeadingGroup}>
-                            <Heading style={styles.cardItemRole}>{e.role}</Heading>
-                            <View style={styles.cardItemMetaRow}>
-                              <Text style={styles.cardItemCompany}>{e.company}</Text>
-                              <Text style={styles.metaDot}>•</Text>
-                              <Text style={styles.cardItemPeriod}>{e.period}</Text>
-                              {e.location ? (
-                                <>
-                                  <Text style={styles.metaDot}>•</Text>
-                                  <Text style={styles.cardItemLocation}>{e.location}</Text>
-                                </>
-                              ) : null}
-                            </View>
-                          </View>
-
-                          {/* Render all bullets */}
-                          {e.highlights && e.highlights.length > 0 ? (
-                            <View style={styles.cardBulletsContainer}>
-                              {e.highlights.map((h, i) => (
-                                <View key={i} style={styles.cardBulletRow}>
-                                  <Text style={styles.cardBulletDot}>•</Text>
-                                  <Text style={styles.cardBulletText}>{h}</Text>
-                                </View>
-                              ))}
-                            </View>
-                          ) : null}
-
-                          {/* Bottom Actions Row: Long Edit + Compact Delete */}
-                          <View style={styles.cardActionsRow}>
-                            <Pressable
-                              onPress={() => handleStartEditExperience(e)}
-                              style={styles.cardEditLongBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Edit ${e.role} at ${e.company}`}>
-                              <Pencil size={13} color="#121212" />
-                              <Text style={styles.cardEditLongText}>Edit</Text>
-                            </Pressable>
-                            <Pressable
-                              onPress={() => handleRemoveExperience(e.id)}
-                              style={styles.cardDeleteCompactBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Delete ${e.role} at ${e.company}`}>
-                              <Trash2 size={14} color="#991B1B" />
-                            </Pressable>
-                          </View>
-                        </View>
-                      ))
-                    )}
-                  </View>
-                )}
-              </View>
+              <ExperienceTab
+                isEditing={editingMode?.type === 'experience'}
+                editingId={editingMode?.type === 'experience' ? editingMode.id : undefined}
+                experiences={experiences}
+                expRole={expRole}
+                setExpRole={setExpRole}
+                expCompany={expCompany}
+                setExpCompany={setExpCompany}
+                expPeriod={expPeriod}
+                setExpPeriod={setExpPeriod}
+                expLocation={expLocation}
+                setExpLocation={setExpLocation}
+                expBullets={expBullets}
+                newBulletText={newBulletText}
+                setNewBulletText={setNewBulletText}
+                onCancelEditor={handleCancelEditor}
+                onStartAdd={handleStartAddExperience}
+                onStartEdit={handleStartEditExperience}
+                onRemove={handleRemoveExperience}
+                onAddBullet={handleAddExpBullet}
+                onRemoveBullet={handleRemoveExpBullet}
+              />
             ) : null}
 
-            {/* ============================================================== */}
-            {/* 4. Projects */}
-            {/* ============================================================== */}
             {activeTab === 'projects' ? (
-              <View style={styles.tabContent}>
-                {editingMode?.type === 'project' ? (
-                  /* --- PROJECT ITEM EDITOR --- */
-                  <View style={styles.editorBox}>
-                    <View style={styles.editorHeader}>
-                      <Heading style={styles.editorTitle}>
-                        {editingMode.id ? 'Edit Project' : 'Add Project'}
-                      </Heading>
-                      <Pressable
-                        onPress={handleCancelEditor}
-                        style={styles.cancelEditorBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Back to list">
-                        <ChevronLeft size={14} color="#121212" />
-                        <Text style={styles.cancelEditorBtnText}>List</Text>
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>PROJECT NAME</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={projName}
-                        onChangeText={setProjName}
-                        placeholder="e.g. React Native TurboEngine"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>YOUR ROLE / CONTRIBUTION</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={projRole}
-                        onChangeText={setProjRole}
-                        placeholder="e.g. Creator & Core Contributor"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>TIMELINE / YEAR</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={projPeriod}
-                        onChangeText={setProjPeriod}
-                        placeholder="e.g. 2024"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    {/* Tools & Stack Chips Manager */}
-                    <View style={[styles.inputGroup, { marginTop: 6 }]}>
-                      <Label style={styles.inputLabel}>TOOLS, STACK OR METHODS (OPTIONAL)</Label>
-                      <View style={styles.addTagRow}>
-                        <TextInput
-                          style={[styles.input, styles.rowFlexInput]}
-                          value={newStackTag}
-                          onChangeText={setNewStackTag}
-                          placeholder="e.g. Figma, Excel, React Native, SQL"
-                          placeholderTextColor="#5A5D54"
-                          onSubmitEditing={handleAddProjStack}
-                        />
-                        <Pressable
-                          onPress={handleAddProjStack}
-                          style={styles.addTagBtn}>
-                          <Plus size={14} color="#121212" />
-                          <Text style={styles.addTagBtnText}>Add</Text>
-                        </Pressable>
-                      </View>
-                      <View style={styles.chipsWrap}>
-                        {projStack.map(s => (
-                          <View key={s} style={styles.tagChip}>
-                            <Text style={styles.tagText}>{s}</Text>
-                            <Pressable
-                              onPress={() => handleRemoveProjStack(s)}
-                              accessibilityLabel={`Remove tag ${s}`}>
-                              <X size={12} color="#2F4F00" />
-                            </Pressable>
-                          </View>
-                        ))}
-                      </View>
-                    </View>
-
-                    {/* Google XYZ Impact Bullets Manager */}
-                    <View style={[styles.inputGroup, { marginTop: 8 }]}>
-                      <View style={styles.labelCountRow}>
-                        <Label style={styles.inputLabel}>PROJECT HIGHLIGHTS (GOOGLE XYZ)</Label>
-                        <Text style={styles.charCount}>{projBullets.length} bullets added</Text>
-                      </View>
-                      <Body style={styles.fieldHint}>
-                        Format: Accomplished [X] measured by [Y] by doing [Z].
-                      </Body>
-
-                      {/* Current Bullets List */}
-                      {projBullets.map((b, idx) => (
-                        <View key={idx} style={styles.bulletRow}>
-                          <Text style={styles.bulletPointDot}>•</Text>
-                          <Text style={styles.bulletRowText}>{b}</Text>
-                          <Pressable
-                            onPress={() => handleRemoveProjBullet(idx)}
-                            style={styles.removeBulletBtn}
-                            accessibilityLabel={`Delete project bullet ${idx + 1}`}>
-                            <X size={14} color="#5A5D54" />
-                          </Pressable>
-                        </View>
-                      ))}
-
-                      {/* Add New Bullet Input */}
-                      <View style={styles.addBulletInputRow}>
-                        <TextInput
-                          style={[styles.input, { minHeight: 60 }]}
-                          value={newProjBulletText}
-                          onChangeText={setNewProjBulletText}
-                          placeholder="e.g. Achieved 12,000+ GitHub stars and adoption by 3 YC-backed production apps by designing a zero-copy Hermes bridge..."
-                          placeholderTextColor="#5A5D54"
-                          multiline
-                        />
-                        <Pressable
-                          onPress={handleAddProjBullet}
-                          style={styles.addBulletBtn}>
-                          <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-
-                  </View>
-                ) : (
-                  /* --- PROJECT LIST VIEW --- */
-                  <View style={styles.listViewContainer}>
-                    <View style={styles.listHeaderRow}>
-                      <View>
-                        <Heading style={styles.listSectionTitle}>Featured Projects</Heading>
-                        <Body style={styles.listSectionSubtitle}>
-                          {projects.length} engineering projects showcased
-                        </Body>
-                      </View>
-                      <Pressable
-                        onPress={handleStartAddProject}
-                        style={styles.addTagBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add Featured Project">
-                        <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>Add</Text>
-                      </Pressable>
-                    </View>
-
-                    {projects.length === 0 ? (
-                      <View style={styles.emptyStateCard}>
-                        <Briefcase size={28} color="#5A5D54" />
-                        <Heading style={styles.emptyStateTitle}>No projects added yet</Heading>
-                        <Body style={styles.emptyStateText}>
-                          Showcase open source libraries, system architectures, and core contributions.
-                        </Body>
-                        <Pressable
-                          onPress={handleStartAddProject}
-                          style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#FFFFFF" />
-                          <Text style={styles.emptyStateBtnText}>Add First Project</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      projects.map(p => (
-                        <View key={p.id} style={styles.cardItem}>
-                          <View style={styles.cardItemHeadingGroup}>
-                            <Heading style={styles.cardItemRole}>{p.name}</Heading>
-                            <View style={styles.cardItemMetaRow}>
-                              <Text style={styles.cardItemCompany}>{p.role}</Text>
-                              <Text style={styles.metaDot}>•</Text>
-                              <Text style={styles.cardItemPeriod}>{p.period}</Text>
-                              {p.url ? (
-                                <>
-                                  <Text style={styles.metaDot}>•</Text>
-                                  <Text style={styles.cardItemLocation}>{p.url}</Text>
-                                </>
-                              ) : null}
-                            </View>
-                          </View>
-
-                          {p.techStack && p.techStack.length > 0 ? (
-                            <View style={styles.chipsWrap}>
-                              {p.techStack.map(s => (
-                                <View key={s} style={styles.staticChip}>
-                                  <Text style={styles.staticChipText}>{s}</Text>
-                                </View>
-                              ))}
-                            </View>
-                          ) : null}
-
-                          {p.highlights && p.highlights.length > 0 ? (
-                            <View style={styles.cardBulletsContainer}>
-                              {p.highlights.map((h, i) => (
-                                <View key={i} style={styles.cardBulletRow}>
-                                  <Text style={styles.cardBulletDot}>•</Text>
-                                  <Text style={styles.cardBulletText}>{h}</Text>
-                                </View>
-                              ))}
-                            </View>
-                          ) : p.overview ? (
-                            <Body style={styles.itemOverviewText}>
-                              {p.overview}
-                            </Body>
-                          ) : null}
-
-                          {/* Bottom Actions Row: Long Edit + Compact Delete */}
-                          <View style={styles.cardActionsRow}>
-                            <Pressable
-                              onPress={() => handleStartEditProject(p)}
-                              style={styles.cardEditLongBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Edit ${p.name}`}>
-                              <Pencil size={13} color="#121212" />
-                              <Text style={styles.cardEditLongText}>Edit</Text>
-                            </Pressable>
-                            <Pressable
-                              onPress={() => handleRemoveProject(p.id)}
-                              style={styles.cardDeleteCompactBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Delete ${p.name}`}>
-                              <Trash2 size={14} color="#991B1B" />
-                            </Pressable>
-                          </View>
-                        </View>
-                      ))
-                    )}
-                  </View>
-                )}
-              </View>
+              <ProjectsTab
+                isEditing={editingMode?.type === 'project'}
+                editingId={editingMode?.type === 'project' ? editingMode.id : undefined}
+                projects={projects}
+                projName={projName}
+                setProjName={setProjName}
+                projRole={projRole}
+                setProjRole={setProjRole}
+                projPeriod={projPeriod}
+                setProjPeriod={setProjPeriod}
+                projStack={projStack}
+                newStackTag={newStackTag}
+                setNewStackTag={setNewStackTag}
+                projBullets={projBullets}
+                newProjBulletText={newProjBulletText}
+                setNewProjBulletText={setNewProjBulletText}
+                onCancelEditor={handleCancelEditor}
+                onStartAdd={handleStartAddProject}
+                onStartEdit={handleStartEditProject}
+                onRemove={handleRemoveProject}
+                onAddStack={handleAddProjStack}
+                onRemoveStack={handleRemoveProjStack}
+                onAddBullet={handleAddProjBullet}
+                onRemoveBullet={handleRemoveProjBullet}
+              />
             ) : null}
 
-            {/* ============================================================== */}
-            {/* 5. Education */}
-            {/* ============================================================== */}
             {activeTab === 'education' ? (
-              <View style={styles.tabContent}>
-                {editingMode?.type === 'education' ? (
-                  /* --- EDUCATION ITEM EDITOR --- */
-                  <View style={styles.editorBox}>
-                    <View style={styles.editorHeader}>
-                      <Heading style={styles.editorTitle}>
-                        {editingMode.id ? 'Edit Education' : 'Add Education'}
-                      </Heading>
-                      <Pressable
-                        onPress={handleCancelEditor}
-                        style={styles.cancelEditorBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Back to list">
-                        <ChevronLeft size={14} color="#121212" />
-                        <Text style={styles.cancelEditorBtnText}>List</Text>
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>DEGREE LEVEL</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={eduDegree}
-                        onChangeText={setEduDegree}
-                        placeholder="e.g. Bachelor of Science"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>UNIVERSITY / INSTITUTION</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={eduSchool}
-                        onChangeText={setEduSchool}
-                        placeholder="e.g. University of California, Berkeley"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>FIELD OF STUDY / MAJOR</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={eduField}
-                        onChangeText={setEduField}
-                        placeholder="e.g. Computer Science & Software Engineering"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.rowInputs}>
-                      <View style={[styles.inputGroup, styles.flexInput]}>
-                        <Label style={styles.inputLabel} numberOfLines={1}>
-                          GRADUATION YEAR
-                        </Label>
-                        <TextInput
-                          style={styles.input}
-                          value={eduYear}
-                          onChangeText={setEduYear}
-                          placeholder="e.g. 2021"
-                          placeholderTextColor="#5A5D54"
-                        />
-                      </View>
-                      <View style={[styles.inputGroup, styles.flexInput]}>
-                        <Label style={styles.inputLabel} numberOfLines={1}>
-                          GPA / HONORS
-                        </Label>
-                        <TextInput
-                          style={styles.input}
-                          value={eduGpa}
-                          onChangeText={setEduGpa}
-                          placeholder="e.g. 3.85 / 4.0"
-                          placeholderTextColor="#5A5D54"
-                        />
-                      </View>
-                    </View>
-
-                    {/* Academic Highlights & Coursework Bullets Manager */}
-                    <View style={[styles.inputGroup, { marginTop: 8 }]}>
-                      <View style={styles.labelCountRow}>
-                        <Label style={styles.inputLabel}>ACADEMIC HONORS & HIGHLIGHTS</Label>
-                        <Text style={styles.charCount}>{eduBullets.length} bullets added</Text>
-                      </View>
-                      <Body style={styles.fieldHint}>
-                        e.g. Dean&apos;s Honor List, Capstone Thesis, Research Fellow, or relevant coursework.
-                      </Body>
-
-                      {/* Current Bullets List */}
-                      {eduBullets.map((b, idx) => (
-                        <View key={idx} style={styles.bulletRow}>
-                          <Text style={styles.bulletPointDot}>•</Text>
-                          <Text style={styles.bulletRowText}>{b}</Text>
-                          <Pressable
-                            onPress={() => handleRemoveEduBullet(idx)}
-                            style={styles.removeBulletBtn}
-                            accessibilityLabel={`Delete bullet ${idx + 1}`}>
-                            <X size={14} color="#5A5D54" />
-                          </Pressable>
-                        </View>
-                      ))}
-
-                      {/* Add New Bullet Input */}
-                      <View style={styles.addBulletInputRow}>
-                        <TextInput
-                          style={[styles.input, { minHeight: 60 }]}
-                          value={newEduBulletText}
-                          onChangeText={setNewEduBulletText}
-                          placeholder="e.g. Dean’s Honor List (Top 5% of class) across all 8 academic semesters..."
-                          placeholderTextColor="#5A5D54"
-                          multiline
-                        />
-                        <Pressable
-                          onPress={handleAddEduBullet}
-                          style={styles.addBulletBtn}>
-                          <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-
-                  </View>
-                ) : (
-                  /* --- EDUCATION LIST VIEW --- */
-                  <View style={styles.listViewContainer}>
-                    <View style={styles.listHeaderRow}>
-                      <View>
-                        <Heading style={styles.listSectionTitle}>Formal Education</Heading>
-                        <Body style={styles.listSectionSubtitle}>
-                          {education.length} academic degrees documented
-                        </Body>
-                      </View>
-                      <Pressable
-                        onPress={handleStartAddEducation}
-                        style={styles.addTagBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add Formal Education">
-                        <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>Add</Text>
-                      </Pressable>
-                    </View>
-
-                    {education.length === 0 ? (
-                      <View style={styles.emptyStateCard}>
-                        <GraduationCap size={28} color="#5A5D54" />
-                        <Heading style={styles.emptyStateTitle}>No education listed yet</Heading>
-                        <Body style={styles.emptyStateText}>
-                          Add your university degrees, coursework, or academic credentials.
-                        </Body>
-                        <Pressable
-                          onPress={handleStartAddEducation}
-                          style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#FFFFFF" />
-                          <Text style={styles.emptyStateBtnText}>Add First Degree</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      education.map(ed => (
-                        <View key={ed.id} style={styles.cardItem}>
-                          <View style={styles.cardItemHeadingGroup}>
-                            <Heading style={styles.cardItemRole}>
-                              {ed.degree} {ed.field ? `in ${ed.field}` : ''}
-                            </Heading>
-                            <View style={styles.cardItemMetaRow}>
-                              <Text style={styles.cardItemCompany}>{ed.school}</Text>
-                              <Text style={styles.metaDot}>•</Text>
-                              <Text style={styles.cardItemPeriod}>{ed.year}</Text>
-                              {ed.gpa ? (
-                                <>
-                                  <Text style={styles.metaDot}>•</Text>
-                                  <Text style={styles.cardItemLocation}>{ed.gpa}</Text>
-                                </>
-                              ) : null}
-                            </View>
-                          </View>
-
-                          {ed.highlights && ed.highlights.length > 0 ? (
-                            <View style={styles.cardBulletsContainer}>
-                              {ed.highlights.map((h, i) => (
-                                <View key={i} style={styles.cardBulletRow}>
-                                  <Text style={styles.cardBulletDot}>•</Text>
-                                  <Text style={styles.cardBulletText}>{h}</Text>
-                                </View>
-                              ))}
-                            </View>
-                          ) : null}
-
-                          {/* Bottom Actions Row: Long Edit + Compact Delete */}
-                          <View style={styles.cardActionsRow}>
-                            <Pressable
-                              onPress={() => handleStartEditEducation(ed)}
-                              style={styles.cardEditLongBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Edit ${ed.degree}`}>
-                              <Pencil size={13} color="#121212" />
-                              <Text style={styles.cardEditLongText}>Edit</Text>
-                            </Pressable>
-                            <Pressable
-                              onPress={() => handleRemoveEducation(ed.id)}
-                              style={styles.cardDeleteCompactBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Delete ${ed.degree}`}>
-                              <Trash2 size={14} color="#991B1B" />
-                            </Pressable>
-                          </View>
-                        </View>
-                      ))
-                    )}
-                  </View>
-                )}
-              </View>
+              <EducationTab
+                isEditing={editingMode?.type === 'education'}
+                editingId={editingMode?.type === 'education' ? editingMode.id : undefined}
+                education={education}
+                eduDegree={eduDegree}
+                setEduDegree={setEduDegree}
+                eduSchool={eduSchool}
+                setEduSchool={setEduSchool}
+                eduField={eduField}
+                setEduField={setEduField}
+                eduYear={eduYear}
+                setEduYear={setEduYear}
+                eduGpa={eduGpa}
+                setEduGpa={setEduGpa}
+                eduBullets={eduBullets}
+                newEduBulletText={newEduBulletText}
+                setNewEduBulletText={setNewEduBulletText}
+                onCancelEditor={handleCancelEditor}
+                onStartAdd={handleStartAddEducation}
+                onStartEdit={handleStartEditEducation}
+                onRemove={handleRemoveEducation}
+                onAddBullet={handleAddEduBullet}
+                onRemoveBullet={handleRemoveEduBullet}
+              />
             ) : null}
 
-            {/* ============================================================== */}
-            {/* 6. Community & Organizations */}
-            {/* ============================================================== */}
             {activeTab === 'organizations' ? (
-              <View style={styles.tabContent}>
-                {editingMode?.type === 'organization' ? (
-                  /* --- ORGANIZATION ITEM EDITOR --- */
-                  <View style={styles.editorBox}>
-                    <View style={styles.editorHeader}>
-                      <Heading style={styles.editorTitle}>
-                        {editingMode.id ? 'Edit Leadership & Org' : 'Add Leadership & Org'}
-                      </Heading>
-                      <Pressable
-                        onPress={handleCancelEditor}
-                        style={styles.cancelEditorBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Back to list">
-                        <ChevronLeft size={14} color="#121212" />
-                        <Text style={styles.cancelEditorBtnText}>List</Text>
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>ORGANIZATION / INITIATIVE</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={orgName}
-                        onChangeText={setOrgName}
-                        placeholder="e.g. React Native Indonesia Community"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>ROLE / LEADERSHIP POSITION</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={orgRole}
-                        onChangeText={setOrgRole}
-                        placeholder="e.g. Chapter Lead & Conference Speaker"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>TENURE / PERIOD</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={orgPeriod}
-                        onChangeText={setOrgPeriod}
-                        placeholder="e.g. 2023 - Present"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    {/* Leadership & Initiative Bullets Manager */}
-                    <View style={[styles.inputGroup, { marginTop: 8 }]}>
-                      <View style={styles.labelCountRow}>
-                        <Label style={styles.inputLabel}>LEADERSHIP & INITIATIVE BULLETS</Label>
-                        <Text style={styles.charCount}>{orgBullets.length} bullets added</Text>
-                      </View>
-                      <Body style={styles.fieldHint}>
-                        Describe key responsibilities, community size, events organized, or mentoring.
-                      </Body>
-
-                      {/* Current Bullets List */}
-                      {orgBullets.map((b, idx) => (
-                        <View key={idx} style={styles.bulletRow}>
-                          <Text style={styles.bulletPointDot}>•</Text>
-                          <Text style={styles.bulletRowText}>{b}</Text>
-                          <Pressable
-                            onPress={() => handleRemoveOrgBullet(idx)}
-                            style={styles.removeBulletBtn}
-                            accessibilityLabel={`Delete bullet ${idx + 1}`}>
-                            <X size={14} color="#5A5D54" />
-                          </Pressable>
-                        </View>
-                      ))}
-
-                      {/* Add New Bullet Input */}
-                      <View style={styles.addBulletInputRow}>
-                        <TextInput
-                          style={[styles.input, { minHeight: 60 }]}
-                          value={newOrgBulletText}
-                          onChangeText={setNewOrgBulletText}
-                          placeholder="e.g. Hosted 6 technical panel sessions on React Native Architecture with 400+ mobile devs..."
-                          placeholderTextColor="#5A5D54"
-                          multiline
-                        />
-                        <Pressable
-                          onPress={handleAddOrgBullet}
-                          style={styles.addBulletBtn}>
-                          <Plus size={14} color="#121212" />
-                          <Text style={styles.addBulletBtnText}>Add Bullet</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>COMMUNITY OVERVIEW (OPTIONAL)</Label>
-                      <TextInput
-                        style={[styles.input, { minHeight: 45 }]}
-                        value={orgDesc}
-                        onChangeText={setOrgDesc}
-                        placeholder="Brief one-line summary of the community..."
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                  </View>
-                ) : (
-                  /* --- ORGANIZATION LIST VIEW --- */
-                  <View style={styles.listViewContainer}>
-                    <View style={styles.listHeaderRow}>
-                      <View>
-                        <Heading style={styles.listSectionTitle}>Leadership & Community</Heading>
-                        <Body style={styles.listSectionSubtitle}>
-                          {organizations.length} activities documented
-                        </Body>
-                      </View>
-                      <Pressable
-                        onPress={handleStartAddOrganization}
-                        style={styles.addTagBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add Leadership & Community">
-                        <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>Add</Text>
-                      </Pressable>
-                    </View>
-
-                    {organizations.length === 0 ? (
-                      <View style={styles.emptyStateCard}>
-                        <Users2 size={28} color="#5A5D54" />
-                        <Heading style={styles.emptyStateTitle}>No community leadership added</Heading>
-                        <Body style={styles.emptyStateText}>
-                          Document open source leadership, meetup coordination, or tech advisory roles.
-                        </Body>
-                        <Pressable
-                          onPress={handleStartAddOrganization}
-                          style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#FFFFFF" />
-                          <Text style={styles.emptyStateBtnText}>Add Leadership Role</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      organizations.map(o => (
-                        <View key={o.id} style={styles.cardItem}>
-                          <View style={styles.cardItemHeadingGroup}>
-                            <Heading style={styles.cardItemRole}>{o.role}</Heading>
-                            <View style={styles.cardItemMetaRow}>
-                              <Text style={styles.cardItemCompany}>{o.organization}</Text>
-                              <Text style={styles.metaDot}>•</Text>
-                              <Text style={styles.cardItemPeriod}>{o.period}</Text>
-                            </View>
-                          </View>
-
-                          {o.highlights && o.highlights.length > 0 ? (
-                            <View style={styles.cardBulletsContainer}>
-                              {o.highlights.map((h, i) => (
-                                <View key={i} style={styles.cardBulletRow}>
-                                  <Text style={styles.cardBulletDot}>•</Text>
-                                  <Text style={styles.cardBulletText}>{h}</Text>
-                                </View>
-                              ))}
-                            </View>
-                          ) : o.description ? (
-                            <Body style={styles.itemOverviewText}>{o.description}</Body>
-                          ) : null}
-
-                          {/* Bottom Actions Row: Long Edit + Compact Delete */}
-                          <View style={styles.cardActionsRow}>
-                            <Pressable
-                              onPress={() => handleStartEditOrganization(o)}
-                              style={styles.cardEditLongBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Edit ${o.role}`}>
-                              <Pencil size={13} color="#121212" />
-                              <Text style={styles.cardEditLongText}>Edit</Text>
-                            </Pressable>
-                            <Pressable
-                              onPress={() => handleRemoveOrganization(o.id)}
-                              style={styles.cardDeleteCompactBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Delete ${o.role}`}>
-                              <Trash2 size={14} color="#991B1B" />
-                            </Pressable>
-                          </View>
-                        </View>
-                      ))
-                    )}
-                  </View>
-                )}
-              </View>
+              <OrganizationsTab
+                isEditing={editingMode?.type === 'organization'}
+                editingId={editingMode?.type === 'organization' ? editingMode.id : undefined}
+                organizations={organizations}
+                orgName={orgName}
+                setOrgName={setOrgName}
+                orgRole={orgRole}
+                setOrgRole={setOrgRole}
+                orgPeriod={orgPeriod}
+                setOrgPeriod={setOrgPeriod}
+                orgDesc={orgDesc}
+                setOrgDesc={setOrgDesc}
+                orgBullets={orgBullets}
+                newOrgBulletText={newOrgBulletText}
+                setNewOrgBulletText={setNewOrgBulletText}
+                onCancelEditor={handleCancelEditor}
+                onStartAdd={handleStartAddOrganization}
+                onStartEdit={handleStartEditOrganization}
+                onRemove={handleRemoveOrganization}
+                onAddBullet={handleAddOrgBullet}
+                onRemoveBullet={handleRemoveOrgBullet}
+              />
             ) : null}
 
-            {/* ============================================================== */}
-            {/* 7. Certifications */}
-            {/* ============================================================== */}
             {activeTab === 'certifications' ? (
-              <View style={styles.tabContent}>
-                {editingMode?.type === 'certification' ? (
-                  /* --- CERTIFICATION ITEM EDITOR --- */
-                  <View style={styles.editorBox}>
-                    <View style={styles.editorHeader}>
-                      <Heading style={styles.editorTitle}>
-                        {editingMode.id ? 'Edit Certification' : 'Add Certification'}
-                      </Heading>
-                      <Pressable
-                        onPress={handleCancelEditor}
-                        style={styles.cancelEditorBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Back to list">
-                        <ChevronLeft size={14} color="#121212" />
-                        <Text style={styles.cancelEditorBtnText}>List</Text>
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>CERTIFICATION NAME</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={certName}
-                        onChangeText={setCertName}
-                        placeholder="e.g. AWS Certified Solutions Architect - Professional"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.inputGroup}>
-                      <Label style={styles.inputLabel}>ISSUING AUTHORITY</Label>
-                      <TextInput
-                        style={styles.input}
-                        value={certIssuer}
-                        onChangeText={setCertIssuer}
-                        placeholder="e.g. Amazon Web Services"
-                        placeholderTextColor="#5A5D54"
-                      />
-                    </View>
-
-                    <View style={styles.rowInputs}>
-                      <View style={[styles.inputGroup, styles.flexInput]}>
-                        <Label style={styles.inputLabel} numberOfLines={1}>
-                          ISSUE YEAR / DATE
-                        </Label>
-                        <TextInput
-                          style={styles.input}
-                          value={certDate}
-                          onChangeText={setCertDate}
-                          placeholder="e.g. 2024"
-                          placeholderTextColor="#5A5D54"
-                        />
-                      </View>
-                      <View style={[styles.inputGroup, styles.flexInput]}>
-                        <Label style={styles.inputLabel} numberOfLines={1}>
-                          CREDENTIAL URL
-                        </Label>
-                        <TextInput
-                          style={styles.input}
-                          value={certUrl}
-                          onChangeText={setCertUrl}
-                          autoCapitalize="none"
-                          placeholder="e.g. credly.com/earner/..."
-                          placeholderTextColor="#5A5D54"
-                        />
-                      </View>
-                    </View>
-
-                  </View>
-                ) : (
-                  /* --- CERTIFICATION LIST VIEW --- */
-                  <View style={styles.listViewContainer}>
-                    <View style={styles.listHeaderRow}>
-                      <View>
-                        <Heading style={styles.listSectionTitle}>Certifications & Credentials</Heading>
-                        <Body style={styles.listSectionSubtitle}>
-                          {certifications.length} verified credentials
-                        </Body>
-                      </View>
-                      <Pressable
-                        onPress={handleStartAddCertification}
-                        style={styles.addTagBtn}
-                        accessibilityRole="button"
-                        accessibilityLabel="Add Certification">
-                        <Plus size={14} color="#121212" />
-                        <Text style={styles.addTagBtnText}>Add</Text>
-                      </Pressable>
-                    </View>
-
-                    {certifications.length === 0 ? (
-                      <View style={styles.emptyStateCard}>
-                        <Award size={28} color="#5A5D54" />
-                        <Heading style={styles.emptyStateTitle}>No certifications added yet</Heading>
-                        <Body style={styles.emptyStateText}>
-                          Add verified industry certifications, cloud licenses, or specialized credentials.
-                        </Body>
-                        <Pressable
-                          onPress={handleStartAddCertification}
-                          style={styles.emptyStateBtn}>
-                          <Plus size={14} color="#FFFFFF" />
-                          <Text style={styles.emptyStateBtnText}>Add First Certificate</Text>
-                        </Pressable>
-                      </View>
-                    ) : (
-                      certifications.map(c => (
-                        <View key={c.id} style={styles.cardItem}>
-                          <View style={styles.cardItemHeadingGroup}>
-                            <Heading style={styles.cardItemRole}>{c.name}</Heading>
-                            <View style={styles.cardItemMetaRow}>
-                              <Text style={styles.cardItemCompany}>{c.issuer}</Text>
-                              <Text style={styles.metaDot}>•</Text>
-                              <Text style={styles.cardItemPeriod}>{c.issueDate}</Text>
-                              {c.credentialUrl ? (
-                                <>
-                                  <Text style={styles.metaDot}>•</Text>
-                                  <Text style={styles.cardItemLocation}>{c.credentialUrl}</Text>
-                                </>
-                              ) : null}
-                            </View>
-                          </View>
-
-                          {/* Bottom Actions Row: Long Edit + Compact Delete */}
-                          <View style={styles.cardActionsRow}>
-                            <Pressable
-                              onPress={() => handleStartEditCertification(c)}
-                              style={styles.cardEditLongBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Edit ${c.name}`}>
-                              <Pencil size={13} color="#121212" />
-                              <Text style={styles.cardEditLongText}>Edit</Text>
-                            </Pressable>
-                            <Pressable
-                              onPress={() => handleRemoveCertification(c.id)}
-                              style={styles.cardDeleteCompactBtn}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Delete ${c.name}`}>
-                              <Trash2 size={14} color="#991B1B" />
-                            </Pressable>
-                          </View>
-                        </View>
-                      ))
-                    )}
-                  </View>
-                )}
-              </View>
+              <CertificationsTab
+                isEditing={editingMode?.type === 'certification'}
+                editingId={editingMode?.type === 'certification' ? editingMode.id : undefined}
+                certifications={certifications}
+                certName={certName}
+                setCertName={setCertName}
+                certIssuer={certIssuer}
+                setCertIssuer={setCertIssuer}
+                certDate={certDate}
+                setCertDate={setCertDate}
+                certUrl={certUrl}
+                setCertUrl={setCertUrl}
+                onCancelEditor={handleCancelEditor}
+                onStartAdd={handleStartAddCertification}
+                onStartEdit={handleStartEditCertification}
+                onRemove={handleRemoveCertification}
+              />
             ) : null}
           </ScrollView>
 
@@ -2273,728 +1224,6 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
             )}
           </View>
         </KeyboardAvoidingView>
-      </View>
-    </Modal>
+    </AdaptiveModal>
   );
 };
-
-const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(18, 18, 18, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  sheetContainer: {
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: Radius.lg,
-    borderTopRightRadius: Radius.lg,
-    height: '90%',
-    maxHeight: '94%',
-    borderWidth: 1,
-    borderColor: '#E2E6DC',
-    overflow: 'hidden',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
-  },
-  headerLeft: {
-    gap: 3,
-    flex: 1,
-    paddingRight: 10,
-  },
-  stepIndicatorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepBadgeCurrent: {
-    backgroundColor: '#EFFCD3',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    borderColor: '#B8F23E',
-  },
-  stepBadgeCurrentText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#2F4F00',
-    letterSpacing: 0.3,
-  },
-  sheetTitle: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    color: '#121212',
-    letterSpacing: -0.2,
-  },
-  sheetSubtitle: {
-    fontSize: 11,
-    color: '#5A5D54',
-  },
-  closeBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  formErrorBanner: {
-    marginHorizontal: 20,
-    marginTop: 10,
-    backgroundColor: '#FEE2E2',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: Radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  formErrorText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#991B1B',
-  },
-  stepperProgressWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingBottom: 12,
-  },
-  stepperProgressWrapEditing: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-  },
-  stepperSegmentsRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  stepperProgressSegment: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#D6DCD0',
-  },
-  stepperProgressSegmentDone: {
-    backgroundColor: '#121212',
-  },
-  stepperProgressSegmentActive: {
-    backgroundColor: '#2E6F00',
-  },
-  stepperProgressLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#5A5D54',
-    letterSpacing: 0.2,
-    fontVariant: ['tabular-nums'],
-  },
-  stepperTabsContainer: {
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-  },
-  stepperScrollView: {
-    flexGrow: 0,
-    height: 58,
-  },
-  stepperScrollContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    gap: 8,
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  stepPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    minHeight: 44,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  stepPillDefault: {
-    ...ControlPresets.tabDefault,
-  },
-  stepPillSelected: {
-    ...ControlPresets.selectableActiveLime,
-  },
-  stepNumBadge: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepNumBadgeDefault: {
-    backgroundColor: '#F4F6F0',
-  },
-  stepNumBadgeSelected: {
-    backgroundColor: '#121212',
-  },
-  stepNumText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  stepNumTextDefault: {
-    color: '#5A5D54',
-  },
-  stepNumTextSelected: {
-    color: '#B8F23E',
-  },
-  stepPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  stepPillTextDefault: {
-    color: '#5A5D54',
-  },
-  stepPillTextSelected: {
-    color: '#121212',
-    fontWeight: '800',
-  },
-  stepCountBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: Radius.full,
-  },
-  stepCountBadgeDefault: {
-    backgroundColor: '#F4F6F0',
-  },
-  stepCountBadgeSelected: {
-    backgroundColor: 'rgba(18, 18, 18, 0.12)',
-  },
-  stepCountText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  stepCountTextDefault: {
-    color: '#5A5D54',
-  },
-  stepCountTextSelected: {
-    color: '#121212',
-  },
-  modalScroll: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-  },
-  scrollBody: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-  },
-  tabContent: {
-    gap: 14,
-  },
-  inputGroup: {
-    gap: 6,
-  },
-  inputLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#343830',
-    letterSpacing: 0.4,
-  },
-  fieldHint: {
-    fontSize: 11,
-    color: '#5A5D54',
-  },
-  labelCountRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  charCount: {
-    fontSize: 10.5,
-    color: '#5A5D54',
-  },
-  input: {
-    minHeight: 44,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    borderRadius: Radius.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 13,
-    color: '#121212',
-  },
-  textArea: {
-    minHeight: 100,
-    lineHeight: 20,
-  },
-  flexInput: {
-    flexGrow: 1,
-    minWidth: 220,
-  },
-  rowFlexInput: {
-    flex: 1,
-    minWidth: 0,
-  },
-  rowInputs: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  addTagRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  addTagBtn: {
-    minHeight: 44,
-    backgroundColor: '#B8F23E',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  addTagBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#121212',
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 4,
-  },
-  tagChip: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#EFFCD3',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: '#B8F23E',
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  tagText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#2F4F00',
-  },
-  softTagChip: {
-    backgroundColor: '#F4F6F0',
-    borderColor: '#E8ECDF',
-  },
-  softTagText: {
-    color: '#343830',
-    fontWeight: '600',
-  },
-  staticChip: {
-    backgroundColor: '#F4F6F0',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.xs,
-    borderWidth: 1,
-    borderColor: '#E8ECDF',
-  },
-  staticChipText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#343830',
-  },
-
-  /* --- List-First Architecture Styles --- */
-  listViewContainer: {
-    gap: 12,
-  },
-  listHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  listSectionTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#121212',
-  },
-  listSectionSubtitle: {
-    fontSize: 11,
-    color: '#5A5D54',
-  },
-  emptyStateCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: Colors.light.border,
-    padding: 24,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyStateTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#121212',
-    textAlign: 'center',
-  },
-  emptyStateText: {
-    fontSize: 11.5,
-    color: '#5A5D54',
-    textAlign: 'center',
-    maxWidth: 280,
-  },
-  emptyStateBtn: {
-    minHeight: 44,
-    backgroundColor: '#121212',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 6,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  emptyStateBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  cardItem: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    padding: 14,
-    gap: 10,
-    boxShadow: Shadows.card,
-  },
-  cardItemHeadingGroup: {
-    flex: 1,
-    gap: 3,
-  },
-  cardItemRole: {
-    fontSize: 13.5,
-    fontWeight: '800',
-    color: '#121212',
-  },
-  cardItemMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 5,
-  },
-  cardItemCompany: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#2F4F00',
-  },
-  metaDot: {
-    fontSize: 10,
-    color: '#5A5D54',
-  },
-  cardItemPeriod: {
-    fontSize: 11,
-    color: '#5A5D54',
-  },
-  cardItemLocation: {
-    fontSize: 11,
-    color: '#5A5D54',
-  },
-  cardActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 4,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: '#F4F6F0',
-  },
-  cardEditLongBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 44,
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  cardEditLongText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#121212',
-  },
-  cardDeleteCompactBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  cardBulletsContainer: {
-    gap: 5,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: '#F4F6F0',
-  },
-  cardBulletRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-  },
-  cardBulletDot: {
-    fontSize: 12,
-    color: '#2F4F00',
-    lineHeight: 18,
-  },
-  cardBulletText: {
-    flex: 1,
-    fontSize: 11.5,
-    color: '#343830',
-    lineHeight: 17,
-  },
-  itemOverviewText: {
-    fontSize: 11.5,
-    color: '#343830',
-    lineHeight: 17,
-  },
-
-  /* --- Sub-Editor Form Styles --- */
-  editorBox: {
-    backgroundColor: '#FFFFFF',
-    gap: 14,
-  },
-  editorHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-    paddingBottom: 12,
-    gap: 10,
-  },
-  editorTitle: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#121212',
-  },
-  cancelEditorBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  cancelEditorBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#121212',
-  },
-  bulletRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    borderRadius: Radius.sm,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  bulletPointDot: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2F4F00',
-    lineHeight: 16,
-    marginTop: 1,
-  },
-  bulletRowText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#121212',
-    lineHeight: 17,
-  },
-  removeBulletBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: -8,
-    marginRight: -8,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  addBulletInputRow: {
-    gap: 8,
-    marginTop: 4,
-  },
-  addBulletBtn: {
-    minHeight: 44,
-    backgroundColor: '#EFFCD3',
-    borderWidth: 1,
-    borderColor: Colors.light.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  addBulletBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#2F4F00',
-  },
-  editorCancelBtn: {
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  editorCancelText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#5A5D54',
-  },
-  editorSaveBtn: {
-    flex: 1,
-    minHeight: 48,
-    justifyContent: 'center',
-    backgroundColor: '#121212',
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  editorSaveText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-
-  /* --- Stepper Footer --- */
-  sheetFooter: {
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 20,
-    borderTopWidth: 1,
-    borderTopColor: Colors.light.border,
-    backgroundColor: '#FFFFFF',
-    gap: 8,
-  },
-  footerNavRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  backBtn: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  backBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#121212',
-  },
-  cancelBtn: {
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  cancelBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#5A5D54',
-  },
-  nextBtn: {
-    flex: 1,
-    minHeight: 48,
-    backgroundColor: '#121212',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  nextBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.3,
-  },
-  quickSaveBtn: {
-    minHeight: 44,
-    alignSelf: 'center',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  quickSaveText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#5A5D54',
-    textDecorationLine: 'underline',
-  },
-});

@@ -82,7 +82,10 @@ export function BadgeChip({ label, variant = 'neutral', icon, style }: BadgeChip
         style,
       ]}>
       {icon ? <View style={styles.iconBox}>{icon}</View> : null}
-      <Text style={[styles.label, { color: current.text, fontWeight: current.fontWeight }]}>
+      <Text
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={[styles.label, { color: current.text, fontWeight: current.fontWeight }]}>
         {label}
       </Text>
     </View>
@@ -93,6 +96,8 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
+    maxWidth: '100%',
+    flexShrink: 1,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.full,
@@ -102,6 +107,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   label: {
+    flexShrink: 1,
     fontSize: 12,
     letterSpacing: -0.1,
   },

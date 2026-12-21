@@ -3,7 +3,8 @@ import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'rea
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, FileCheck } from 'lucide-react-native';
-import { ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
+import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { DisplayText, Text } from '@/components/atoms/typography';
 
 interface DossierReadinessCardProps {
@@ -19,6 +20,7 @@ export function DossierReadinessCard({
   summaryText,
   containerStyle,
 }: DossierReadinessCardProps) {
+  const { isTabletUp } = useResponsive();
   const handleOpenCv = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     router.push('/cv');
@@ -37,7 +39,12 @@ export function DossierReadinessCard({
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <View style={[styles.card, containerStyle ? styles.cardStretch : null]}>
+      <View
+        style={[
+          styles.card,
+          isTabletUp && styles.cardFlatDesktop,
+          containerStyle ? styles.cardStretch : null,
+        ]}>
         <View style={styles.topRow}>
           <View style={styles.iconCircle}>
             <FileCheck size={19} color="#15803D" strokeWidth={2.2} />
@@ -54,6 +61,10 @@ export function DossierReadinessCard({
           onPress={handleOpenCv}
           style={state => [
             styles.actionBtn,
+            isTabletUp && styles.actionBtnWide,
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.actionBtnHover
+              : null,
             state.pressed && styles.pressedFade,
             Platform.OS === 'web' && (state as { focused?: boolean }).focused
               ? styles.webFocusRing
@@ -79,6 +90,11 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     justifyContent: 'space-between',
+  },
+  cardFlatDesktop: {
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    boxShadow: 'none',
   },
   cardStretch: {
     flex: 1,
@@ -130,6 +146,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     marginTop: 2,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  actionBtnWide: {
+    alignSelf: 'flex-start',
+    borderRadius: Radius.full,
+    borderCurve: 'continuous',
+    gap: 10,
+    paddingHorizontal: 16,
+  },
+  actionBtnHover: {
+    backgroundColor: Colors.light.background,
+    borderColor: Colors.light.borderStrong,
   },
   actionBtnText: {
     fontSize: 12,

@@ -70,7 +70,7 @@ bun expo install --fix      # Fix incompatible package versions
 2. **Navigation (Expo Router):**
    - Routes live strictly in `src/app/`.
    - Every file in `src/app/` represents a route; `_layout.tsx` defines the navigator.
-   - Reusable components live in `src/components/`, business logic in `src/hooks/` and `src/services/`.
+   - Reusable UI primitives live in `src/components/`, feature domains in `src/modules/`, shared hooks in `src/hooks/`, and API/query clients in `src/services/`.
 
 3. **Development Builds:**
    - Expo Go is for initial prototyping. When adding custom native code, install `expo-dev-client` and create a development build via `npx expo run:android` or EAS Build.

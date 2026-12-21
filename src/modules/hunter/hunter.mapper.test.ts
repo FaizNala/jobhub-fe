@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'bun:test';
 import { ApiRequestError } from '@/services/api/api-utils';
 import {
+  buildHunterMentionOptions,
   extractCvUpdateFromSteps,
+  extractMentionQuery,
   extractPipelineUpdatesFromSteps,
   formatHunterErrorMessage,
+  getLatestSuggestedPrompts,
+  getStatusTickerSummary,
   isPreferencesOnlyCvUpdate,
+  isTrivialPlanOnlySteps,
   mapApiHunterExecutionOutcome,
+  mapApiHunterMessage,
   mapApiHunterSession,
+  mapFocusContextToApiPayload,
   mapSendPromptDtoToPayload,
   parseSSEBuffer,
+  parseUserMessageDisplay,
+  stripMentionToken,
 } from './hunter.mapper';
 
 describe('hunter.mapper', () => {
@@ -233,5 +242,234 @@ describe('hunter.mapper', () => {
         summaryItems: [],
       })
     ).toBe(false);
+  });
+
+  it('derives latest suggested prompts from the newest completed agent reply only', () => {
+    const oldWelcome = {
+      id: 'welcome',
+      role: 'agent' as const,
+      content: 'Welcome',
+      timestamp: 1000,
+      suggestedPrompts: ['Old suggestion'],
+    };
+    const userMsg = {
+      id: 'u1',
+      role: 'user' as const,
+      content: 'hai',
+      timestamp: 2000,
+    };
+    const plainReply = {
+      id: 'a1',
+      role: 'agent' as const,
+      content: 'Halo! Ada yang bisa kubantu?',
+      timestamp: 3000,
+      suggestedPrompts: [],
+    };
+    const searchReply = {
+      id: 'a2',
+      role: 'agent' as const,
+      content: 'Ketemu 2 lowongan.',
+      timestamp: 4000,
+      suggestedPrompts: ['Filter Remote roles'],
+    };
+
+    expect(getLatestSuggestedPrompts([oldWelcome, userMsg, plainReply], false)).toEqual([]);
+    expect(getLatestSuggestedPrompts([oldWelcome, userMsg, searchReply], true)).toEqual([]);
+    expect(
+      getLatestSuggestedPrompts([oldWelcome, userMsg, { ...searchReply, isStreaming: true }], false)
+    ).toEqual([]);
+    expect(getLatestSuggestedPrompts([oldWelcome, userMsg, searchReply], false)).toEqual([
+      'Filter Remote roles',
+    ]);
+  });
+
+  it('identifies trivial plan-only steps and builds human activity summaries', () => {
+    expect(isTrivialPlanOnlySteps([])).toBe(true);
+    expect(
+      isTrivialPlanOnlySteps([
+        { id: 'step-plan', label: 'Planned career co-pilot actions', status: 'completed', timestamp: 1 },
+      ])
+    ).toBe(true);
+
+    const searchSteps = [
+      { id: 'step-plan', label: 'Planned career co-pilot actions', status: 'completed' as const, timestamp: 1 },
+      { id: 'step-search', label: 'Matched 3 active openings', status: 'completed' as const, timestamp: 2 },
+    ];
+    expect(isTrivialPlanOnlySteps(searchSteps)).toBe(false);
+    expect(getStatusTickerSummary(searchSteps, false)).toBe('Matched 3 active openings');
+
+    const multiSteps = [
+      ...searchSteps,
+      {
+        id: 'step-cv-update',
+        label: 'Updated CV Studio profile',
+        status: 'completed' as const,
+        timestamp: 3,
+        meta: { type: 'cv_updated', mode: 'merge', summary_items: ['+2 Skills'] },
+      },
+    ];
+    expect(getStatusTickerSummary(multiSteps, false)).toBe('2 actions completed');
+    expect(
+      getStatusTickerSummary(
+        [{ id: 'step-pdf', label: 'Reading resume PDF', status: 'running', timestamp: 4 }],
+        true
+      )
+    ).toBe('Reading resume PDF');
+  });
+
+  it('maps pipeline removal events cleanly', () => {
+    const steps = [
+      {
+        id: 'step-tracker-remove-19',
+        label: 'Removed from Application Tracker',
+        status: 'completed' as const,
+        timestamp: 100,
+        meta: {
+          type: 'pipeline_updated',
+          action: 'removed',
+          pipeline_item_id: 19,
+          vacancy_id: 8,
+          title: 'Product Engineer',
+          company: 'PayLabs',
+          stage: 'archived',
+          summary_items: ['Removed'],
+        },
+      },
+    ];
+    expect(extractPipelineUpdatesFromSteps(steps)).toEqual([
+      {
+        type: 'pipeline_updated',
+        action: 'removed',
+        pipelineItemId: '19',
+        vacancyId: '8',
+        title: 'Product Engineer',
+        company: 'PayLabs',
+        stage: 'archived',
+        summaryItems: ['Removed'],
+      },
+    ]);
+  });
+
+  it('extracts @mention queries, builds prioritized context options, and parses user prefixes', () => {
+    expect(extractMentionQuery('cek kecocokan @sigma')).toEqual({
+      active: true,
+      query: 'sigma',
+      startIndex: 14,
+    });
+    expect(extractMentionQuery('email saya faiz@gmail.com')).toEqual({
+      active: false,
+      query: '',
+      startIndex: -1,
+    });
+    expect(stripMentionToken('cek kecocokan @sigma', 14)).toBe('cek kecocokan ');
+
+    const trackedJob = {
+      id: '101',
+      title: 'Backend Engineer',
+      company: 'KirimPay',
+      companyInitial: 'K',
+      location: 'Jakarta',
+      workplaceType: 'Hybrid' as const,
+      employmentType: 'Full-time' as const,
+      salary: 'Rp 25jt',
+      category: 'tech' as const,
+      tags: ['Go'],
+      cardVariant: 'default' as const,
+      interviewStages: [],
+    };
+    const otherJob = {
+      id: '202',
+      title: 'Frontend Lead',
+      company: 'NusaTech',
+      companyInitial: 'N',
+      location: 'Remote',
+      workplaceType: 'Remote' as const,
+      employmentType: 'Full-time' as const,
+      salary: 'Rp 22jt',
+      category: 'tech' as const,
+      tags: ['React'],
+      cardVariant: 'default' as const,
+      interviewStages: [],
+    };
+
+    const options = buildHunterMentionOptions(
+      '',
+      [{ id: '15', job: trackedJob, stage: 'shortlisted', notes: [], atsScore: 84, updatedAt: 1 }],
+      [trackedJob, otherJob]
+    );
+    expect(options.map((o) => o.kind)).toEqual(['cv', 'pipeline', 'vacancy']);
+    expect(options[1]?.pipelineItemId).toBe('15');
+    expect(options[1]?.vacancyId).toBe('101');
+    expect(options[1]?.badge).toBe('SHORTLISTED');
+
+    const filtered = buildHunterMentionOptions(
+      'kirim',
+      [{ id: '15', job: trackedJob, stage: 'shortlisted', notes: [], atsScore: 84, updatedAt: 1 }],
+      [trackedJob, otherJob]
+    );
+    expect(filtered.map((o) => o.id)).toEqual(['pipeline-15']);
+
+    expect(
+      parseUserMessageDisplay(
+        '[Attached PDF: cv.pdf]\n[Focused Tracked Role: Backend Engineer @ KirimPay | pipeline_item_id=15, vacancy_id=101]\nBuatkan draft email'
+      )
+    ).toEqual({
+      attachedPdfName: 'cv.pdf',
+      focusedRoleLabel: 'Backend Engineer @ KirimPay',
+      bodyText: 'Buatkan draft email',
+    });
+
+    const mappedSess = mapApiHunterSession({
+      id: 42,
+      title: 'Staff Backend Engineer @ PayGrid',
+      focus_context: {
+        kind: 'pipeline',
+        pipeline_item_id: 15,
+        vacancy_id: 101,
+        label: 'Backend Engineer @ KirimPay',
+      },
+    });
+    expect(mappedSess.focusContext).toEqual({
+      kind: 'pipeline',
+      pipelineItemId: '15',
+      vacancyId: '101',
+      label: 'Backend Engineer @ KirimPay',
+    });
+
+    const mappedMsg = mapApiHunterMessage({
+      id: 88,
+      role: 'user',
+      content: 'Cek kecocokanku dengan role ini',
+      context_meta: {
+        attachment_name: 'faiz-cv.pdf',
+        focus: {
+          kind: 'pipeline',
+          pipeline_item_id: 15,
+          vacancy_id: 101,
+          label: 'Backend Engineer @ KirimPay',
+        },
+      },
+    });
+    expect(
+      parseUserMessageDisplay(mappedMsg.content, mappedMsg)
+    ).toEqual({
+      attachedPdfName: 'faiz-cv.pdf',
+      focusedRoleLabel: 'Backend Engineer @ KirimPay',
+      bodyText: 'Cek kecocokanku dengan role ini',
+    });
+
+    expect(
+      mapFocusContextToApiPayload({
+        kind: 'pipeline',
+        pipelineItemId: '15',
+        vacancyId: '101',
+        label: 'Backend Engineer @ KirimPay',
+      })
+    ).toEqual({
+      kind: 'pipeline',
+      pipeline_item_id: 15,
+      vacancy_id: 101,
+      label: 'Backend Engineer @ KirimPay',
+    });
   });
 });

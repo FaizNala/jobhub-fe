@@ -2,51 +2,48 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowUpRight, Bot, Check, CheckCircle2, Copy, ExternalLink, FileText } from 'lucide-react-native';
+import { ArrowUpRight, Bot, Briefcase, Check, CheckCircle2, Copy, ExternalLink, FileText } from 'lucide-react-native';
 import {
   extractCvUpdateFromSteps,
   extractPipelineUpdatesFromSteps,
   isPreferencesOnlyCvUpdate,
+  isTrivialPlanOnlySteps,
+  parseUserMessageDisplay,
 } from '../hunter.mapper';
+import { copyTextToClipboard } from '../hunter-clipboard.utils';
 import { HunterMessage } from '../hunter.types';
 import { copyEmailDraft, openDraftInGmail } from '@/modules/pipeline/email-draft.actions';
 import { hasEmailDraftContent } from '@/modules/pipeline/email-draft.utils';
 import { Job } from '@/modules/vacancies/vacancies.types';
 import { HunterStatusTicker } from './hunter-status-ticker';
+import { HunterMarkdownText } from './hunter-markdown-text';
 import { InChatJobCard } from './in-chat-job-card';
 import { Body, Label } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 
 interface HunterMessageBubbleProps {
   message: HunterMessage;
+  isLatestMessage?: boolean;
+  isSessionHunting?: boolean;
   onSelectJob?: (job: Job) => void;
   onSelectPrompt?: (prompt: string) => void;
 }
 
-function splitAttachedPdfPrefix(content: string): {
-  attachedPdfName: string | null;
-  bodyText: string;
-} {
-  const match = content.match(/^\[Attached PDF:\s*([^\]]+)\](?:\r?\n)?([\s\S]*)$/);
-  if (!match) {
-    return { attachedPdfName: null, bodyText: content };
-  }
-  return {
-    attachedPdfName: match[1].trim() || 'resume.pdf',
-    bodyText: match[2].trim(),
-  };
-}
-
-export function HunterMessageBubble({
+export const HunterMessageBubble = React.memo(function HunterMessageBubble({
   message,
+  isLatestMessage = false,
+  isSessionHunting = false,
   onSelectJob,
   onSelectPrompt,
 }: HunterMessageBubbleProps) {
   const isUser = message.role === 'user';
+  const { isTabletUp, isDesktop } = useResponsive();
   const cvUpdate = !isUser ? extractCvUpdateFromSteps(message.steps) : null;
   const isPrefsOnlyUpdate = cvUpdate ? isPreferencesOnlyCvUpdate(cvUpdate) : false;
   const pipelineUpdates = !isUser ? extractPipelineUpdatesFromSteps(message.steps) : [];
   const [copiedDraftKey, setCopiedDraftKey] = useState<string | null>(null);
+  const [copiedReply, setCopiedReply] = useState(false);
 
   useEffect(() => {
     if (!copiedDraftKey) return;
@@ -54,9 +51,26 @@ export function HunterMessageBubble({
     return () => clearTimeout(timer);
   }, [copiedDraftKey]);
 
+  useEffect(() => {
+    if (!copiedReply) return;
+    const timer = setTimeout(() => setCopiedReply(false), 1800);
+    return () => clearTimeout(timer);
+  }, [copiedReply]);
+
   const parsedUserContent = isUser
-    ? splitAttachedPdfPrefix(message.content)
-    : { attachedPdfName: null, bodyText: message.content };
+    ? parseUserMessageDisplay(message.content, message)
+    : { attachedPdfName: null, focusedRoleLabel: null, bodyText: message.content };
+  const hasBodyText = parsedUserContent.bodyText.trim().length > 0;
+  const showTicker =
+    !isUser &&
+    Boolean(message.steps && message.steps.length > 0) &&
+    (Boolean(message.isStreaming) || !isTrivialPlanOnlySteps(message.steps));
+  const showInlinePrompts =
+    !isUser &&
+    isLatestMessage &&
+    !isSessionHunting &&
+    !message.isStreaming &&
+    Boolean(message.suggestedPrompts && message.suggestedPrompts.length > 0);
 
   const formatTime = (ts: number) => {
     const d = new Date(ts);
@@ -84,10 +98,19 @@ export function HunterMessageBubble({
       <View
         style={[
           styles.bubbleWrapper,
-          isUser ? styles.bubbleWrapperUser : styles.bubbleWrapperAgent,
+          isUser
+            ? [styles.bubbleWrapperUser, isDesktop && styles.bubbleWrapperDesktopUser]
+            : styles.bubbleWrapperAgent,
         ]}>
+        {/* Live / Collapsible Activity Indicator ABOVE response */}
+        {showTicker ? (
+          <View style={styles.tickerContainer}>
+            <HunterStatusTicker steps={message.steps!} isHunting={Boolean(message.isStreaming)} />
+          </View>
+        ) : null}
+
         {/* Main Text Content */}
-        {isUser || parsedUserContent.bodyText.trim().length > 0 ? (
+        {isUser || hasBodyText ? (
           <View
             style={[
               styles.bubbleCard,
@@ -102,31 +125,67 @@ export function HunterMessageBubble({
               </View>
             ) : null}
 
-            {parsedUserContent.bodyText.trim().length > 0 ? (
-              <Body
-                style={[
-                  styles.messageText,
-                  isUser ? styles.messageTextUser : styles.messageTextAgent,
-                ]}>
-                {parsedUserContent.bodyText}
-              </Body>
+            {isUser && parsedUserContent.focusedRoleLabel ? (
+              <View style={styles.userAttachmentPill}>
+                <Briefcase size={13} color="#B8F23E" />
+                <Label style={styles.userAttachmentName} numberOfLines={1}>
+                  {parsedUserContent.focusedRoleLabel}
+                </Label>
+              </View>
             ) : null}
 
-            {/* Timestamp Indicator */}
-            <Label
-              style={[
-                styles.timestampText,
-                isUser ? styles.timestampUser : styles.timestampAgent,
-              ]}>
-              {formatTime(message.timestamp)}
-            </Label>
+            {hasBodyText ? (
+              isUser ? (
+                <Body style={[styles.messageText, styles.messageTextUser]}>
+                  {parsedUserContent.bodyText}
+                </Body>
+              ) : (
+                <HunterMarkdownText
+                  content={parsedUserContent.bodyText}
+                  isStreaming={Boolean(message.isStreaming)}
+                />
+              )
+            ) : null}
+
+            {isUser ? (
+              <Label style={[styles.timestampText, styles.timestampUser]}>
+                {formatTime(message.timestamp)}
+              </Label>
+            ) : null}
           </View>
         ) : null}
 
-        {/* Telemetry Status Steps */}
-        {!isUser && message.steps && message.steps.length > 0 ? (
-          <View style={styles.attachmentContainer}>
-            <HunterStatusTicker steps={message.steps} isHunting={Boolean(message.isStreaming)} />
+        {/* Quiet Assistant Footer: Timestamp + Copy Action */}
+        {!isUser && !message.isStreaming && hasBodyText ? (
+          <View style={styles.agentFooterRow}>
+            <Label style={styles.timestampAgent}>{formatTime(message.timestamp)}</Label>
+            <Pressable
+              onPress={() => {
+                void copyTextToClipboard(parsedUserContent.bodyText).then((ok) => {
+                  if (ok) {
+                    Haptics.selectionAsync().catch(() => {});
+                    setCopiedReply(true);
+                  }
+                });
+              }}
+              hitSlop={6}
+              style={(state) => [
+                styles.copyReplyBtn,
+                (state as { hovered?: boolean }).hovered && styles.copyReplyBtnHovered,
+                state.pressed && styles.promptPillPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Copy assistant response"
+            >
+              {copiedReply ? (
+                <Check size={12} color="#2F4F00" />
+              ) : (
+                <Copy size={12} color="#5A5D54" />
+              )}
+              <Label style={[styles.copyReplyText, copiedReply && styles.copyReplyTextDone]}>
+                {copiedReply ? 'Copied' : 'Copy'}
+              </Label>
+            </Pressable>
           </View>
         ) : null}
 
@@ -165,9 +224,6 @@ export function HunterMessageBubble({
               style={(state) => [
                 styles.cvStudioLinkBtn,
                 state.pressed && styles.promptPillPressed,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="button"
               accessibilityLabel={isPrefsOnlyUpdate ? 'Open Profile' : 'Open CV Studio'}
@@ -186,6 +242,12 @@ export function HunterMessageBubble({
           const draftReady = hasEmailDraftContent(upd.emailDraft);
           const isCopied = copiedDraftKey === cardKey;
           const subtitle = [upd.title, upd.company].filter(Boolean).join(' · ');
+          const cardTitle =
+            upd.action === 'added'
+              ? 'Added to Tracker'
+              : upd.action === 'removed'
+                ? 'Removed from Tracker'
+                : 'Tracker Updated';
 
           return (
             <View key={cardKey} style={styles.cvUpdateCard}>
@@ -194,12 +256,10 @@ export function HunterMessageBubble({
                   <View style={styles.cvUpdateBadge}>
                     <CheckCircle2 size={14} color="#2F4F00" />
                   </View>
-                  <Body style={styles.cvUpdateTitle}>
-                    {upd.action === 'added' ? 'Added to Tracker' : 'Tracker Updated'}
-                  </Body>
+                  <Body style={styles.cvUpdateTitle}>{cardTitle}</Body>
                 </View>
                 <Label style={styles.cvUpdateModePill}>
-                  {upd.stage.toUpperCase()}
+                  {upd.action === 'removed' ? 'REMOVED' : upd.stage.toUpperCase()}
                 </Label>
               </View>
 
@@ -242,9 +302,6 @@ export function HunterMessageBubble({
                         styles.draftMiniBtn,
                         styles.draftMiniGmailBtn,
                         state.pressed && styles.promptPillPressed,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel="Open generated email draft in Gmail"
@@ -265,9 +322,6 @@ export function HunterMessageBubble({
                       style={(state) => [
                         styles.draftMiniBtn,
                         state.pressed && styles.promptPillPressed,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
                       ]}
                       accessibilityRole="button"
                       accessibilityLabel="Copy generated email draft"
@@ -293,9 +347,6 @@ export function HunterMessageBubble({
                 style={(state) => [
                   styles.cvStudioLinkBtn,
                   state.pressed && styles.promptPillPressed,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Open Application Tracker"
@@ -309,7 +360,13 @@ export function HunterMessageBubble({
 
         {/* Embedded Job Cards */}
         {!isUser && message.jobs && message.jobs.length > 0 ? (
-          <View style={styles.attachmentContainer}>
+          <View
+            style={[
+              styles.attachmentContainer,
+              message.jobs.length > 1 && isTabletUp && process.env.EXPO_OS === 'web'
+                ? styles.jobsGridWeb
+                : null,
+            ]}>
             {message.jobs.map(job => (
               <InChatJobCard
                 key={job.id}
@@ -320,21 +377,19 @@ export function HunterMessageBubble({
           </View>
         ) : null}
 
-        {/* Suggested Quick Prompt Chips Attached to Message */}
-        {!isUser && message.suggestedPrompts && message.suggestedPrompts.length > 0 ? (
+        {/* Suggested Follow-up Chips on Latest Completed Reply Only */}
+        {showInlinePrompts ? (
           <View style={styles.promptsContainer}>
-            <Label style={styles.promptsHeader}>SUGGESTED NEXT STEPS</Label>
-            <View style={styles.promptsList}>
-              {message.suggestedPrompts.map(prompt => (
+            <View style={[styles.promptsList, isTabletUp && styles.promptsListWrap]}>
+              {message.suggestedPrompts!.map(prompt => (
                 <Pressable
                   key={prompt}
                   onPress={() => handlePromptPress(prompt)}
                   style={state => [
                     styles.promptPill,
+                    isTabletUp && styles.promptPillInline,
+                    (state as { hovered?: boolean }).hovered && styles.promptPillHovered,
                     state.pressed && styles.promptPillPressed,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={prompt}>
@@ -347,7 +402,7 @@ export function HunterMessageBubble({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   rowContainer: {
@@ -375,19 +430,26 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   bubbleWrapper: {
-    maxWidth: '85%',
+    minWidth: 0,
   },
   bubbleWrapperUser: {
+    maxWidth: '82%',
     alignItems: 'flex-end',
+  },
+  bubbleWrapperDesktopUser: {
+    maxWidth: '72%',
   },
   bubbleWrapperAgent: {
     alignItems: 'flex-start',
     flex: 1,
+    maxWidth: '100%',
+    gap: 6,
   },
   bubbleCard: {
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 13,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 15,
+    borderCurve: 'continuous',
   },
   bubbleCardUser: {
     backgroundColor: '#121212',
@@ -395,11 +457,16 @@ const styles = StyleSheet.create({
   },
   bubbleCardAgent: {
     ...SurfacePresets.cardStatic,
+    width: '100%',
     borderBottomLeftRadius: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    minWidth: 0,
+    maxWidth: '100%',
   },
   messageText: {
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
   },
   messageTextUser: {
     color: '#FFFFFF',
@@ -421,37 +488,73 @@ const styles = StyleSheet.create({
     color: '#EFFCD3',
     maxWidth: 200,
   },
-  messageTextAgent: {
-    color: '#121212',
-  },
   timestampText: {
-    fontSize: 9,
-    marginTop: 3,
+    fontSize: 10.5,
+    marginTop: 5,
     alignSelf: 'flex-end',
   },
   timestampUser: {
     color: '#A0A398',
   },
   timestampAgent: {
+    fontSize: 11,
     color: '#5A5D54',
+  },
+  agentFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 2,
+  },
+  copyReplyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 32,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  copyReplyBtnHovered: {
+    backgroundColor: '#EAEFE2',
+  },
+  copyReplyText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#5A5D54',
+  },
+  copyReplyTextDone: {
+    color: '#2F4F00',
+  },
+  tickerContainer: {
+    width: '100%',
   },
   attachmentContainer: {
     width: '100%',
-    marginTop: 3,
+    marginTop: 2,
+  },
+  jobsGridWeb: {
+    ...(process.env.EXPO_OS === 'web'
+      ? ({
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: 10,
+        } as any)
+      : null),
   },
   promptsContainer: {
     width: '100%',
     marginTop: 6,
     gap: 4,
   },
-  promptsHeader: {
-    fontSize: 10,
-    letterSpacing: 0.6,
-    color: '#5A5D54',
-    fontWeight: '700',
-  },
   promptsList: {
     gap: 4,
+  },
+  promptsListWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
   },
   promptPill: {
     ...ControlPresets.secondaryOutline,
@@ -460,6 +563,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  promptPillInline: {
+    maxWidth: '100%',
+    borderRadius: Radius.full,
+    minHeight: 38,
+    paddingVertical: 7,
+  },
+  promptPillHovered: {
+    backgroundColor: Colors.light.background,
+    borderColor: Colors.light.text,
   },
   promptPillPressed: {
     backgroundColor: '#EFF3E8',
@@ -471,17 +584,12 @@ const styles = StyleSheet.create({
     color: '#121212',
     fontWeight: '600',
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
   cvUpdateCard: {
     ...SurfacePresets.cardStatic,
     width: '100%',
     marginTop: 6,
     borderRadius: Radius.md,
+    borderCurve: 'continuous',
     padding: 12,
     gap: 8,
   },
@@ -562,6 +670,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.border,
     borderRadius: Radius.sm,
+    borderCurve: 'continuous',
     padding: 10,
     gap: 6,
   },

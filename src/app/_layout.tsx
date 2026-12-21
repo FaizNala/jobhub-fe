@@ -21,8 +21,10 @@ import {
 import { QueryClientProvider } from '@tanstack/react-query';
 import { View, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { DesktopSidebar } from '@/components/organisms/desktop-sidebar';
 import { FloatingDock } from '@/components/organisms/floating-dock';
 import { Colors } from '@/constants/theme';
+import { useResponsive } from '@/hooks/use-responsive';
 import { NetworkListener } from '@/modules/network';
 import { NetworkErrorModal, OfflineAmbientBanner } from '@/components/organisms/network-error-modal';
 import { InteractiveSplashScreen } from '@/components/organisms/interactive-splash-screen';
@@ -44,8 +46,17 @@ const DOCK_EXCLUDED_ROUTES = [
   '/billing',
 ] as const;
 
+const SIDEBAR_EXCLUDED_ROUTES = [
+  '/login',
+  '/register',
+  '/auth',
+  '/onboarding',
+  '/setup-profile',
+] as const;
+
 export default function RootLayout() {
   const pathname = usePathname();
+  const { showSidebar } = useResponsive();
 
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -74,6 +85,13 @@ export default function RootLayout() {
   const isExcludedFromDock = DOCK_EXCLUDED_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
   );
+  const isExcludedFromSidebar = SIDEBAR_EXCLUDED_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+  const showDesktopSidebar =
+    showSidebar && !isExcludedFromSidebar && isBootReady && isAuthenticated;
+  const showMobileDock =
+    !showSidebar && !isExcludedFromDock && isBootReady && isAuthenticated;
 
   // 1. Hide native OS splash screen once fonts are loaded (or failed) and root layout renders
   useEffect(() => {
@@ -127,41 +145,46 @@ export default function RootLayout() {
           <View style={styles.rootContainer}>
             <NetworkListener />
             <OfflineAmbientBanner />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: Colors.light.background },
-                animation: 'none',
-              }}>
-              <Stack.Protected
-                guard={!isBootReady || !hasCompletedWalkthrough}
-                redirectTo={isAuthenticated ? 'index' : 'login'}>
-                <Stack.Screen name="onboarding" />
-              </Stack.Protected>
+            <View style={[styles.shellBody, showDesktopSidebar && styles.shellBodyDesktop]}>
+              {showDesktopSidebar ? <DesktopSidebar /> : null}
+              <View style={styles.mainStage}>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: Colors.light.background },
+                    animation: 'none',
+                  }}>
+                  <Stack.Protected
+                    guard={!isBootReady || !hasCompletedWalkthrough}
+                    redirectTo={isAuthenticated ? 'index' : 'login'}>
+                    <Stack.Screen name="onboarding" />
+                  </Stack.Protected>
 
-              <Stack.Protected
-                guard={!isBootReady || !isAuthenticated}
-                redirectTo={needsProfileSetup ? 'setup-profile' : 'index'}>
-                <Stack.Screen name="login" />
-                <Stack.Screen name="register" />
-                <Stack.Screen name="auth" />
-              </Stack.Protected>
+                  <Stack.Protected
+                    guard={!isBootReady || !isAuthenticated}
+                    redirectTo={needsProfileSetup ? 'setup-profile' : 'index'}>
+                    <Stack.Screen name="login" />
+                    <Stack.Screen name="register" />
+                    <Stack.Screen name="auth" />
+                  </Stack.Protected>
 
-              <Stack.Protected
-                guard={!isBootReady || isAuthenticated}
-                redirectTo={hasCompletedWalkthrough ? 'login' : 'onboarding'}>
-                <Stack.Screen name="index" />
-                <Stack.Screen name="jobs" />
-                <Stack.Screen name="agent" />
-                <Stack.Screen name="cv" />
-                <Stack.Screen name="profile" />
-                <Stack.Screen name="integrations" />
-                <Stack.Screen name="billing" />
-                <Stack.Screen name="explore" />
-                <Stack.Screen name="setup-profile" />
-              </Stack.Protected>
-            </Stack>
-            {!isExcludedFromDock && isBootReady && isAuthenticated && <FloatingDock />}
+                  <Stack.Protected
+                    guard={!isBootReady || isAuthenticated}
+                    redirectTo={hasCompletedWalkthrough ? 'login' : 'onboarding'}>
+                    <Stack.Screen name="index" />
+                    <Stack.Screen name="jobs" />
+                    <Stack.Screen name="agent" />
+                    <Stack.Screen name="cv" />
+                    <Stack.Screen name="profile" />
+                    <Stack.Screen name="integrations" />
+                    <Stack.Screen name="billing" />
+                    <Stack.Screen name="explore" />
+                    <Stack.Screen name="setup-profile" />
+                  </Stack.Protected>
+                </Stack>
+              </View>
+            </View>
+            {showMobileDock && <FloatingDock />}
             <NetworkErrorModal />
 
             {/* Minimalist Splash Screen with Zero-Flicker Gatekeeper */}
@@ -186,5 +209,17 @@ const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
     backgroundColor: Colors.light.background,
+  },
+  shellBody: {
+    flex: 1,
+    minHeight: 0,
+  },
+  shellBodyDesktop: {
+    flexDirection: 'row',
+  },
+  mainStage: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 0,
   },
 });

@@ -10,5 +10,4 @@ export * from './cv-document-preview';
 export * from './hunter-audit-modal';
 export * from './cv-builder-modal';
 export * from './cv-ats-matcher-card';
-export * from './cv-edit-modal';
 export * from './profile-edit-modal';

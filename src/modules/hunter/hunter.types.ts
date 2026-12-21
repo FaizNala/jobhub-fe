@@ -9,9 +9,21 @@ export type StepStatus = 'pending' | 'running' | 'completed' | 'failed';
 export type HunterMutatedDomain = 'cv' | 'pipeline';
 
 export interface HunterFocusContext {
+  kind?: 'pipeline' | 'vacancy' | 'cv';
   pipelineItemId?: string;
   vacancyId?: string;
   label: string;
+  subtitle?: string;
+}
+
+export interface HunterMentionOption {
+  id: string;
+  kind: 'cv' | 'pipeline' | 'vacancy';
+  label: string;
+  subtitle: string;
+  badge?: string;
+  pipelineItemId?: string;
+  vacancyId?: string;
 }
 
 export interface HunterAttachment {
@@ -32,7 +44,7 @@ export interface HunterCvUpdateMeta {
 
 export interface HunterPipelineUpdateMeta {
   type: 'pipeline_updated';
-  action: 'added' | 'updated';
+  action: 'added' | 'updated' | 'removed';
   pipelineItemId: string;
   vacancyId: string;
   title?: string;
@@ -59,6 +71,8 @@ export interface HunterMessage {
   steps?: HunterStatusStep[];
   jobs?: Job[];
   suggestedPrompts?: string[];
+  attachmentName?: string;
+  focusContext?: HunterFocusContext | null;
 }
 
 export interface HunterSession {
@@ -68,6 +82,7 @@ export interface HunterSession {
   updatedAt: number;
   lastSnippet?: string;
   jobsFoundCount: number;
+  focusContext?: HunterFocusContext | null;
 }
 
 export interface SendPromptDto {
@@ -102,4 +117,5 @@ export interface HunterStreamCallbacks {
 export interface CreateSessionDto {
   title?: string;
   initialPrompt?: string;
+  focusContext?: HunterFocusContext | null;
 }
