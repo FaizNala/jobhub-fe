@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  dedupeEntryIds,
   mapApiATSMatchToResult,
   mapApiAuditDashboard,
   mapApiAuditExecutionOutcome,
@@ -223,5 +224,22 @@ describe('cv.mapper', () => {
       idempotency_key: 'key-1',
     });
     expect(mapRunCvAuditDtoToPayload({})).toEqual({});
+  });
+
+  it('deduplicates colliding or blank CV entry IDs while preserving first occurrence', () => {
+    const deduped = dedupeEntryIds(
+      [
+        { id: 'ai-exp-1', role: 'A' },
+        { id: 'ai-exp-2', role: 'B' },
+        { id: 'ai-exp-2', role: 'C' },
+        { id: '', role: 'D' },
+      ],
+      'exp'
+    );
+    const ids = deduped.map((item) => item.id);
+    expect(ids[0]).toBe('ai-exp-1');
+    expect(ids[1]).toBe('ai-exp-2');
+    expect(new Set(ids).size).toBe(4);
+    expect(ids.every((id) => id.length > 0)).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 import { camelize, parseApiTimestamp, snakize, toNumericApiId } from '@/services/api/api-utils';
 import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
-import { mapApiATSMatchToResult } from './cv.mapper';
+import { dedupeEntryIds, mapApiATSMatchToResult } from './cv.mapper';
 import type {
   ContactInfo,
   CreateBaseCvDto,
@@ -95,19 +95,34 @@ export function mapApiCvDocument(raw: Record<string, unknown>): CvDocument {
     skills: Array.isArray(data.skills) ? data.skills : [],
     hardSkills: Array.isArray(data.hardSkills) ? data.hardSkills : [],
     softSkills: Array.isArray(data.softSkills) ? data.softSkills : [],
-    experiences: Array.isArray(data.experiences)
-      ? data.experiences.map((item: any) => ({ ...item, highlights: item.highlights ?? [] }))
-      : [],
-    projects: Array.isArray(data.projects)
-      ? data.projects.map((item: any) => ({
-          ...item,
-          techStack: item.techStack ?? [],
-          highlights: item.highlights ?? [],
-        }))
-      : [],
-    organizations: Array.isArray(data.organizations) ? data.organizations : [],
-    education: Array.isArray(data.education) ? data.education : [],
-    certifications: Array.isArray(data.certifications) ? data.certifications : [],
+    experiences: dedupeEntryIds(
+      Array.isArray(data.experiences)
+        ? data.experiences.map((item: any) => ({ ...item, highlights: item.highlights ?? [] }))
+        : [],
+      'exp'
+    ),
+    projects: dedupeEntryIds(
+      Array.isArray(data.projects)
+        ? data.projects.map((item: any) => ({
+            ...item,
+            techStack: item.techStack ?? [],
+            highlights: item.highlights ?? [],
+          }))
+        : [],
+      'proj'
+    ),
+    organizations: dedupeEntryIds(
+      Array.isArray(data.organizations) ? data.organizations : [],
+      'org'
+    ),
+    education: dedupeEntryIds(
+      Array.isArray(data.education) ? data.education : [],
+      'edu'
+    ),
+    certifications: dedupeEntryIds(
+      Array.isArray(data.certifications) ? data.certifications : [],
+      'cert'
+    ),
     isReadOnly: Boolean(data.isReadOnly),
     updatedAt: parseApiTimestamp((raw.updated_at ?? raw.created_at) as string | number | null),
   };

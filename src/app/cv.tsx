@@ -784,7 +784,7 @@ const styles = StyleSheet.create({
   },
   previewPaperWrap: {
     width: "100%",
-    maxWidth: 740,
+    maxWidth: 794,
   },
   mobileStack: {
     gap: 14,

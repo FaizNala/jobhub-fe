@@ -27,8 +27,8 @@ export const CvOrganizationSection: React.FC<CvOrganizationSectionProps> = ({
       </View>
 
       <View style={styles.list}>
-        {organizations.map(org => (
-          <View key={org.id} style={styles.card}>
+        {organizations.map((org, idx) => (
+          <View key={`${org.id || 'org'}-${idx}`} style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.titleBlock}>
                 <Heading style={styles.orgRole}>{org.role}</Heading>

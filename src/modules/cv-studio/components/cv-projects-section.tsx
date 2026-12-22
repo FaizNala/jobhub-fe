@@ -30,8 +30,8 @@ export const CvProjectsSection: React.FC<CvProjectsSectionProps> = ({ projects }
       </View>
 
       <View style={styles.list}>
-        {projects.map(proj => (
-          <View key={proj.id} style={styles.card}>
+        {projects.map((proj, idx) => (
+          <View key={`${proj.id || 'proj'}-${idx}`} style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.titleBlock}>
                 <Heading style={styles.projectName}>{proj.name}</Heading>
