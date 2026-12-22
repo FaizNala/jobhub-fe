@@ -28,6 +28,8 @@ import { PipelineEmailDraft, PipelineItem, PipelineStage } from '../pipeline.typ
 import { copyEmailDraft, openDraftInGmail } from '../email-draft.actions';
 import { hasEmailDraftContent } from '../email-draft.utils';
 import { useCvSnapshot } from '@/modules/cv-studio/cv-documents.hooks';
+import { exportResumePdf, shareResumePdf } from '@/modules/cv-studio/cv-pdf.service';
+import type { CandidateProfile } from '@/modules/cv-studio/cv.types';
 import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { Heading, Body, Label, TextInput } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
@@ -361,6 +363,68 @@ function PipelineStageModalBody({
                               {snapshotQuery.data.snapshot.skills.join(', ')}
                             </Body>
                           ) : null}
+                          <View style={styles.snapshotActionsRow}>
+                            <Pressable
+                              onPress={async () => {
+                                const snap = snapshotQuery.data;
+                                if (!snap) return;
+                                const p = snap.snapshot;
+                                const snapProfile: CandidateProfile = {
+                                  id: snap.id,
+                                  fullName: p.fullName,
+                                  headline: p.headline,
+                                  summary: p.summary,
+                                  location: p.location,
+                                  contact: p.contact,
+                                  skills: p.skills,
+                                  hardSkills: p.hardSkills,
+                                  softSkills: p.softSkills,
+                                  experiences: p.experiences,
+                                  projects: p.projects,
+                                  organizations: p.organizations,
+                                  education: p.education,
+                                  certifications: p.certifications,
+                                  updatedAt: snap.createdAt,
+                                };
+                                Haptics.selectionAsync().catch(() => {});
+                                if (Platform.OS === 'web') {
+                                  await exportResumePdf(snapProfile, null, snap.templateId);
+                                } else {
+                                  await shareResumePdf(snapProfile, null, snap.templateId);
+                                }
+                              }}
+                              style={state => [
+                                styles.snapshotActionBtn,
+                                state.pressed && styles.stagePillPressed,
+                              ]}
+                              accessibilityRole="button"
+                              accessibilityLabel={
+                                Platform.OS === 'web'
+                                  ? 'Print or save applied CV snapshot PDF'
+                                  : 'Share applied CV snapshot PDF'
+                              }>
+                              <Label style={styles.snapshotActionText}>
+                                {Platform.OS === 'web' ? 'Print / PDF' : 'Share PDF'}
+                              </Label>
+                            </Pressable>
+
+                            {item.cvDocumentId ? (
+                              <Pressable
+                                onPress={() => {
+                                  Haptics.selectionAsync().catch(() => {});
+                                  onClose();
+                                  router.push(`/cv?cvId=${encodeURIComponent(item.cvDocumentId!)}` as any);
+                                }}
+                                style={state => [
+                                  styles.snapshotActionBtn,
+                                  state.pressed && styles.stagePillPressed,
+                                ]}
+                                accessibilityRole="button"
+                                accessibilityLabel="Open live tailored CV">
+                                <Label style={styles.snapshotActionText}>Open Live CV</Label>
+                              </Pressable>
+                            ) : null}
+                          </View>
                         </>
                       ) : (
                         <Body style={styles.snapshotMeta}>
@@ -738,6 +802,28 @@ const styles = StyleSheet.create({
     color: '#374151',
     lineHeight: 16,
     marginTop: 2,
+  },
+  snapshotActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
+  },
+  snapshotActionBtn: {
+    minHeight: 36,
+    paddingHorizontal: 12,
+    borderRadius: Radius.full,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  snapshotActionText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#121212',
   },
   draftTextarea: {
     minHeight: 96,

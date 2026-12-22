@@ -166,7 +166,7 @@ export async function exportResumePdf(
       await Sharing.shareAsync(pdfUri, {
         UTI: '.pdf',
         mimeType: 'application/pdf',
-        dialogTitle: `Export ${doc?.title || profile.fullName}'s Resume PDF`,
+        dialogTitle: `Share ${doc?.title || profile.fullName}'s Resume PDF`,
       });
       return true;
     }

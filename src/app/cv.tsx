@@ -26,7 +26,7 @@ import { CvTemplatePicker } from "@/modules/cv-studio/components/cv-document-pre
 import { CvSectionIndex } from "@/modules/cv-studio/components/cv-section-index";
 import type { TabKey } from "@/modules/cv-studio/components/cv-builder-modal";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   AlertCircle,
@@ -68,11 +68,24 @@ export default function CvStudioScreen() {
   const setPrimaryCv = useSetPrimaryCv();
   const archiveCv = useArchiveCvDocument();
 
+  const params = useLocalSearchParams<{ cvId?: string | string[] }>();
+  const requestedCvId = Array.isArray(params.cvId) ? params.cvId[0] : params.cvId;
+
   const [activeKind, setActiveKind] = useState<CvDocumentKind>("base");
   const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
+  const [appliedRouteCvId, setAppliedRouteCvId] = useState<string | null>(null);
   const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
   const [isSettingsModalVisible, setIsSettingsModalVisible] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  if (requestedCvId && requestedCvId !== appliedRouteCvId) {
+    const matchedDoc = documents.find((d) => d.id === requestedCvId);
+    if (matchedDoc) {
+      setAppliedRouteCvId(requestedCvId);
+      setActiveKind(matchedDoc.kind);
+      setSelectedCvId(matchedDoc.id);
+    }
+  }
 
   const selectedDocument =
     documents.find((d) => d.id === selectedCvId) ??
@@ -231,7 +244,7 @@ export default function CvStudioScreen() {
             ? "Upgrade to Pro to export this template"
             : Platform.OS === "web"
             ? "Print or save CV as PDF"
-            : "Export CV as PDF"
+            : "Share CV as PDF"
         }
       >
         {!isTemplateAllowed ? (
@@ -250,7 +263,7 @@ export default function CvStudioScreen() {
             ? "Ready"
             : Platform.OS === "web"
             ? "Print / PDF"
-            : "Export PDF"}
+            : "Share PDF"}
         </Label>
       </Pressable>
 
