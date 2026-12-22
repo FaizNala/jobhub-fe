@@ -128,8 +128,8 @@ export default function ProfileScreen() {
           <Label style={styles.preferenceLabel}>TARGET ROLES</Label>
           <View style={styles.chipsRow}>
             {targetRoles.length > 0 ? (
-              targetRoles.map(role => (
-                <View key={role} style={styles.roleChip}>
+              targetRoles.map((role, idx) => (
+                <View key={`${role}-${idx}`} style={styles.roleChip}>
                   <Briefcase size={12} color="#2F4F00" />
                   <Body style={styles.roleChipText}>{role}</Body>
                 </View>
@@ -144,8 +144,8 @@ export default function ProfileScreen() {
           <Label style={styles.preferenceLabel}>WORK MODEL PREFERENCE</Label>
           <View style={styles.chipsRow}>
             {workModels.length > 0 ? (
-              workModels.map(model => (
-                <View key={model} style={styles.modelChip}>
+              workModels.map((model, idx) => (
+                <View key={`${model}-${idx}`} style={styles.modelChip}>
                   <Body style={styles.modelChipText}>{model}</Body>
                 </View>
               ))
@@ -159,8 +159,8 @@ export default function ProfileScreen() {
           <Label style={styles.preferenceLabel}>TARGET LOCATIONS</Label>
           <View style={styles.chipsRow}>
             {targetLocations.length > 0 ? (
-              targetLocations.map(loc => (
-                <View key={loc} style={styles.locationChip}>
+              targetLocations.map((loc, idx) => (
+                <View key={`${loc}-${idx}`} style={styles.locationChip}>
                   <MapPin size={11} color="#5A5D54" />
                   <Body style={styles.locationChipText}>{loc}</Body>
                 </View>

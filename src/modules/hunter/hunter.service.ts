@@ -452,6 +452,12 @@ async function buildHunterFormData(dto: SendPromptDto, includeSessionId: boolean
       formData.append('vacancy_id', String(numVac));
     }
   }
+  if (dto.cvDocumentId) {
+    const numCv = toNumericApiId(dto.cvDocumentId);
+    if (numCv > 0) {
+      formData.append('cv_document_id', String(numCv));
+    }
+  }
   if (dto.idempotencyKey?.trim()) {
     formData.append('idempotency_key', dto.idempotencyKey.trim());
   }

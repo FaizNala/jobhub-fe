@@ -31,6 +31,7 @@ export function BentoJobCard({
   const isRow = variant === 'row';
   const isDarkHero = !isRow && Boolean(job.isFeatured);
   const showArrowCircle = !isRow && !isTabletUp;
+  const hasDisclosedSalary = /\d/.test(job.salary);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -142,13 +143,33 @@ export function BentoJobCard({
 
         {/* Tags and Salary row */}
         <View style={styles.bottomRow}>
-          <BadgeChip label={job.salary} variant="lime" />
+          <BadgeChip
+            label={job.salary}
+            variant={hasDisclosedSalary ? 'lime' : isDarkHero ? 'dark' : 'neutral'}
+            style={!hasDisclosedSalary && isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
+          />
           <BadgeChip
             label={job.employmentType}
             variant={isDarkHero ? 'dark' : 'neutral'}
             style={isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
           />
-          {!isRow && job.tags[0] ? (
+          {typeof job.matchMeta?.score === 'number' && job.matchMeta.score > 0 ? (
+            <BadgeChip
+              label={
+                job.matchMeta.matchedCvTitle && !job.matchMeta.isFallback
+                  ? `${job.matchMeta.score}% · ${job.matchMeta.matchedCvTitle}`
+                  : `${job.matchMeta.score}%`
+              }
+              variant={
+                isDarkHero
+                  ? 'dark'
+                  : job.matchMeta.score >= 75
+                    ? 'lime'
+                    : 'outline'
+              }
+              style={isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
+            />
+          ) : !isRow && job.tags[0] ? (
             <BadgeChip
               label={job.tags[0]}
               variant={isDarkHero ? 'dark' : 'neutral'}

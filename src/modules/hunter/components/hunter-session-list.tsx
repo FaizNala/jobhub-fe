@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { MessageSquare, Plus, Trash2, X } from 'lucide-react-native';
 import { HunterSession } from '../hunter.types';
@@ -17,6 +17,7 @@ interface HunterSessionListProps {
   title?: string;
   topPadding?: number;
   bottomPadding?: number;
+  surfaceColor?: string;
 }
 
 function triggerLightHaptic() {
@@ -37,7 +38,10 @@ export function HunterSessionList({
   title = 'Chats',
   topPadding = 16,
   bottomPadding = 16,
+  surfaceColor = Colors.light.card,
 }: HunterSessionListProps) {
+  const [hoveredSessionId, setHoveredSessionId] = useState<string | null>(null);
+  const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
   const handleSelect = (id: string) => {
     triggerLightHaptic();
     onSelectSession(id);
@@ -61,6 +65,7 @@ export function HunterSessionList({
       style={[
         styles.container,
         {
+          backgroundColor: surfaceColor,
           paddingTop: topPadding,
           paddingBottom: bottomPadding,
         },
@@ -109,16 +114,36 @@ export function HunterSessionList({
 
         {sessions.map((session) => {
           const isActive = session.id === activeSessionId;
+          const showDelete =
+            Platform.OS !== 'web' ||
+            isActive ||
+            hoveredSessionId === session.id ||
+            focusedSessionId === session.id;
 
           return (
             <View
               key={session.id}
+              onPointerEnter={
+                Platform.OS === 'web'
+                  ? () => setHoveredSessionId(session.id)
+                  : undefined
+              }
+              onPointerLeave={
+                Platform.OS === 'web'
+                  ? () => setHoveredSessionId((cur) => (cur === session.id ? null : cur))
+                  : undefined
+              }
               style={[
                 styles.sessionRow,
                 isActive && styles.sessionRowActive,
               ]}>
               <Pressable
                 onPress={() => handleSelect(session.id)}
+                onFocus={
+                  Platform.OS === 'web'
+                    ? () => setFocusedSessionId(session.id)
+                    : undefined
+                }
                 style={(state) => [
                   styles.sessionMainPressable,
                   !isActive && (state as { hovered?: boolean }).hovered && styles.sessionMainHovered,
@@ -141,17 +166,24 @@ export function HunterSessionList({
                 </Body>
               </Pressable>
 
-              <Pressable
-                onPress={(e) => handleDelete(session.id, e)}
-                style={(state) => [
-                  styles.deleteButton,
-                  (state as { hovered?: boolean }).hovered && styles.buttonHovered,
-                  state.pressed && styles.buttonPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Delete ${session.title}`}>
-                <Trash2 size={15} color={Colors.light.textSecondary} />
-              </Pressable>
+              {showDelete ? (
+                <Pressable
+                  onPress={(e) => handleDelete(session.id, e)}
+                  onFocus={
+                    Platform.OS === 'web'
+                      ? () => setFocusedSessionId(session.id)
+                      : undefined
+                  }
+                  style={(state) => [
+                    styles.deleteButton,
+                    (state as { hovered?: boolean }).hovered && styles.buttonHovered,
+                    state.pressed && styles.buttonPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Delete ${session.title}`}>
+                  <Trash2 size={14} color={Colors.light.textSecondary} />
+                </Pressable>
+              ) : null}
             </View>
           );
         })}
@@ -250,7 +282,7 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   sessionRowActive: {
-    backgroundColor: '#EFF3E8',
+    backgroundColor: '#E8EDE0',
   },
   sessionMainPressable: {
     flex: 1,
@@ -277,8 +309,8 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
   },
   deleteButton: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
     borderRadius: Radius.sm,
     borderCurve: 'continuous',
     alignItems: 'center',

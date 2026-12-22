@@ -13,7 +13,9 @@ export const queryClient = new QueryClient({
 export const queryKeys = {
   vacancies: {
     all: ['vacancies'] as const,
-    list: (category: string, search: string) => ['vacancies', category, search] as const,
+    list: (category: string, search: string, cvId?: string) =>
+      ['vacancies', category, search, cvId ?? 'all'] as const,
+    dailyDeck: (cvId?: string) => ['vacancies', 'daily-deck', cvId ?? 'all'] as const,
   },
   pipeline: {
     all: ['pipeline'] as const,
@@ -21,6 +23,9 @@ export const queryKeys = {
   cv: {
     all: ['cv'] as const,
     profile: () => ['cv', 'profile'] as const,
+    documents: () => ['cv', 'documents'] as const,
+    document: (id: string) => ['cv', 'document', id] as const,
+    snapshot: (id: string) => ['cv', 'snapshot', id] as const,
     audits: () => ['cv', 'audits'] as const,
   },
   billing: {

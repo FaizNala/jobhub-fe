@@ -8,6 +8,7 @@ import {
 } from '@/services/api/api-utils';
 import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
 import { mapApiVacancyToJob } from '@/modules/vacancies/vacancies.mapper';
+import type { CvDocument } from '@/modules/cv-studio/cv.types';
 import type { PipelineEmailDraft, PipelineItem } from '@/modules/pipeline/pipeline.types';
 import type { Job } from '@/modules/vacancies/vacancies.types';
 import type {
@@ -36,33 +37,50 @@ export function mapApiFocusContext(raw: unknown): HunterFocusContext | null {
   const r = raw as Record<string, unknown>;
   const rawPipe = r.pipeline_item_id ?? r.pipelineItemId;
   const rawVac = r.vacancy_id ?? r.vacancyId;
+  const rawCv = r.cv_document_id ?? r.cvDocumentId;
   const pipelineItemId =
     rawPipe !== undefined && rawPipe !== null && Number(rawPipe) > 0 ? String(rawPipe) : undefined;
   const vacancyId =
     rawVac !== undefined && rawVac !== null && Number(rawVac) > 0 ? String(rawVac) : undefined;
+  const cvDocumentId =
+    rawCv !== undefined && rawCv !== null && Number(rawCv) > 0 ? String(rawCv) : undefined;
+  const cvLabelRaw = r.cv_label ?? r.cvLabel;
+  const cvLabel =
+    typeof cvLabelRaw === 'string' && cvLabelRaw.trim() ? cvLabelRaw.trim() : undefined;
+  const roleLabelRaw = r.role_label ?? r.roleLabel;
+  const roleLabel =
+    typeof roleLabelRaw === 'string' && roleLabelRaw.trim() ? roleLabelRaw.trim() : undefined;
   const rawKind = typeof r.kind === 'string' ? r.kind.trim().toLowerCase() : '';
+  const hasRole = Boolean(pipelineItemId || vacancyId);
   const kind: HunterFocusContext['kind'] =
-    rawKind === 'cv'
-      ? 'cv'
-      : rawKind === 'pipeline' || pipelineItemId
-        ? 'pipeline'
-        : vacancyId
-          ? 'vacancy'
-          : undefined;
-  if (!kind && !pipelineItemId && !vacancyId) return null;
+    rawKind === 'dual' || (cvDocumentId && hasRole)
+      ? 'dual'
+      : rawKind === 'cv' || (cvDocumentId && !hasRole)
+        ? 'cv'
+        : rawKind === 'pipeline' || pipelineItemId
+          ? 'pipeline'
+          : vacancyId
+            ? 'vacancy'
+            : undefined;
+  if (!kind && !pipelineItemId && !vacancyId && !cvDocumentId) return null;
 
   const label =
     (typeof r.label === 'string' ? r.label.trim() : '') ||
     (kind === 'cv'
-      ? 'CV Studio Profile'
+      ? cvLabel || 'CV Studio Profile'
       : pipelineItemId
         ? `Tracked Role #${pipelineItemId}`
-        : `Role #${vacancyId}`);
+        : vacancyId
+          ? `Role #${vacancyId}`
+          : cvLabel || 'CV Studio Profile');
 
   return {
     kind,
     ...(pipelineItemId ? { pipelineItemId } : {}),
     ...(vacancyId ? { vacancyId } : {}),
+    ...(cvDocumentId ? { cvDocumentId } : {}),
+    ...(cvLabel ? { cvLabel } : {}),
+    ...(roleLabel ? { roleLabel } : {}),
     label,
   };
 }
@@ -73,14 +91,20 @@ export function mapFocusContextToApiPayload(
   if (!focus) return null;
   const pipeId = focus.pipelineItemId ? toNumericApiId(focus.pipelineItemId) : 0;
   const vacId = focus.vacancyId ? toNumericApiId(focus.vacancyId) : 0;
-  const kind = focus.kind ?? (pipeId > 0 ? 'pipeline' : vacId > 0 ? 'vacancy' : 'cv');
-  if (pipeId <= 0 && vacId <= 0 && kind !== 'cv') {
+  const cvId = focus.cvDocumentId ? toNumericApiId(focus.cvDocumentId) : 0;
+  const hasRole = pipeId > 0 || vacId > 0;
+  const kind =
+    focus.kind ??
+    (cvId > 0 && hasRole ? 'dual' : pipeId > 0 ? 'pipeline' : vacId > 0 ? 'vacancy' : 'cv');
+  if (pipeId <= 0 && vacId <= 0 && cvId <= 0 && kind !== 'cv') {
     return null;
   }
   return {
     kind,
     ...(pipeId > 0 ? { pipeline_item_id: pipeId } : {}),
     ...(vacId > 0 ? { vacancy_id: vacId } : {}),
+    ...(cvId > 0 ? { cv_document_id: cvId } : {}),
+    ...(focus.cvLabel?.trim() ? { cv_label: focus.cvLabel.trim() } : {}),
     ...(focus.label?.trim() ? { label: focus.label.trim() } : {}),
   };
 }
@@ -321,6 +345,12 @@ export function mapSendPromptDtoToPayload(dto: SendPromptDto): Record<string, un
       payload.vacancy_id = numVac;
     }
   }
+  if (dto.cvDocumentId) {
+    const numCv = toNumericApiId(dto.cvDocumentId);
+    if (numCv > 0) {
+      payload.cv_document_id = numCv;
+    }
+  }
   return payload;
 }
 
@@ -429,6 +459,7 @@ export function buildHunterMentionOptions(
   query: string,
   pipelineItems: PipelineItem[],
   jobs: Job[],
+  cvDocuments: CvDocument[] = [],
 ): HunterMentionOption[] {
   const needle = query.trim().toLowerCase();
   const options: HunterMentionOption[] = [];
@@ -438,7 +469,31 @@ export function buildHunterMentionOptions(
     return `${label} ${subtitle} ${badge ?? ''}`.toLowerCase().includes(needle);
   };
 
-  if (matches('CV Studio Profile', 'Your current resume, skills, and preferences', 'CV')) {
+  if (cvDocuments.length > 0) {
+    for (const cv of cvDocuments) {
+      const label = cv.title || cv.targetRole || 'CV Document';
+      const subtitle =
+        cv.kind === 'tailored'
+          ? cv.targetCompany
+            ? `Tailored for ${cv.targetCompany}`
+            : 'Tailored CV'
+          : cv.isPrimary
+            ? `Primary Role CV${cv.targetRole ? ` · ${cv.targetRole}` : ''}`
+            : cv.targetRole || 'Role CV';
+      const badge = cv.kind === 'tailored' ? 'TAILORED' : cv.isPrimary ? 'PRIMARY' : 'CV';
+      if (matches(label, subtitle, badge)) {
+        options.push({
+          id: `cv-${cv.id}`,
+          kind: 'cv',
+          label,
+          subtitle,
+          badge,
+          cvDocumentId: cv.id,
+        });
+      }
+      if (options.length >= 10) return options;
+    }
+  } else if (matches('CV Studio Profile', 'Your current resume, skills, and preferences', 'CV')) {
     options.push({
       id: 'cv-studio-profile',
       kind: 'cv',
@@ -467,7 +522,7 @@ export function buildHunterMentionOptions(
         vacancyId: item.job.id,
       });
     }
-    if (options.length >= 8) return options;
+    if (options.length >= 10) return options;
   }
 
   for (const job of jobs) {
@@ -484,7 +539,7 @@ export function buildHunterMentionOptions(
         vacancyId: job.id,
       });
     }
-    if (options.length >= 8) break;
+    if (options.length >= 10) break;
   }
 
   return options;
@@ -496,19 +551,41 @@ export function parseUserMessageDisplay(
 ): {
   attachedPdfName: string | null;
   focusedRoleLabel: string | null;
+  focusedCvLabel: string | null;
   bodyText: string;
 } {
   let remaining = content;
   let attachedPdfName: string | null = meta?.attachmentName?.trim() || null;
-  let focusedRoleLabel: string | null = meta?.focusContext?.label?.trim() || null;
+  const focus = meta?.focusContext;
+  const hasRoleFocus = Boolean(focus?.pipelineItemId || focus?.vacancyId);
+  let focusedCvLabel: string | null =
+    focus?.cvLabel?.trim() ||
+    (focus?.kind === 'cv' ? focus.label?.trim() || null : null);
+  let focusedRoleLabel: string | null =
+    hasRoleFocus && focus?.label?.trim()
+      ? focus.roleLabel?.trim()
+        ? focus.roleLabel.trim()
+        : focus.kind === 'dual' && focusedCvLabel && focus.label.includes(' · ')
+          ? focus.label.split(' · ').slice(1).join(' · ').trim() || focus.label.trim()
+          : focus.label.trim()
+      : null;
 
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     const pdfMatch = remaining.match(/^\[Attached PDF:\s*([^\]]+)\](?:\r?\n)?([\s\S]*)$/);
     if (pdfMatch) {
       if (attachedPdfName === null) {
         attachedPdfName = pdfMatch[1].trim() || 'resume.pdf';
       }
       remaining = pdfMatch[2];
+      continue;
+    }
+
+    const cvMatch = remaining.match(/^\[Focused CV:\s*([^\]]+)\](?:\r?\n)?([\s\S]*)$/);
+    if (cvMatch) {
+      if (focusedCvLabel === null) {
+        focusedCvLabel = cvMatch[1].split('|')[0]?.trim() || 'Focused CV';
+      }
+      remaining = cvMatch[2];
       continue;
     }
 
@@ -527,6 +604,7 @@ export function parseUserMessageDisplay(
   return {
     attachedPdfName,
     focusedRoleLabel,
+    focusedCvLabel,
     bodyText: remaining.trim(),
   };
 }

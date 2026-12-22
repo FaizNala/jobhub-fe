@@ -22,6 +22,7 @@ import {
   extractMentionQuery,
   stripMentionToken,
 } from "../hunter.mapper";
+import type { CvDocument } from "@/modules/cv-studio/cv.types";
 import type { PipelineItem } from "@/modules/pipeline/pipeline.types";
 import type { Job } from "@/modules/vacancies/vacancies.types";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -53,6 +54,9 @@ interface HunterInputBarProps {
   attachmentError?: string | null;
   focusContext?: HunterFocusContext | null;
   onClearFocusContext?: () => void;
+  onClearCvFocus?: () => void;
+  onClearRoleFocus?: () => void;
+  cvDocuments?: CvDocument[];
   pipelineItems?: PipelineItem[];
   jobs?: Job[];
   onSelectMention?: (option: HunterMentionOption) => void;
@@ -82,6 +86,9 @@ export function HunterInputBar({
   attachmentError,
   focusContext,
   onClearFocusContext,
+  onClearCvFocus,
+  onClearRoleFocus,
+  cvDocuments = [],
   pipelineItems = [],
   jobs = [],
   onSelectMention,
@@ -99,8 +106,8 @@ export function HunterInputBar({
   const mentionMatch = useMemo(() => extractMentionQuery(value), [value]);
   const mentionOptions = useMemo(() => {
     const query = mentionMatch.active ? mentionMatch.query : "";
-    return buildHunterMentionOptions(query, pipelineItems, jobs);
-  }, [jobs, mentionMatch.active, mentionMatch.query, pipelineItems]);
+    return buildHunterMentionOptions(query, pipelineItems, jobs, cvDocuments);
+  }, [cvDocuments, jobs, mentionMatch.active, mentionMatch.query, pipelineItems]);
   const isMentionOpen = !isHunting && (mentionMatch.active || isMentionManuallyOpen);
   const safeHighlightIdx =
     mentionOptions.length > 0
@@ -292,46 +299,122 @@ export function HunterInputBar({
       ) : null}
 
       {focusContext ? (
-        <View style={styles.attachmentChipRow}>
-          <View style={styles.attachmentChip}>
-            <View style={styles.attachmentIconBox}>
-              {focusContext.kind === "cv" ? (
-                <FileText size={14} color="#2F4F00" />
-              ) : focusContext.kind === "pipeline" ? (
-                <Bookmark size={14} color="#2F4F00" />
-              ) : (
-                <Briefcase size={14} color="#2F4F00" />
-              )}
+        focusContext.kind === "dual" && focusContext.cvDocumentId ? (
+          <ScrollView
+            horizontal={!isTabletUp}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[
+              styles.focusChipRow,
+              !isTabletUp && styles.focusChipRowMobile,
+            ]}
+          >
+            <View style={[styles.attachmentChip, !isTabletUp && styles.attachmentChipCompact]}>
+              <View style={[styles.attachmentIconBox, !isTabletUp && styles.attachmentIconBoxCompact]}>
+                <FileText size={13} color="#2F4F00" />
+              </View>
+              <View style={[styles.attachmentMeta, { maxWidth: isTabletUp ? 320 : 180 }]}>
+                <Label style={styles.attachmentName} numberOfLines={1}>
+                  {focusContext.cvLabel || "Selected CV"}
+                </Label>
+                <Body style={styles.attachmentSize} numberOfLines={1}>
+                  CV Context
+                </Body>
+              </View>
+              {(onClearCvFocus || onClearFocusContext) ? (
+                <Pressable
+                  onPress={onClearCvFocus || onClearFocusContext}
+                  disabled={isHunting}
+                  hitSlop={6}
+                  style={(state) => [
+                    !isTabletUp ? styles.attachmentClearBtnCompact : styles.attachmentClearBtn,
+                    state.pressed && !isHunting && styles.quickPillPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Clear CV context ${focusContext.cvLabel || "Selected CV"}`}
+                >
+                  <X size={14} color="#5A5D54" />
+                </Pressable>
+              ) : null}
             </View>
-            <View style={styles.attachmentMeta}>
-              <Label style={styles.attachmentName} numberOfLines={1}>
-                {focusContext.label}
-              </Label>
-              <Body style={styles.attachmentSize} numberOfLines={1}>
-                {focusContext.subtitle ||
-                  (focusContext.kind === "cv"
-                    ? "CV Studio Context"
-                    : focusContext.pipelineItemId
-                      ? "Tracked Role Context"
-                      : "Role Context")}
-              </Body>
+
+            <View style={[styles.attachmentChip, !isTabletUp && styles.attachmentChipCompact]}>
+              <View style={[styles.attachmentIconBox, !isTabletUp && styles.attachmentIconBoxCompact]}>
+                {focusContext.pipelineItemId ? (
+                  <Bookmark size={13} color="#2F4F00" />
+                ) : (
+                  <Briefcase size={13} color="#2F4F00" />
+                )}
+              </View>
+              <View style={[styles.attachmentMeta, { maxWidth: isTabletUp ? 320 : 180 }]}>
+                <Label style={styles.attachmentName} numberOfLines={1}>
+                  {focusContext.roleLabel ||
+                    (focusContext.label.includes(" · ")
+                      ? focusContext.label.split(" · ").slice(1).join(" · ")
+                      : focusContext.label)}
+                </Label>
+                <Body style={styles.attachmentSize} numberOfLines={1}>
+                  {focusContext.pipelineItemId ? "Tracked Role" : "Role Context"}
+                </Body>
+              </View>
+              {(onClearRoleFocus || onClearFocusContext) ? (
+                <Pressable
+                  onPress={onClearRoleFocus || onClearFocusContext}
+                  disabled={isHunting}
+                  hitSlop={6}
+                  style={(state) => [
+                    !isTabletUp ? styles.attachmentClearBtnCompact : styles.attachmentClearBtn,
+                    state.pressed && !isHunting && styles.quickPillPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear role context"
+                >
+                  <X size={14} color="#5A5D54" />
+                </Pressable>
+              ) : null}
             </View>
-            {onClearFocusContext ? (
-              <Pressable
-                onPress={onClearFocusContext}
-                disabled={isHunting}
-                style={(state) => [
-                  styles.attachmentClearBtn,
-                  state.pressed && !isHunting && styles.quickPillPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel={`Clear context ${focusContext.label}`}
-              >
-                <X size={14} color="#5A5D54" />
-              </Pressable>
-            ) : null}
+          </ScrollView>
+        ) : (
+          <View style={styles.focusChipRow}>
+            <View style={styles.attachmentChip}>
+              <View style={styles.attachmentIconBox}>
+                {focusContext.kind === "cv" ? (
+                  <FileText size={14} color="#2F4F00" />
+                ) : focusContext.kind === "pipeline" ? (
+                  <Bookmark size={14} color="#2F4F00" />
+                ) : (
+                  <Briefcase size={14} color="#2F4F00" />
+                )}
+              </View>
+              <View style={[styles.attachmentMeta, { maxWidth: isTabletUp ? 340 : 200 }]}>
+                <Label style={styles.attachmentName} numberOfLines={1}>
+                  {focusContext.label}
+                </Label>
+                <Body style={styles.attachmentSize} numberOfLines={1}>
+                  {focusContext.subtitle ||
+                    (focusContext.kind === "cv"
+                      ? "CV Studio Context"
+                      : focusContext.pipelineItemId
+                        ? "Tracked Role Context"
+                        : "Role Context")}
+                </Body>
+              </View>
+              {onClearFocusContext ? (
+                <Pressable
+                  onPress={onClearFocusContext}
+                  disabled={isHunting}
+                  style={(state) => [
+                    styles.attachmentClearBtn,
+                    state.pressed && !isHunting && styles.quickPillPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Clear context ${focusContext.label}`}
+                >
+                  <X size={14} color="#5A5D54" />
+                </Pressable>
+              ) : null}
+            </View>
           </View>
-        </View>
+        )
       ) : null}
 
       {attachment ? (
@@ -631,6 +714,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  focusChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+  },
+  focusChipRowMobile: {
+    flexWrap: "nowrap",
+    paddingRight: 8,
+  },
   attachmentChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -645,6 +738,12 @@ const styles = StyleSheet.create({
     paddingRight: 2,
     paddingVertical: 2,
   },
+  attachmentChipCompact: {
+    minHeight: 38,
+    paddingLeft: 8,
+    paddingRight: 4,
+    paddingVertical: 2,
+  },
   attachmentIconBox: {
     width: 28,
     height: 28,
@@ -655,8 +754,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  attachmentIconBoxCompact: {
+    width: 24,
+    height: 24,
+  },
   attachmentMeta: {
-    maxWidth: 210,
+    flexShrink: 1,
+    maxWidth: 280,
   },
   attachmentName: {
     fontSize: 12,
@@ -670,6 +774,14 @@ const styles = StyleSheet.create({
   attachmentClearBtn: {
     width: 44,
     height: 44,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
+  attachmentClearBtnCompact: {
+    width: 30,
+    height: 30,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",

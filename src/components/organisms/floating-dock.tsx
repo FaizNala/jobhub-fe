@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, usePathname } from 'expo-router';
-import { Bot, Briefcase, Compass, FileText, User } from 'lucide-react-native';
+import { Bot, Briefcase, FileText, Home, User } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Layout, Radius, Shadows } from '@/constants/theme';
 import { Text } from '@/components/atoms/typography';
@@ -41,7 +41,7 @@ export interface DockTabItem {
 }
 
 export const DOCK_TABS: DockTabItem[] = [
-  { id: 'explore', route: '/', label: 'Explore', icon: Compass },
+  { id: 'home', route: '/', label: 'Home', icon: Home },
   { id: 'tracker', route: '/jobs', label: 'Tracker', icon: Briefcase },
   { id: 'hunter', route: '/agent', label: 'Hunter', icon: Bot, isHero: true },
   { id: 'cv', route: '/cv', label: 'CV Studio', icon: FileText },
@@ -142,9 +142,9 @@ function DockButton({ tab, isActive, onPress }: DockButtonProps) {
               isActive ? styles.heroCircleActive : styles.heroCircleInactive,
             ]}>
             <IconComponent
-              size={20}
+              size={16}
               color={isActive ? '#121212' : '#D1D5DB'}
-              strokeWidth={isActive ? 2.5 : 2}
+              strokeWidth={isActive ? 2.4 : 2}
             />
           </View>
           <Text
@@ -174,11 +174,13 @@ function DockButton({ tab, isActive, onPress }: DockButtonProps) {
             ? styles.webFocusRing
             : null,
         ]}>
-        <IconComponent
-          size={19}
-          color={isActive ? '#FFFFFF' : '#9CA3AF'}
-          strokeWidth={isActive ? 2.4 : 1.9}
-        />
+        <View style={styles.iconSlot}>
+          <IconComponent
+            size={19}
+            color={isActive ? '#FFFFFF' : '#B8BDB2'}
+            strokeWidth={isActive ? 2.4 : 1.9}
+          />
+        </View>
         <Text
           numberOfLines={1}
           adjustsFontSizeToFit
@@ -233,6 +235,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
+  iconSlot: {
+    width: 28,
+    height: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressedState: {
     opacity: 0.72,
   },
@@ -245,7 +253,7 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   labelInactive: {
-    color: '#9CA3AF',
+    color: '#C4C8BF',
     fontWeight: '500',
   },
   labelActive: {
@@ -265,13 +273,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
+    gap: 4,
     borderRadius: Radius.lg,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   heroCircle: {
-    width: 38,
-    height: 38,
+    width: 28,
+    height: 28,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',

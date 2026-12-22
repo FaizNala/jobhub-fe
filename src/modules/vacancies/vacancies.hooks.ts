@@ -9,7 +9,7 @@ import type { CreateJobDto, GetJobsQuery, Job, JobCategory, UpdateJobDto } from 
 
 export function useJobs(
   initialCategory: JobCategory = 'all',
-  options?: { ignoreFilters?: boolean; enabled?: boolean }
+  options?: { ignoreFilters?: boolean; enabled?: boolean; cvDocumentId?: string }
 ) {
   const qc = useQueryClient();
   const filters = useVacanciesStore(
@@ -38,8 +38,10 @@ export function useJobs(
     : filters.selectedCategory;
   const effectiveSearch: string = options?.ignoreFilters ? '' : filters.searchQuery;
 
+  const effectiveCvId = options?.cvDocumentId;
+
   const query = useQuery({
-    queryKey: queryKeys.vacancies.list(effectiveCategory, effectiveSearch),
+    queryKey: queryKeys.vacancies.list(effectiveCategory, effectiveSearch, effectiveCvId),
     enabled: options?.enabled ?? true,
     queryFn: async ({ signal }) =>
       (
@@ -47,6 +49,7 @@ export function useJobs(
           {
             category: effectiveCategory,
             search: effectiveSearch,
+            cvDocumentId: effectiveCvId,
           },
           signal
         )
@@ -146,5 +149,23 @@ export function useJobs(
     setSearchQuery: filters.setSearchQuery,
     setActiveJob: filters.setActiveJob,
     refresh,
+  };
+}
+
+export function useDailyMatchDeck(cvDocumentId?: string, enabled = true) {
+  const query = useQuery({
+    queryKey: queryKeys.vacancies.dailyDeck(cvDocumentId),
+    enabled,
+    queryFn: async ({ signal }) =>
+      (await vacanciesService.getDailyDeck({ limit: 25, cvDocumentId }, signal)).data,
+  });
+  return {
+    items: query.data?.items ?? [],
+    activeCvs: query.data?.activeCvs ?? [],
+    multiCvEnabled: query.data?.multiCvEnabled ?? false,
+    isLoading: query.isPending,
+    isFetching: query.isFetching,
+    dataUpdatedAt: query.dataUpdatedAt,
+    refresh: query.refetch,
   };
 }

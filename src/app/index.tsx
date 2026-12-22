@@ -29,7 +29,7 @@ import {
   DossierReadinessCard,
   ExploreHeader,
   JobDetailModal,
-  MiniAppGateway,
+  useDailyMatchDeck,
   useJobs,
   useVacanciesStore,
 } from '@/modules/vacancies';
@@ -63,20 +63,30 @@ export default function HomeScreen() {
   } = usePipeline();
 
   const [isDailyMatchVisible, setIsDailyMatchVisible] = useState(false);
+  const dailyDeck = useDailyMatchDeck(undefined, isAuthenticated);
 
   const unreviewedJobs = useMemo(() => {
     const trackedIds = new Set(allItems.map(item => item.job.id));
     const passedIds = new Set(passedJobIds);
-    return jobs.filter(job => !trackedIds.has(job.id) && !passedIds.has(job.id));
-  }, [allItems, jobs, passedJobIds]);
+    const source = dailyDeck.items.length > 0 ? dailyDeck.items : jobs;
+    return source.filter(job => !trackedIds.has(job.id) && !passedIds.has(job.id));
+  }, [allItems, dailyDeck.items, jobs, passedJobIds]);
 
   const candidateName = user?.name || profile?.fullName || 'Candidate';
   const topJob = unreviewedJobs[0];
-  const topScore = computeJobMatchScore(topJob, profile);
-  const matchScores = useMemo(
-    () => buildJobMatchScoreMap(unreviewedJobs, profile),
-    [unreviewedJobs, profile],
-  );
+  const topScore =
+    typeof topJob?.matchMeta?.score === 'number' && topJob.matchMeta.score > 0
+      ? topJob.matchMeta.score
+      : computeJobMatchScore(topJob, profile);
+  const matchScores = useMemo(() => {
+    const base = buildJobMatchScoreMap(unreviewedJobs, profile);
+    for (const j of unreviewedJobs) {
+      if (typeof j.matchMeta?.score === 'number' && j.matchMeta.score > 0) {
+        base[j.id] = j.matchMeta.score;
+      }
+    }
+    return base;
+  }, [unreviewedJobs, profile]);
   const curatedOpenings = useMemo(() => {
     const list = unreviewedJobs.length > 1 ? unreviewedJobs.slice(1, 5) : unreviewedJobs.slice(0, 4);
     return list;
@@ -87,6 +97,7 @@ export default function HomeScreen() {
   const handleRefresh = () => {
     Promise.all([
       refresh(),
+      dailyDeck.refresh(),
       refreshProfile(),
       refreshPipeline(undefined, { silent: true }),
     ]).catch(() => {});
@@ -223,7 +234,7 @@ export default function HomeScreen() {
                         const rowScore = matchScores[job.id];
                         return (
                           <Pressable
-                            key={job.id}
+                            key={`${job.id || 'job'}-${idx}`}
                             onPress={() => setActiveJob(job)}
                             accessibilityRole="button"
                             accessibilityLabel={`Inspect ${job.title} at ${job.company}`}
@@ -248,8 +259,18 @@ export default function HomeScreen() {
                               </Body>
                             </View>
                             <View style={styles.curatedRowRight}>
-                              <View style={styles.curatedSalaryBadge}>
-                                <Label style={styles.curatedSalaryText}>{job.salary}</Label>
+                              <View
+                                style={[
+                                  styles.curatedSalaryBadge,
+                                  !/\d/.test(job.salary) && styles.curatedSalaryBadgeNeutral,
+                                ]}>
+                                <Label
+                                  style={[
+                                    styles.curatedSalaryText,
+                                    !/\d/.test(job.salary) && styles.curatedSalaryTextNeutral,
+                                  ]}>
+                                  {job.salary}
+                                </Label>
                               </View>
                               {typeof rowScore === 'number' ? (
                                 <Label style={styles.curatedMatchText}>{rowScore}%</Label>
@@ -304,15 +325,7 @@ export default function HomeScreen() {
                 onNavigateAction={route => router.push(route)}
               />
 
-              {/* Section B: Compact Quick-Action Rail (Mobile & Tablet) */}
-              <MiniAppGateway
-                onOpenDailyMatch={() => setIsDailyMatchVisible(true)}
-                unreviewedMatchCount={unreviewedJobs.length}
-                hunterDiscoveredCount={scoutedCount}
-                containerStyle={isTabletUp ? styles.flushCard : undefined}
-              />
-
-              {/* Section C & D: Responsive 2-Column Row on Tablet / Desktop */}
+              {/* Section B & C: Responsive 2-Column Row on Tablet / Stacked on Mobile */}
               <View style={isTabletUp ? styles.bentoRow : styles.bentoStack}>
                 <CareerPulseCard
                   hasScheduledInterview={Boolean(nextInterviewItem)}
@@ -350,6 +363,7 @@ export default function HomeScreen() {
         onClose={() => setIsDailyMatchVisible(false)}
         jobs={unreviewedJobs}
         matchScores={matchScores}
+        activeCvs={dailyDeck.activeCvs}
       />
 
       {/* 4. Single Job Detail Modal */}
@@ -510,10 +524,16 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: Radius.full,
   },
+  curatedSalaryBadgeNeutral: {
+    backgroundColor: '#F2F4EE',
+  },
   curatedSalaryText: {
     fontSize: 11,
     fontWeight: '700',
     color: '#2F4F00',
+  },
+  curatedSalaryTextNeutral: {
+    color: '#5A5D54',
   },
   curatedMatchText: {
     fontSize: 11.5,

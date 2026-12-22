@@ -11,6 +11,7 @@ import { Radius, SurfacePresets } from '@/constants/theme';
 interface MatchDeckCardProps {
   job: Job;
   score?: number;
+  isDesktopWeb?: boolean;
   onPressDetails: (job: Job) => void;
 }
 
@@ -66,6 +67,7 @@ function DeckRadialScore({ score }: { score: number }) {
 export function MatchDeckCard({
   job,
   score,
+  isDesktopWeb = false,
   onPressDetails,
 }: MatchDeckCardProps) {
   const handleDetailsPress = () => {
@@ -111,8 +113,8 @@ export function MatchDeckCard({
           <View style={styles.typePill}>
             <Text style={styles.typeText}>{job.employmentType}</Text>
           </View>
-          {job.tags.map(tag => (
-            <View key={tag} style={styles.tagChip}>
+          {job.tags.map((tag, idx) => (
+            <View key={`${tag}-${idx}`} style={styles.tagChip}>
               <Text style={styles.tagText}>{tag}</Text>
             </View>
           ))}
@@ -133,7 +135,11 @@ export function MatchDeckCard({
             <CheckCircle2 size={13} color="#2F4F00" style={styles.bulletIcon} />
             <Body style={styles.bulletText}>
               {typeof score === 'number'
-                ? `Profile alignment: ${score}% match with your saved preferences.`
+                ? job.matchMeta?.matchedCvTitle
+                  ? job.matchMeta.isFallback
+                    ? `Profile alignment: ${score}% match · Using Primary CV.`
+                    : `Profile alignment: ${score}% match · Matched via ${job.matchMeta.matchedCvTitle}.`
+                  : `Profile alignment: ${score}% match with your saved preferences.`
                 : `Aligned with ${focusTags} focus areas in your dossier.`}
             </Body>
           </View>
@@ -184,14 +190,20 @@ export function MatchDeckCard({
           accessibilityRole="button"
           accessibilityLabel="Read full job description and requirements">
           <Info size={14} color="#5A5D54" />
-          <Text style={styles.detailsLinkText}>Tap to view full description & requirements</Text>
+          <Text style={styles.detailsLinkText}>
+            {isDesktopWeb
+              ? 'View full description & requirements'
+              : 'Tap to view full description & requirements'}
+          </Text>
         </Pressable>
 
-        {/* 8. Gesture Affordance Cue */}
-        <View style={styles.swipeHintRow} pointerEvents="none">
-          <ArrowLeftRight size={13} color="#5A5D54" strokeWidth={2} />
-          <Text style={styles.swipeHintText}>Swipe left to pass, right to track</Text>
-        </View>
+        {/* 8. Gesture Affordance Cue (mobile/touch only) */}
+        {!isDesktopWeb ? (
+          <View style={styles.swipeHintRow} pointerEvents="none">
+            <ArrowLeftRight size={13} color="#5A5D54" strokeWidth={2} />
+            <Text style={styles.swipeHintText}>Swipe left to pass, right to track</Text>
+          </View>
+        ) : null}
       </ScrollView>
     </View>
   );

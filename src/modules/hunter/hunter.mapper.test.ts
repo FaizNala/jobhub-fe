@@ -416,6 +416,7 @@ describe('hunter.mapper', () => {
     ).toEqual({
       attachedPdfName: 'cv.pdf',
       focusedRoleLabel: 'Backend Engineer @ KirimPay',
+      focusedCvLabel: null,
       bodyText: 'Buatkan draft email',
     });
 
@@ -455,6 +456,7 @@ describe('hunter.mapper', () => {
     ).toEqual({
       attachedPdfName: 'faiz-cv.pdf',
       focusedRoleLabel: 'Backend Engineer @ KirimPay',
+      focusedCvLabel: null,
       bodyText: 'Cek kecocokanku dengan role ini',
     });
 

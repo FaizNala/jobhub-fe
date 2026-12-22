@@ -39,6 +39,9 @@ import {
 export interface CvBuilderModalProps {
   visible: boolean;
   profile: CandidateProfile | null;
+  documentId?: string;
+  initialStep?: TabKey;
+  isTailored?: boolean;
   onClose: () => void;
   onSave: (dto: UpdateProfileDto) => Promise<void>;
 }
@@ -122,9 +125,10 @@ type EditingMode =
 
 export const CvBuilderModal: React.FC<CvBuilderModalProps> = (props) => {
   if (!props.visible) return null;
+  // Key on stable ID + initialStep so background refetches never wipe unsaved form edits.
   return (
     <CvBuilderModalBody
-      key={`${props.profile?.id ?? 'new'}-${props.profile?.updatedAt ?? 0}`}
+      key={`${props.documentId ?? props.profile?.id ?? 'new'}:${props.initialStep ?? 'identity'}`}
       {...props}
     />
   );
@@ -133,12 +137,14 @@ export const CvBuilderModal: React.FC<CvBuilderModalProps> = (props) => {
 const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   visible,
   profile,
+  initialStep = 'identity',
+  isTailored = false,
   onClose,
   onSave,
 }) => {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
-  const [activeTab, setActiveTab] = useState<TabKey>('identity');
+  const [activeTab, setActiveTab] = useState<TabKey>(initialStep);
   const [editingMode, setEditingMode] = useState<EditingMode>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -308,6 +314,10 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
 
   // Experience Handlers
   const handleStartAddExperience = () => {
+    if (isTailored) {
+      setFormError('New entries must be added to your Role CV first, then re-tailor.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setExpRole('');
     setExpCompany('');
@@ -392,6 +402,10 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
 
   // Projects Handlers
   const handleStartAddProject = () => {
+    if (isTailored) {
+      setFormError('New entries must be added to your Role CV first, then re-tailor.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setProjName('');
     setProjRole('');
@@ -499,6 +513,10 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
 
   // Education Handlers
   const handleStartAddEducation = () => {
+    if (isTailored) {
+      setFormError('New entries must be added to your Role CV first, then re-tailor.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setEduSchool('');
     setEduDegree('');
@@ -587,6 +605,10 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
 
   // Organization Handlers
   const handleStartAddOrganization = () => {
+    if (isTailored) {
+      setFormError('New entries must be added to your Role CV first, then re-tailor.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setOrgName('');
     setOrgRole('');
@@ -675,6 +697,10 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
 
   // Certification Handlers
   const handleStartAddCertification = () => {
+    if (isTailored) {
+      setFormError('New entries must be added to your Role CV first, then re-tailor.');
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setCertName('');
     setCertIssuer('');
@@ -822,408 +848,439 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
 
   if (!profile) return null;
 
+  const tailoredNotice = isTailored ? (
+    <View
+      style={{
+        marginHorizontal: 22,
+        marginTop: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 10,
+        backgroundColor: '#F5F7F1',
+        borderWidth: 1,
+        borderColor: '#C8CEC0',
+      }}
+    >
+      <Body style={{ fontSize: 12, color: '#343830', lineHeight: 17 }}>
+        Tailored CV: edit or remove entries freely. To add new roles or projects, update your Role CV first.
+      </Body>
+    </View>
+  ) : null;
+
+  const formContent = (
+    <ScrollView
+      showsVerticalScrollIndicator={true}
+      style={styles.modalScroll}
+      contentContainerStyle={styles.scrollBody}>
+      {activeTab === 'identity' ? (
+        <IdentityTab
+          fullName={fullName}
+          setFullName={setFullName}
+          headline={headline}
+          setHeadline={setHeadline}
+          location={location}
+          setLocation={setLocation}
+          email={email}
+          setEmail={setEmail}
+          phone={phone}
+          setPhone={setPhone}
+          portfolio={portfolio}
+          setPortfolio={setPortfolio}
+          github={github}
+          setGithub={setGithub}
+          linkedin={linkedin}
+          setLinkedin={setLinkedin}
+          summary={summary}
+          setSummary={setSummary}
+        />
+      ) : null}
+
+      {activeTab === 'skills' ? (
+        <SkillsTab
+          hardSkills={hardSkills}
+          newHardSkill={newHardSkill}
+          setNewHardSkill={setNewHardSkill}
+          onAddHardSkill={handleAddHardSkill}
+          onRemoveHardSkill={handleRemoveHardSkill}
+          softSkills={softSkills}
+          newSoftSkill={newSoftSkill}
+          setNewSoftSkill={setNewSoftSkill}
+          onAddSoftSkill={handleAddSoftSkill}
+          onRemoveSoftSkill={handleRemoveSoftSkill}
+        />
+      ) : null}
+
+      {activeTab === 'experience' ? (
+        <ExperienceTab
+          isEditing={editingMode?.type === 'experience'}
+          editingId={editingMode?.type === 'experience' ? editingMode.id : undefined}
+          experiences={experiences}
+          expRole={expRole}
+          setExpRole={setExpRole}
+          expCompany={expCompany}
+          setExpCompany={setExpCompany}
+          expPeriod={expPeriod}
+          setExpPeriod={setExpPeriod}
+          expLocation={expLocation}
+          setExpLocation={setExpLocation}
+          expBullets={expBullets}
+          newBulletText={newBulletText}
+          setNewBulletText={setNewBulletText}
+          onCancelEditor={handleCancelEditor}
+          onStartAdd={handleStartAddExperience}
+          onStartEdit={handleStartEditExperience}
+          onRemove={handleRemoveExperience}
+          onAddBullet={handleAddExpBullet}
+          onRemoveBullet={handleRemoveExpBullet}
+        />
+      ) : null}
+
+      {activeTab === 'projects' ? (
+        <ProjectsTab
+          isEditing={editingMode?.type === 'project'}
+          editingId={editingMode?.type === 'project' ? editingMode.id : undefined}
+          projects={projects}
+          projName={projName}
+          setProjName={setProjName}
+          projRole={projRole}
+          setProjRole={setProjRole}
+          projPeriod={projPeriod}
+          setProjPeriod={setProjPeriod}
+          projStack={projStack}
+          newStackTag={newStackTag}
+          setNewStackTag={setNewStackTag}
+          projBullets={projBullets}
+          newProjBulletText={newProjBulletText}
+          setNewProjBulletText={setNewProjBulletText}
+          onCancelEditor={handleCancelEditor}
+          onStartAdd={handleStartAddProject}
+          onStartEdit={handleStartEditProject}
+          onRemove={handleRemoveProject}
+          onAddStack={handleAddProjStack}
+          onRemoveStack={handleRemoveProjStack}
+          onAddBullet={handleAddProjBullet}
+          onRemoveBullet={handleRemoveProjBullet}
+        />
+      ) : null}
+
+      {activeTab === 'education' ? (
+        <EducationTab
+          isEditing={editingMode?.type === 'education'}
+          editingId={editingMode?.type === 'education' ? editingMode.id : undefined}
+          education={education}
+          eduDegree={eduDegree}
+          setEduDegree={setEduDegree}
+          eduSchool={eduSchool}
+          setEduSchool={setEduSchool}
+          eduField={eduField}
+          setEduField={setEduField}
+          eduYear={eduYear}
+          setEduYear={setEduYear}
+          eduGpa={eduGpa}
+          setEduGpa={setEduGpa}
+          eduBullets={eduBullets}
+          newEduBulletText={newEduBulletText}
+          setNewEduBulletText={setNewEduBulletText}
+          onCancelEditor={handleCancelEditor}
+          onStartAdd={handleStartAddEducation}
+          onStartEdit={handleStartEditEducation}
+          onRemove={handleRemoveEducation}
+          onAddBullet={handleAddEduBullet}
+          onRemoveBullet={handleRemoveEduBullet}
+        />
+      ) : null}
+
+      {activeTab === 'organizations' ? (
+        <OrganizationsTab
+          isEditing={editingMode?.type === 'organization'}
+          editingId={editingMode?.type === 'organization' ? editingMode.id : undefined}
+          organizations={organizations}
+          orgName={orgName}
+          setOrgName={setOrgName}
+          orgRole={orgRole}
+          setOrgRole={setOrgRole}
+          orgPeriod={orgPeriod}
+          setOrgPeriod={setOrgPeriod}
+          orgDesc={orgDesc}
+          setOrgDesc={setOrgDesc}
+          orgBullets={orgBullets}
+          newOrgBulletText={newOrgBulletText}
+          setNewOrgBulletText={setNewOrgBulletText}
+          onCancelEditor={handleCancelEditor}
+          onStartAdd={handleStartAddOrganization}
+          onStartEdit={handleStartEditOrganization}
+          onRemove={handleRemoveOrganization}
+          onAddBullet={handleAddOrgBullet}
+          onRemoveBullet={handleRemoveOrgBullet}
+        />
+      ) : null}
+
+      {activeTab === 'certifications' ? (
+        <CertificationsTab
+          isEditing={editingMode?.type === 'certification'}
+          editingId={editingMode?.type === 'certification' ? editingMode.id : undefined}
+          certifications={certifications}
+          certName={certName}
+          setCertName={setCertName}
+          certIssuer={certIssuer}
+          setCertIssuer={setCertIssuer}
+          certDate={certDate}
+          setCertDate={setCertDate}
+          certUrl={certUrl}
+          setCertUrl={setCertUrl}
+          onCancelEditor={handleCancelEditor}
+          onStartAdd={handleStartAddCertification}
+          onStartEdit={handleStartEditCertification}
+          onRemove={handleRemoveCertification}
+        />
+      ) : null}
+    </ScrollView>
+  );
+
+  const footerContent = (
+    <View
+      style={[
+        styles.sheetFooter,
+        { paddingBottom: isDesktop ? 16 : Math.max(insets.bottom + 12, 18) },
+      ]}>
+      {editingMode ? (
+        <View style={styles.footerNavRow}>
+          <Pressable
+            onPress={handleCancelEditor}
+            style={styles.editorCancelBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel item edit">
+            <Text style={styles.editorCancelText}>Cancel</Text>
+          </Pressable>
+          <Pressable
+            onPress={handleSaveCurrentEditor}
+            style={styles.editorSaveBtn}
+            accessibilityRole="button"
+            accessibilityLabel={getEditorSaveLabel()}>
+            <Check size={16} color="#FFFFFF" strokeWidth={2.5} />
+            <Text style={styles.editorSaveText}>{getEditorSaveLabel()}</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.footerNavRow}>
+          {currentStepIndex > 0 ? (
+            <Pressable
+              onPress={handlePrevStep}
+              style={styles.backBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Previous step">
+              <ChevronLeft size={16} color="#121212" strokeWidth={2.2} />
+              <Text style={styles.backBtnText}>Back</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={onClose}
+              style={styles.cancelBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel">
+              <Text style={styles.cancelBtnText}>Cancel</Text>
+            </Pressable>
+          )}
+
+          <View style={styles.footerRightGroup}>
+            {!isLastStep ? (
+              <Pressable
+                onPress={handleSave}
+                disabled={isSaving}
+                style={styles.secondarySaveBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Save all changes and close">
+                <Text style={styles.secondarySaveText}>Save</Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={handleNextStep}
+              disabled={isSaving}
+              style={styles.nextBtn}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isLastStep ? 'Save CV changes' : `Next: ${nextStep?.fullTitle}`
+              }>
+              {isSaving ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Text style={styles.nextBtnText}>
+                    {isLastStep ? 'Save Changes' : `Next: ${nextStep?.label}`}
+                  </Text>
+                  {isLastStep ? (
+                    <Check size={15} color="#FFFFFF" strokeWidth={2.5} />
+                  ) : (
+                    <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.3} />
+                  )}
+                </>
+              )}
+            </Pressable>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <AdaptiveModal
       visible={visible}
       onClose={editingMode ? handleCancelEditor : onClose}
       desktopMode="dialog"
-      maxWidth={780}
+      maxWidth={isDesktop ? 920 : 680}
       accessibilityLabel="Close CV builder modal"
       contentStyle={isDesktop ? styles.dialogSurfaceDesktop : styles.sheetSurfaceMobile}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.sheetContainer}>
-          {/* Top Header */}
-          <View style={styles.sheetHeader}>
-            <View style={styles.headerLeft}>
-              <View style={styles.stepIndicatorRow}>
-                <View style={styles.stepBadgeCurrent}>
-                  <Text style={styles.stepBadgeCurrentText}>
-                    STEP {currentStep.stepNumber} OF 7
-                  </Text>
-                </View>
-                <Heading style={styles.sheetTitle}>{currentStep.fullTitle}</Heading>
-              </View>
-              <Body style={styles.sheetSubtitle}>{currentStep.description}</Body>
-            </View>
-            <Pressable
-              onPress={onClose}
-              style={styles.closeBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Close modal">
-              <X size={18} color="#121212" />
-            </Pressable>
-          </View>
-
-          {/* Segmented Stepper Progress Bar (Matching Match Deck) */}
-          <View
-            style={[
-              styles.stepperProgressWrap,
-              editingMode && styles.stepperProgressWrapEditing,
-            ]}>
-            <View style={styles.stepperSegmentsRow} accessibilityElementsHidden>
-              {STEPS.map((step, idx) => {
-                const isDone = idx < currentStepIndex;
-                const isCurrent = idx === currentStepIndex;
+        {isDesktop ? (
+          <View style={styles.desktopSplitBody}>
+            {/* Left Vertical 7-Step Rail */}
+            <View style={styles.desktopStepRail}>
+              <Text style={styles.railHeaderLabel}>SECTIONS</Text>
+              {STEPS.map(step => {
+                const isSelected = activeTab === step.id;
+                const count = getBadgeCount(step.id);
                 return (
-                  <View
+                  <Pressable
                     key={step.id}
-                    style={[
-                      styles.stepperProgressSegment,
-                      isDone && styles.stepperProgressSegmentDone,
-                      isCurrent && styles.stepperProgressSegmentActive,
-                    ]}
-                  />
+                    onPress={() => handleSelectStep(step.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`Step ${step.stepNumber}: ${step.fullTitle}`}
+                    style={(state) => [
+                      styles.railStepBtn,
+                      isSelected
+                        ? styles.railStepBtnActive
+                        : (state as { hovered?: boolean }).hovered &&
+                          styles.railStepBtnHovered,
+                    ]}>
+                    <View style={styles.railStepLeft}>
+                      <View
+                        style={[
+                          styles.railStepDot,
+                          isSelected && styles.railStepDotActive,
+                        ]}>
+                        <Text
+                          style={[
+                            styles.railStepDotText,
+                            isSelected && styles.railStepDotTextActive,
+                          ]}>
+                          {step.stepNumber}
+                        </Text>
+                      </View>
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.railStepText,
+                          isSelected && styles.railStepTextActive,
+                        ]}>
+                        {step.label}
+                      </Text>
+                    </View>
+                    {count !== undefined && count > 0 ? (
+                      <Text style={styles.railCountBadge}>{count}</Text>
+                    ) : null}
+                  </Pressable>
                 );
               })}
             </View>
-            <Text style={styles.stepperProgressLabel}>
-              {currentStep.stepNumber} / {STEPS.length}
-            </Text>
+
+            {/* Right Form Pane */}
+            <View style={styles.desktopMainPane}>
+              <View style={styles.sheetHeader}>
+                <View style={styles.headerLeft}>
+                  <Text style={styles.stepMetaLabel}>
+                    Step {currentStep.stepNumber} of {STEPS.length}
+                  </Text>
+                  <Heading style={styles.sheetTitle}>{currentStep.fullTitle}</Heading>
+                  <Body style={styles.sheetSubtitle}>{currentStep.description}</Body>
+                </View>
+                <Pressable
+                  onPress={onClose}
+                  style={styles.closeBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close modal">
+                  <X size={18} color="#121212" />
+                </Pressable>
+              </View>
+
+              {tailoredNotice}
+
+              {formError ? (
+                <View style={styles.formErrorBanner} accessibilityLiveRegion="polite">
+                  <Text style={styles.formErrorText}>{formError}</Text>
+                </View>
+              ) : null}
+
+              {formContent}
+              {footerContent}
+            </View>
           </View>
+        ) : (
+          <>
+            {/* Mobile / Tablet Minimal Header */}
+            <View style={[styles.sheetHeader, styles.sheetHeaderMobile]}>
+              <View style={styles.headerLeft}>
+                <Heading style={styles.sheetTitle}>{currentStep.fullTitle}</Heading>
+                <Body style={styles.sheetSubtitle}>{currentStep.description}</Body>
+              </View>
+              <Pressable
+                onPress={onClose}
+                style={styles.closeBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Close modal">
+                <X size={18} color="#121212" />
+              </Pressable>
+            </View>
 
-          {/* Stepper Stage Tabs (Explore & Tracker Mechanism) - Only visible when not in sub-editor */}
-          {!editingMode && (
-            <View style={styles.stepperTabsContainer}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.stepperScrollView}
-                contentContainerStyle={styles.stepperScrollContent}>
-                {STEPS.map(step => {
-                  const isSelected = activeTab === step.id;
-                  const count = getBadgeCount(step.id);
-
+            {/* Tappable 7-Segment Step Bar (zero clipped horizontal pills) */}
+            <View
+              style={[
+                styles.stepperProgressWrap,
+                editingMode && styles.stepperProgressWrapEditing,
+              ]}>
+              <View style={styles.stepperSegmentsRow}>
+                {STEPS.map((step, idx) => {
+                  const isDone = idx < currentStepIndex;
+                  const isCurrent = idx === currentStepIndex;
                   return (
                     <Pressable
                       key={step.id}
                       onPress={() => handleSelectStep(step.id)}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={`Step ${step.stepNumber}: ${step.fullTitle}`}
-                      style={[
-                        styles.stepPill,
-                        isSelected ? styles.stepPillSelected : styles.stepPillDefault,
-                      ]}>
+                      accessibilityLabel={`Go to step ${step.stepNumber}: ${step.fullTitle}`}
+                      style={styles.stepperSegmentTouch}>
                       <View
                         style={[
-                          styles.stepNumBadge,
-                          isSelected
-                            ? styles.stepNumBadgeSelected
-                            : styles.stepNumBadgeDefault,
-                        ]}>
-                        <Text
-                          style={[
-                            styles.stepNumText,
-                            isSelected
-                              ? styles.stepNumTextSelected
-                              : styles.stepNumTextDefault,
-                          ]}>
-                          {step.stepNumber}
-                        </Text>
-                      </View>
-
-                      <Text
-                        style={[
-                          styles.stepPillText,
-                          isSelected
-                            ? styles.stepPillTextSelected
-                            : styles.stepPillTextDefault,
-                        ]}>
-                        {step.label}
-                      </Text>
-
-                      {count !== undefined && count > 0 ? (
-                        <View
-                          style={[
-                            styles.stepCountBadge,
-                            isSelected
-                              ? styles.stepCountBadgeSelected
-                              : styles.stepCountBadgeDefault,
-                          ]}>
-                          <Text
-                            style={[
-                              styles.stepCountText,
-                              isSelected
-                                ? styles.stepCountTextSelected
-                                : styles.stepCountTextDefault,
-                            ]}>
-                            {count}
-                          </Text>
-                        </View>
-                      ) : null}
+                          styles.stepperProgressSegment,
+                          isDone && styles.stepperProgressSegmentDone,
+                          isCurrent && styles.stepperProgressSegmentActive,
+                        ]}
+                      />
                     </Pressable>
                   );
                 })}
-              </ScrollView>
-            </View>
-          )}
-
-          {/* Validation / Save Error Banner */}
-          {formError ? (
-            <View style={styles.formErrorBanner} accessibilityLiveRegion="polite">
-              <Text style={styles.formErrorText}>{formError}</Text>
-            </View>
-          ) : null}
-
-          {/* Tab Content Body */}
-          <ScrollView
-            showsVerticalScrollIndicator={true}
-            style={styles.modalScroll}
-            contentContainerStyle={styles.scrollBody}>
-            {activeTab === 'identity' ? (
-              <IdentityTab
-                fullName={fullName}
-                setFullName={setFullName}
-                headline={headline}
-                setHeadline={setHeadline}
-                location={location}
-                setLocation={setLocation}
-                email={email}
-                setEmail={setEmail}
-                phone={phone}
-                setPhone={setPhone}
-                portfolio={portfolio}
-                setPortfolio={setPortfolio}
-                github={github}
-                setGithub={setGithub}
-                linkedin={linkedin}
-                setLinkedin={setLinkedin}
-                summary={summary}
-                setSummary={setSummary}
-              />
-            ) : null}
-
-            {activeTab === 'skills' ? (
-              <SkillsTab
-                hardSkills={hardSkills}
-                newHardSkill={newHardSkill}
-                setNewHardSkill={setNewHardSkill}
-                onAddHardSkill={handleAddHardSkill}
-                onRemoveHardSkill={handleRemoveHardSkill}
-                softSkills={softSkills}
-                newSoftSkill={newSoftSkill}
-                setNewSoftSkill={setNewSoftSkill}
-                onAddSoftSkill={handleAddSoftSkill}
-                onRemoveSoftSkill={handleRemoveSoftSkill}
-              />
-            ) : null}
-
-            {activeTab === 'experience' ? (
-              <ExperienceTab
-                isEditing={editingMode?.type === 'experience'}
-                editingId={editingMode?.type === 'experience' ? editingMode.id : undefined}
-                experiences={experiences}
-                expRole={expRole}
-                setExpRole={setExpRole}
-                expCompany={expCompany}
-                setExpCompany={setExpCompany}
-                expPeriod={expPeriod}
-                setExpPeriod={setExpPeriod}
-                expLocation={expLocation}
-                setExpLocation={setExpLocation}
-                expBullets={expBullets}
-                newBulletText={newBulletText}
-                setNewBulletText={setNewBulletText}
-                onCancelEditor={handleCancelEditor}
-                onStartAdd={handleStartAddExperience}
-                onStartEdit={handleStartEditExperience}
-                onRemove={handleRemoveExperience}
-                onAddBullet={handleAddExpBullet}
-                onRemoveBullet={handleRemoveExpBullet}
-              />
-            ) : null}
-
-            {activeTab === 'projects' ? (
-              <ProjectsTab
-                isEditing={editingMode?.type === 'project'}
-                editingId={editingMode?.type === 'project' ? editingMode.id : undefined}
-                projects={projects}
-                projName={projName}
-                setProjName={setProjName}
-                projRole={projRole}
-                setProjRole={setProjRole}
-                projPeriod={projPeriod}
-                setProjPeriod={setProjPeriod}
-                projStack={projStack}
-                newStackTag={newStackTag}
-                setNewStackTag={setNewStackTag}
-                projBullets={projBullets}
-                newProjBulletText={newProjBulletText}
-                setNewProjBulletText={setNewProjBulletText}
-                onCancelEditor={handleCancelEditor}
-                onStartAdd={handleStartAddProject}
-                onStartEdit={handleStartEditProject}
-                onRemove={handleRemoveProject}
-                onAddStack={handleAddProjStack}
-                onRemoveStack={handleRemoveProjStack}
-                onAddBullet={handleAddProjBullet}
-                onRemoveBullet={handleRemoveProjBullet}
-              />
-            ) : null}
-
-            {activeTab === 'education' ? (
-              <EducationTab
-                isEditing={editingMode?.type === 'education'}
-                editingId={editingMode?.type === 'education' ? editingMode.id : undefined}
-                education={education}
-                eduDegree={eduDegree}
-                setEduDegree={setEduDegree}
-                eduSchool={eduSchool}
-                setEduSchool={setEduSchool}
-                eduField={eduField}
-                setEduField={setEduField}
-                eduYear={eduYear}
-                setEduYear={setEduYear}
-                eduGpa={eduGpa}
-                setEduGpa={setEduGpa}
-                eduBullets={eduBullets}
-                newEduBulletText={newEduBulletText}
-                setNewEduBulletText={setNewEduBulletText}
-                onCancelEditor={handleCancelEditor}
-                onStartAdd={handleStartAddEducation}
-                onStartEdit={handleStartEditEducation}
-                onRemove={handleRemoveEducation}
-                onAddBullet={handleAddEduBullet}
-                onRemoveBullet={handleRemoveEduBullet}
-              />
-            ) : null}
-
-            {activeTab === 'organizations' ? (
-              <OrganizationsTab
-                isEditing={editingMode?.type === 'organization'}
-                editingId={editingMode?.type === 'organization' ? editingMode.id : undefined}
-                organizations={organizations}
-                orgName={orgName}
-                setOrgName={setOrgName}
-                orgRole={orgRole}
-                setOrgRole={setOrgRole}
-                orgPeriod={orgPeriod}
-                setOrgPeriod={setOrgPeriod}
-                orgDesc={orgDesc}
-                setOrgDesc={setOrgDesc}
-                orgBullets={orgBullets}
-                newOrgBulletText={newOrgBulletText}
-                setNewOrgBulletText={setNewOrgBulletText}
-                onCancelEditor={handleCancelEditor}
-                onStartAdd={handleStartAddOrganization}
-                onStartEdit={handleStartEditOrganization}
-                onRemove={handleRemoveOrganization}
-                onAddBullet={handleAddOrgBullet}
-                onRemoveBullet={handleRemoveOrgBullet}
-              />
-            ) : null}
-
-            {activeTab === 'certifications' ? (
-              <CertificationsTab
-                isEditing={editingMode?.type === 'certification'}
-                editingId={editingMode?.type === 'certification' ? editingMode.id : undefined}
-                certifications={certifications}
-                certName={certName}
-                setCertName={setCertName}
-                certIssuer={certIssuer}
-                setCertIssuer={setCertIssuer}
-                certDate={certDate}
-                setCertDate={setCertDate}
-                certUrl={certUrl}
-                setCertUrl={setCertUrl}
-                onCancelEditor={handleCancelEditor}
-                onStartAdd={handleStartAddCertification}
-                onStartEdit={handleStartEditCertification}
-                onRemove={handleRemoveCertification}
-              />
-            ) : null}
-          </ScrollView>
-
-          {/* Docked Bottom Footer: Item Editor Actions OR Stepper Controls */}
-          <View
-            style={[
-              styles.sheetFooter,
-              { paddingBottom: Math.max(insets.bottom + 14, 20) },
-            ]}>
-            {editingMode ? (
-              <View style={styles.footerNavRow}>
-                <Pressable
-                  onPress={handleCancelEditor}
-                  style={styles.editorCancelBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Cancel item edit">
-                  <Text style={styles.editorCancelText}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  onPress={handleSaveCurrentEditor}
-                  style={styles.editorSaveBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={getEditorSaveLabel()}>
-                  <Check size={16} color="#FFFFFF" strokeWidth={2.5} />
-                  <Text style={styles.editorSaveText}>{getEditorSaveLabel()}</Text>
-                </Pressable>
               </View>
-            ) : (
-              <>
-                <View style={styles.footerNavRow}>
-                  {currentStepIndex > 0 ? (
-                    <Pressable
-                      onPress={handlePrevStep}
-                      style={styles.backBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Previous Step">
-                      <ChevronLeft size={16} color="#121212" strokeWidth={2.2} />
-                      <Text style={styles.backBtnText}>Back</Text>
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      onPress={onClose}
-                      style={styles.cancelBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel="Cancel">
-                      <Text style={styles.cancelBtnText}>Cancel</Text>
-                    </Pressable>
-                  )}
+              <Text style={styles.stepperProgressLabel}>
+                {currentStep.stepNumber} / {STEPS.length}
+              </Text>
+            </View>
 
-                  <Pressable
-                    onPress={handleNextStep}
-                    disabled={isSaving}
-                    style={styles.nextBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      isLastStep
-                        ? 'Save Dossier Changes'
-                        : `Next: ${nextStep?.fullTitle}`
-                    }>
-                    {isSaving ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <>
-                        <Text style={styles.nextBtnText}>
-                          {isLastStep
-                            ? 'Save Dossier Changes'
-                            : `Next: ${nextStep?.label}`}
-                        </Text>
-                        {isLastStep ? (
-                          <Check size={16} color="#FFFFFF" strokeWidth={2.5} />
-                        ) : (
-                          <ArrowRight size={16} color="#FFFFFF" strokeWidth={2.5} />
-                        )}
-                      </>
-                    )}
-                  </Pressable>
-                </View>
+            {tailoredNotice}
 
-                {!isLastStep && (
-                  <Pressable
-                    onPress={handleSave}
-                    disabled={isSaving}
-                    style={styles.quickSaveBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel="Save all changes and close">
-                    <Text style={styles.quickSaveText}>Save & Exit</Text>
-                  </Pressable>
-                )}
-              </>
-            )}
-          </View>
-        </KeyboardAvoidingView>
+            {formError ? (
+              <View style={styles.formErrorBanner} accessibilityLiveRegion="polite">
+                <Text style={styles.formErrorText}>{formError}</Text>
+              </View>
+            ) : null}
+
+            {formContent}
+            {footerContent}
+          </>
+        )}
+      </KeyboardAvoidingView>
     </AdaptiveModal>
   );
 };

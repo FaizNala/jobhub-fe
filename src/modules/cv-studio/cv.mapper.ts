@@ -183,6 +183,12 @@ export function mapRunCvAuditDtoToPayload(dto: RunCvAuditDto): Record<string, un
   if (dto.vacancyId && dto.vacancyId.trim().length > 0) {
     payload.vacancy_id = toNumericApiId(dto.vacancyId);
   }
+  if (dto.cvDocumentId && dto.cvDocumentId.trim().length > 0) {
+    const cvId = toNumericApiId(dto.cvDocumentId);
+    if (cvId > 0) {
+      payload.cv_document_id = cvId;
+    }
+  }
   if (dto.idempotencyKey && dto.idempotencyKey.trim().length > 0) {
     payload.idempotency_key = dto.idempotencyKey.trim();
   }

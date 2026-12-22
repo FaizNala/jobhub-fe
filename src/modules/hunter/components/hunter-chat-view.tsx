@@ -20,9 +20,9 @@ import { useHunterChat } from '../hunter.hooks';
 import { useHunterLaunchStore } from '../hunter-launch.store';
 import type {
   HunterAttachment,
-  HunterFocusContext,
   HunterMentionOption,
 } from '../hunter.types';
+import { useCvDocuments } from '@/modules/cv-studio';
 import { usePipeline } from '@/modules/pipeline';
 import { Job, JobDetailModal, useJobs } from '@/modules/vacancies';
 import { vacanciesService } from '@/modules/vacancies/vacancies.service';
@@ -59,6 +59,7 @@ export function HunterChatView() {
     deleteSession,
   } = useHunterChat({ deferInitialLoad: Boolean(pendingLaunch) });
 
+  const { documents: cvDocuments } = useCvDocuments();
   const { allItems: pipelineItems } = usePipeline();
   const { jobs } = useJobs('all', { ignoreFilters: true });
 
@@ -251,14 +252,94 @@ export function HunterChatView() {
   };
 
   const handleSelectMention = (option: HunterMentionOption) => {
-    const nextFocus: HunterFocusContext = {
+    const prev = focusContext;
+    const prevHasRole = Boolean(prev?.pipelineItemId || prev?.vacancyId);
+    const prevHasCv = Boolean(prev?.cvDocumentId || prev?.kind === 'cv');
+
+    if (option.kind === 'cv') {
+      if (prevHasRole && prev) {
+        const rolePart =
+          prev.roleLabel ||
+          (prev.kind === 'dual' && prev.label.includes(' · ')
+            ? prev.label.split(' · ').slice(1).join(' · ')
+            : prev.label);
+        void updateActiveSessionFocus({
+          kind: 'dual',
+          cvDocumentId: option.cvDocumentId,
+          cvLabel: option.label,
+          roleLabel: rolePart,
+          pipelineItemId: prev.pipelineItemId,
+          vacancyId: prev.vacancyId,
+          label: `${option.label} · ${rolePart}`,
+        });
+        return;
+      }
+      void updateActiveSessionFocus({
+        kind: 'cv',
+        cvDocumentId: option.cvDocumentId,
+        cvLabel: option.label,
+        label: option.label,
+        subtitle: option.subtitle,
+      });
+      return;
+    }
+
+    if (prevHasCv && prev?.cvDocumentId) {
+      const cvPart = prev.cvLabel || prev.label;
+      void updateActiveSessionFocus({
+        kind: 'dual',
+        cvDocumentId: prev.cvDocumentId,
+        cvLabel: cvPart,
+        roleLabel: option.label,
+        pipelineItemId: option.pipelineItemId,
+        vacancyId: option.vacancyId,
+        label: `${cvPart} · ${option.label}`,
+      });
+      return;
+    }
+
+    void updateActiveSessionFocus({
       kind: option.kind,
       pipelineItemId: option.pipelineItemId,
       vacancyId: option.vacancyId,
+      roleLabel: option.label,
       label: option.label,
       subtitle: option.subtitle,
-    };
-    void updateActiveSessionFocus(nextFocus);
+    });
+  };
+
+  const handleClearCvFocus = () => {
+    if (!focusContext) return;
+    if (focusContext.pipelineItemId || focusContext.vacancyId) {
+      const rolePart =
+        focusContext.roleLabel ||
+        (focusContext.kind === 'dual' && focusContext.label.includes(' · ')
+          ? focusContext.label.split(' · ').slice(1).join(' · ')
+          : focusContext.label);
+      void updateActiveSessionFocus({
+        kind: focusContext.pipelineItemId ? 'pipeline' : 'vacancy',
+        pipelineItemId: focusContext.pipelineItemId,
+        vacancyId: focusContext.vacancyId,
+        roleLabel: rolePart,
+        label: rolePart,
+      });
+      return;
+    }
+    void updateActiveSessionFocus(null);
+  };
+
+  const handleClearRoleFocus = () => {
+    if (!focusContext) return;
+    if (focusContext.cvDocumentId) {
+      void updateActiveSessionFocus({
+        kind: 'cv',
+        cvDocumentId: focusContext.cvDocumentId,
+        cvLabel: focusContext.cvLabel,
+        label: focusContext.cvLabel || 'Selected CV',
+      });
+      return;
+    }
+    void updateActiveSessionFocus(null);
   };
 
   const handleToggleSessionsPane = () => {
@@ -306,6 +387,7 @@ export function HunterChatView() {
               }}
               onDeleteSession={deleteSession}
               title="Sessions"
+              surfaceColor="#F7F9F4"
               topPadding={14}
               bottomPadding={16}
             />
@@ -511,6 +593,9 @@ export function HunterChatView() {
                 onClearFocusContext={() => {
                   void updateActiveSessionFocus(null);
                 }}
+                onClearCvFocus={handleClearCvFocus}
+                onClearRoleFocus={handleClearRoleFocus}
+                cvDocuments={cvDocuments}
                 pipelineItems={pipelineItems}
                 jobs={mergedMentionJobs}
                 onSelectMention={handleSelectMention}
@@ -567,7 +652,7 @@ const styles = StyleSheet.create({
     width: 268,
     flexShrink: 0,
     minHeight: 0,
-    backgroundColor: Colors.light.card,
+    backgroundColor: '#F7F9F4',
     borderRightWidth: 1,
     borderRightColor: Colors.light.border,
   },

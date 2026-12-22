@@ -22,6 +22,15 @@ export interface InterviewStage {
   colorVariant: 'purple' | 'coral' | 'yellow' | 'lime';
 }
 
+export interface VacancyMatchMeta {
+  score: number;
+  matchedCvId?: string;
+  matchedCvTitle?: string;
+  matchedCvRole?: string;
+  isFallback: boolean;
+  matchedSkills?: string[];
+}
+
 export interface Job {
   id: string;
   title: string;
@@ -47,6 +56,7 @@ export interface Job {
   salaryCurrency?: string;
   salaryPeriod?: 'monthly' | 'yearly' | 'hourly';
   applyEmail?: string;
+  matchMeta?: VacancyMatchMeta;
 }
 
 // Request & Query DTOs
@@ -55,8 +65,23 @@ export interface GetJobsQuery {
   search?: string;
   country?: string;
   workplaceType?: WorkplaceType;
+  cvDocumentId?: string;
   limit?: number;
   offset?: number;
+}
+
+export interface DailyDeckCvSummary {
+  id: string;
+  title: string;
+  targetRole: string;
+  isPrimary: boolean;
+  matchedCount: number;
+}
+
+export interface DailyDeckResult {
+  items: Job[];
+  activeCvs: DailyDeckCvSummary[];
+  multiCvEnabled: boolean;
 }
 
 export type CreateJobDto = Omit<Job, 'id'>;
