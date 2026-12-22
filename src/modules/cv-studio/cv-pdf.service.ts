@@ -21,8 +21,15 @@ export function ensureWebPrintStyles(): void {
     style.id = styleId;
     style.innerHTML = `
       @media print {
-        @page { size: A4; margin: 14mm 16mm; }
-        html, body { background: #ffffff !important; color: #000000 !important; margin: 0 !important; padding: 0 !important; }
+        @page { size: A4; margin: 12mm 13mm; }
+        html, body {
+          background: #ffffff !important;
+          color: #000000 !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
         body > * { visibility: hidden !important; }
         #ats-cv-paper, #ats-cv-paper * { visibility: visible !important; }
         #ats-cv-paper {

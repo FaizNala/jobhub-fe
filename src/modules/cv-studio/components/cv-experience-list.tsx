@@ -26,8 +26,8 @@ export const CvExperienceList: React.FC<CvExperienceListProps> = ({ experiences 
       </View>
 
       <View style={styles.list}>
-        {experiences.map(exp => (
-          <View key={exp.id} style={styles.card}>
+        {experiences.map((exp, idx) => (
+          <View key={`${exp.id || 'exp'}-${idx}`} style={styles.card}>
             <View style={styles.cardHeader}>
               <View style={styles.cardTitleBlock}>
                 <Heading style={styles.roleTitle}>{exp.role}</Heading>

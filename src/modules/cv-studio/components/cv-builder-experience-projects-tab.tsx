@@ -187,8 +187,8 @@ export function ExperienceTab({
               </Pressable>
             </View>
           ) : (
-            experiences.map(e => (
-              <View key={e.id} style={styles.cardItem}>
+            experiences.map((e, idx) => (
+              <View key={`${e.id || 'exp'}-${idx}`} style={styles.cardItem}>
                 <View style={styles.cardItemHeadingGroup}>
                   <Heading style={styles.cardItemRole}>{e.role}</Heading>
                   <View style={styles.cardItemMetaRow}>
@@ -441,8 +441,8 @@ export function ProjectsTab({
               </Pressable>
             </View>
           ) : (
-            projects.map(p => (
-              <View key={p.id} style={styles.cardItem}>
+            projects.map((p, idx) => (
+              <View key={`${p.id || 'proj'}-${idx}`} style={styles.cardItem}>
                 <View style={styles.cardItemHeadingGroup}>
                   <Heading style={styles.cardItemRole}>{p.name}</Heading>
                   <View style={styles.cardItemMetaRow}>

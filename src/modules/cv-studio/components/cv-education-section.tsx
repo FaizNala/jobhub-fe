@@ -25,8 +25,8 @@ export const CvEducationSection: React.FC<CvEducationSectionProps> = ({ educatio
       </View>
 
       <View style={styles.list}>
-        {education.map(edu => (
-          <View key={edu.id} style={styles.card}>
+        {education.map((edu, idx) => (
+          <View key={`${edu.id || 'edu'}-${idx}`} style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.titleBlock}>
                 <Heading style={styles.degreeTitle}>{edu.degree}</Heading>

@@ -202,8 +202,8 @@ export function EducationTab({
               </Pressable>
             </View>
           ) : (
-            education.map(ed => (
-              <View key={ed.id} style={styles.cardItem}>
+            education.map((ed, idx) => (
+              <View key={`${ed.id || 'edu'}-${idx}`} style={styles.cardItem}>
                 <View style={styles.cardItemHeadingGroup}>
                   <Heading style={styles.cardItemRole}>
                     {ed.degree} {ed.field ? `in ${ed.field}` : ''}
@@ -435,8 +435,8 @@ export function OrganizationsTab({
               </Pressable>
             </View>
           ) : (
-            organizations.map(o => (
-              <View key={o.id} style={styles.cardItem}>
+            organizations.map((o, idx) => (
+              <View key={`${o.id || 'org'}-${idx}`} style={styles.cardItem}>
                 <View style={styles.cardItemHeadingGroup}>
                   <Heading style={styles.cardItemRole}>{o.role}</Heading>
                   <View style={styles.cardItemMetaRow}>
@@ -620,8 +620,8 @@ export function CertificationsTab({
               </Pressable>
             </View>
           ) : (
-            certifications.map(c => (
-              <View key={c.id} style={styles.cardItem}>
+            certifications.map((c, idx) => (
+              <View key={`${c.id || 'cert'}-${idx}`} style={styles.cardItem}>
                 <View style={styles.cardItemHeadingGroup}>
                   <Heading style={styles.cardItemRole}>{c.name}</Heading>
                   <View style={styles.cardItemMetaRow}>

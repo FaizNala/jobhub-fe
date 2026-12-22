@@ -11,6 +11,7 @@ import {
   mergeProfileWithDocument,
 } from '../cv-templates';
 import { exportResumePdf, shareResumePdf } from '../cv-pdf.service';
+import { CvA4WebPreview } from './cv-a4-web-preview';
 
 export interface CvTemplatePickerProps {
   selectedId: CvTemplateId;
@@ -120,6 +121,9 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
   const [lastDocKey, setLastDocKey] = useState<string>(docKey);
   const [exported, setExported] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [paperWidth, setPaperWidth] = useState<number>(0);
+  const [a4PageCount, setA4PageCount] = useState<number>(1);
+  const useExactA4WebPreview = Platform.OS === 'web' && !isCompactPhone;
 
   if (docKey !== lastDocKey) {
     setLastDocKey(docKey);
@@ -193,7 +197,11 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
     <View style={[styles.container, embedded && styles.containerEmbedded]}>
       {!hideToolbar ? (
         <View style={styles.toolbar}>
-          <Body style={styles.toolbarHint}>A4 ATS Preview</Body>
+          <Body style={styles.toolbarHint}>
+            {useExactA4WebPreview && a4PageCount > 1
+              ? `A4 · ${a4PageCount} pages`
+              : 'A4 · 210 × 297 mm'}
+          </Body>
           <Pressable
             onPress={handleExport}
             style={(state) => [
@@ -252,12 +260,35 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
         </View>
       ) : null}
 
+      {useExactA4WebPreview ? (
+        <CvA4WebPreview
+          profile={profile}
+          document={document}
+          templateId={previewTemplateId}
+          onPageCountChange={setA4PageCount}
+        />
+      ) : (
       <View
         nativeID="ats-cv-paper"
+        onLayout={(e) => {
+          const next = Math.round(e.nativeEvent.layout.width);
+          if (next > 0 && next !== paperWidth) {
+            setPaperWidth(next);
+          }
+        }}
         style={[
           styles.paper,
-          isCompactPhone && styles.paperCompact,
+          isCompactPhone
+            ? styles.paperCompact
+            : spec.compact
+            ? styles.paperA4CompactPadding
+            : styles.paperA4Padding,
           spec.compact && styles.paperDense,
+          paperWidth > 0
+            ? { minHeight: Math.round(paperWidth * (297 / 210)) }
+            : Platform.OS === 'web'
+            ? ({ aspectRatio: '210 / 297' } as any)
+            : null,
         ]}
       >
         <View
@@ -358,18 +389,16 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
             {effectiveProfile.experiences.map((exp, expIdx) => (
               <View key={`${exp.id || 'exp'}-${expIdx}`} style={styles.entryBlock}>
                 <View style={styles.entryHeaderRow}>
-                  <View style={styles.entryTitleColumn}>
-                    <Heading style={styles.entryRole}>{exp.role}</Heading>
-                    <Body style={[styles.entryCompany, { color: spec.accentColor }]}>
-                      {exp.company}
-                    </Body>
-                  </View>
-                  <View style={styles.entryMetaColumn}>
-                    <Body style={styles.entryPeriod}>{exp.period}</Body>
-                    {exp.location ? (
-                      <Body style={styles.entryLocation}>{exp.location}</Body>
-                    ) : null}
-                  </View>
+                  <Heading style={styles.entryRole}>{exp.role}</Heading>
+                  <Body style={styles.entryPeriod}>{exp.period}</Body>
+                </View>
+                <View style={styles.entryHeaderRow}>
+                  <Body style={[styles.entryCompany, { color: spec.accentColor }]}>
+                    {exp.company}
+                  </Body>
+                  {exp.location ? (
+                    <Body style={styles.entryLocation}>{exp.location}</Body>
+                  ) : null}
                 </View>
 
                 <View style={styles.bulletsWrap}>
@@ -535,6 +564,7 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
           </View>
         ) : null}
       </View>
+      )}
     </View>
   );
 };
@@ -663,14 +693,25 @@ const styles = StyleSheet.create({
     ...SurfacePresets.cardStatic,
     borderRadius: Radius.md,
     borderCurve: 'continuous',
-    padding: 24,
+    paddingHorizontal: 32,
+    paddingVertical: 32,
     gap: 15,
   },
+  paperA4Padding: {
+    // Mirrors @page margin (14mm 16mm) on 210mm x 297mm A4 sheet.
+    paddingHorizontal: '7.6%' as any,
+    paddingVertical: '6.6%' as any,
+  },
+  paperA4CompactPadding: {
+    // Mirrors compact @page margin (10mm 12mm) on 210mm x 297mm A4 sheet.
+    paddingHorizontal: '5.7%' as any,
+    paddingVertical: '4.8%' as any,
+  },
   paperCompact: {
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 20,
   },
   paperDense: {
-    padding: 18,
     gap: 11,
   },
   docHeader: {
@@ -734,6 +775,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16.5,
     color: '#2C3028',
+    textAlign: 'justify',
   },
   skillLabel: {
     fontSize: 11.5,
@@ -810,6 +852,7 @@ const styles = StyleSheet.create({
     fontSize: 11.2,
     lineHeight: 16,
     color: '#2C3028',
+    textAlign: 'justify',
   },
   certRow: {
     flexDirection: 'row',

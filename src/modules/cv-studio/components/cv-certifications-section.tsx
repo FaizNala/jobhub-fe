@@ -32,8 +32,8 @@ export const CvCertificationsSection: React.FC<CvCertificationsSectionProps> = (
       </View>
 
       <View style={styles.list}>
-        {certifications.map(cert => (
-          <View key={cert.id} style={styles.card}>
+        {certifications.map((cert, idx) => (
+          <View key={`${cert.id || 'cert'}-${idx}`} style={styles.card}>
             <View style={styles.cardTopRow}>
               <View style={styles.titleBlock}>
                 <Heading style={styles.certName}>{cert.name}</Heading>

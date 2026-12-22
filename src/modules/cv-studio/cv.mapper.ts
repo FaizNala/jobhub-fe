@@ -25,6 +25,25 @@ export type ApiATSMatchResult = Record<string, unknown>;
 
 const VALID_WORK_MODELS = new Set<WorkModelType>(['Remote', 'Hybrid', 'On-Site']);
 
+/** Ensures entry IDs are non-empty and unique even on legacy AI-merged duplicate records. */
+export function dedupeEntryIds<T extends { id?: string }>(items: T[], prefix: string): T[] {
+  const seen = new Set<string>();
+  let seq = 1;
+  return items.map((item) => {
+    const raw = typeof item.id === 'string' ? item.id.trim() : '';
+    if (raw && !seen.has(raw)) {
+      seen.add(raw);
+      return raw === item.id ? item : { ...item, id: raw };
+    }
+    let nextId = '';
+    do {
+      nextId = `${prefix}-${seq++}`;
+    } while (seen.has(nextId));
+    seen.add(nextId);
+    return { ...item, id: nextId };
+  });
+}
+
 export function mapApiProfileToCandidateProfile(raw: ApiCandidateProfile): CandidateProfile {
   const data = camelize<Partial<CandidateProfile>>(raw);
   const workModels = (data.preferences?.workModels ?? []).filter((m): m is WorkModelType =>
@@ -61,18 +80,24 @@ export function mapApiProfileToCandidateProfile(raw: ApiCandidateProfile): Candi
     skills: data.skills ?? [],
     hardSkills: data.hardSkills ?? [],
     softSkills: data.softSkills ?? [],
-    experiences: (data.experiences ?? []).map((item) => ({
-      ...item,
-      highlights: item.highlights ?? [],
-    })),
-    projects: (data.projects ?? []).map((item) => ({
-      ...item,
-      techStack: item.techStack ?? [],
-      highlights: item.highlights ?? [],
-    })),
-    organizations: data.organizations ?? [],
-    education: data.education ?? [],
-    certifications: data.certifications ?? [],
+    experiences: dedupeEntryIds(
+      (data.experiences ?? []).map((item) => ({
+        ...item,
+        highlights: item.highlights ?? [],
+      })),
+      'exp'
+    ),
+    projects: dedupeEntryIds(
+      (data.projects ?? []).map((item) => ({
+        ...item,
+        techStack: item.techStack ?? [],
+        highlights: item.highlights ?? [],
+      })),
+      'proj'
+    ),
+    organizations: dedupeEntryIds(data.organizations ?? [], 'org'),
+    education: dedupeEntryIds(data.education ?? [], 'edu'),
+    certifications: dedupeEntryIds(data.certifications ?? [], 'cert'),
     updatedAt: parseApiTimestamp(raw.updated_at ?? raw.created_at),
   };
 }
