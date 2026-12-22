@@ -220,7 +220,7 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
                 ? 'Upgrade to Pro to export this template'
                 : Platform.OS === 'web'
                 ? 'Print or save CV as PDF'
-                : 'Export CV as PDF'
+                : 'Share CV as PDF'
             }
           >
             {!isTemplateAllowed ? (
@@ -239,7 +239,7 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
                 ? 'Ready'
                 : Platform.OS === 'web'
                 ? 'Print / PDF'
-                : 'Export PDF'}
+                : 'Share PDF'}
             </Label>
           </Pressable>
         </View>

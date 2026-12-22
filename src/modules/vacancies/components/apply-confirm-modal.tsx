@@ -8,12 +8,14 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import { Check, ExternalLink, FileText, X } from 'lucide-react-native';
 import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
 import { Body, Heading, Label } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { extractApiErrorMessage } from '@/services/api/api-client';
 import { useCvDocuments, useTailorCv } from '@/modules/cv-studio/cv-documents.hooks';
+import type { TailorCvOutcome } from '@/modules/cv-studio/cv.types';
 import type { Job } from '../vacancies.types';
 
 export interface ApplyConfirmModalProps {
@@ -66,6 +68,7 @@ function ApplyConfirmModalBody({
   const [selectedCvId, setSelectedCvId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [tailorOutcome, setTailorOutcome] = useState<TailorCvOutcome | null>(null);
 
   const effectiveCvId = selectedCvId || defaultCvId;
 
@@ -76,11 +79,13 @@ function ApplyConfirmModalBody({
 
   const handleTailorInline = async () => {
     setErrorText(null);
+    setTailorOutcome(null);
     try {
       const outcome = await tailorCv.mutateAsync({
         vacancyId: job.id,
         sourceCvId: baseSource?.id,
       });
+      setTailorOutcome(outcome);
       setSelectedCvId(outcome.cvDocument.id);
     } catch (err) {
       setErrorText(extractApiErrorMessage(err, 'Could not tailor CV right now.'));
@@ -197,6 +202,39 @@ function ApplyConfirmModalBody({
             })
           )}
         </ScrollView>
+
+        {tailorOutcome ? (
+          <View style={styles.tailorSummaryBox} accessibilityLiveRegion="polite">
+            <View style={styles.tailorSummaryTop}>
+              <Label style={styles.tailorSummaryTitle}>
+                {tailorOutcome.updated ? 'Tailored CV Refreshed' : 'Tailored CV Ready'}
+              </Label>
+              <Label style={styles.tailorScorePill}>
+                {`ATS ${tailorOutcome.atsBefore.score}% -> ${tailorOutcome.atsAfter.score}%`}
+              </Label>
+            </View>
+            {tailorOutcome.report.suggestedSkillsToConfirm.length > 0 ? (
+              <Body style={styles.tailorSummaryMeta} numberOfLines={2}>
+                {`Missing JD skills to confirm: ${tailorOutcome.report.suggestedSkillsToConfirm.slice(0, 5).join(', ')}`}
+              </Body>
+            ) : null}
+            {!tailorOutcome.report.verified && tailorOutcome.report.unverifiedClaims.length > 0 ? (
+              <Body style={styles.tailorWarnMeta} numberOfLines={2}>
+                {`Review numeric claim(s): ${tailorOutcome.report.unverifiedClaims.slice(0, 4).join(', ')}`}
+              </Body>
+            ) : null}
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push(`/cv?cvId=${encodeURIComponent(tailorOutcome.cvDocument.id)}` as any);
+              }}
+              accessibilityRole="button"
+              style={(state) => [styles.tailorOpenBtn, state.pressed && styles.pressedFade]}
+            >
+              <Label style={styles.tailorOpenBtnText}>Review in CV Studio</Label>
+            </Pressable>
+          </View>
+        ) : null}
 
         {baseSource ? (
           <Pressable
@@ -373,6 +411,60 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#2F4F00',
+  },
+  tailorSummaryBox: {
+    backgroundColor: '#F5FBE7',
+    borderWidth: 1,
+    borderColor: '#B8F23E',
+    borderRadius: Radius.sm,
+    padding: 10,
+    gap: 6,
+  },
+  tailorSummaryTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  tailorSummaryTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#121212',
+  },
+  tailorScorePill: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#2F4F00',
+    backgroundColor: '#EFFCD3',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+  },
+  tailorSummaryMeta: {
+    fontSize: 11.5,
+    color: '#343830',
+    lineHeight: 16,
+  },
+  tailorWarnMeta: {
+    fontSize: 11.5,
+    color: '#92400E',
+    fontWeight: '600',
+    lineHeight: 16,
+  },
+  tailorOpenBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  tailorOpenBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#121212',
   },
   actions: {
     gap: 6,

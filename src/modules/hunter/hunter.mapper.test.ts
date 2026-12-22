@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { ApiRequestError } from '@/services/api/api-utils';
 import {
   buildHunterMentionOptions,
+  extractCvTailoredUpdatesFromSteps,
   extractCvUpdateFromSteps,
   extractMentionQuery,
   extractPipelineUpdatesFromSteps,
@@ -473,5 +474,61 @@ describe('hunter.mapper', () => {
       vacancy_id: 101,
       label: 'Backend Engineer @ KirimPay',
     });
+  });
+
+  it('extracts cv_tailored metadata and cv_updated cvDocumentId from steps', () => {
+    const tailored = extractCvTailoredUpdatesFromSteps([
+      {
+        id: 'step-cv-tailor-5377',
+        label: 'Tailored CV for Talentlytica',
+        status: 'completed',
+        timestamp: 1700000000,
+        meta: {
+          type: 'cv_tailored',
+          cv_document_id: 42,
+          vacancy_id: 5377,
+          vacancy_title: 'Lead Project Associate',
+          company: 'Talentlytica',
+          ats_before: 42,
+          ats_after: 78,
+          verified: false,
+          updated_existing: true,
+          suggested_skills_to_confirm: ['Scrum', 'Jira'],
+          unverified_claims: ['45%'],
+        },
+      },
+    ]);
+
+    expect(tailored).toEqual([
+      {
+        type: 'cv_tailored',
+        cvDocumentId: '42',
+        vacancyId: '5377',
+        title: 'Lead Project Associate',
+        company: 'Talentlytica',
+        atsBefore: 42,
+        atsAfter: 78,
+        verified: false,
+        updatedExisting: true,
+        suggestedSkillsToConfirm: ['Scrum', 'Jira'],
+        unverifiedClaims: ['45%'],
+      },
+    ]);
+
+    const updated = extractCvUpdateFromSteps([
+      {
+        id: 'step-cv-doc-update-42',
+        label: 'Updated Project Lead',
+        status: 'completed',
+        timestamp: 1700000000,
+        meta: {
+          type: 'cv_updated',
+          cv_document_id: 42,
+          mode: 'merge',
+          summary_items: ['Updated Headline'],
+        },
+      },
+    ]);
+    expect(updated?.cvDocumentId).toBe('42');
   });
 });

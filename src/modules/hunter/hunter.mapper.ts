@@ -12,6 +12,7 @@ import type { CvDocument } from '@/modules/cv-studio/cv.types';
 import type { PipelineEmailDraft, PipelineItem } from '@/modules/pipeline/pipeline.types';
 import type { Job } from '@/modules/vacancies/vacancies.types';
 import type {
+  HunterCvTailoredMeta,
   HunterCvUpdateMeta,
   HunterExecutionOutcome,
   HunterFocusContext,
@@ -176,9 +177,15 @@ export function extractCvUpdateFromSteps(steps?: HunterStatusStep[]): HunterCvUp
           : undefined;
     const headline = typeof meta.headline === 'string' ? meta.headline : undefined;
     const mode = meta.mode === 'replace' ? 'replace' : 'merge';
+    const rawDocId = meta.cv_document_id ?? meta.cvDocumentId;
+    const cvDocumentId =
+      rawDocId !== undefined && rawDocId !== null && Number(rawDocId) > 0
+        ? String(rawDocId)
+        : undefined;
 
     return {
       type: 'cv_updated',
+      ...(cvDocumentId ? { cvDocumentId } : {}),
       mode,
       fullName,
       headline,
@@ -186,6 +193,76 @@ export function extractCvUpdateFromSteps(steps?: HunterStatusStep[]): HunterCvUp
     };
   }
   return null;
+}
+
+export function extractCvTailoredUpdatesFromSteps(
+  steps?: HunterStatusStep[]
+): HunterCvTailoredMeta[] {
+  if (!steps || steps.length === 0) return [];
+  const results: HunterCvTailoredMeta[] = [];
+
+  for (const step of steps) {
+    const meta = step?.meta;
+    if (!meta || meta.type !== 'cv_tailored') continue;
+
+    const rawDocId = meta.cv_document_id ?? meta.cvDocumentId;
+    const cvDocumentId =
+      rawDocId !== undefined && rawDocId !== null && Number(rawDocId) > 0
+        ? String(rawDocId)
+        : '';
+    if (!cvDocumentId) continue;
+
+    const rawVacId = meta.vacancy_id ?? meta.vacancyId;
+    const vacancyId =
+      rawVacId !== undefined && rawVacId !== null && Number(rawVacId) > 0
+        ? String(rawVacId)
+        : '';
+    const title =
+      typeof meta.vacancy_title === 'string'
+        ? meta.vacancy_title
+        : typeof meta.title === 'string'
+          ? meta.title
+          : undefined;
+    const company = typeof meta.company === 'string' ? meta.company : undefined;
+    const atsBeforeRaw = meta.ats_before ?? meta.atsBefore;
+    const atsAfterRaw = meta.ats_after ?? meta.atsAfter;
+    const atsBefore =
+      typeof atsBeforeRaw === 'number' && Number.isFinite(atsBeforeRaw) ? atsBeforeRaw : undefined;
+    const atsAfter =
+      typeof atsAfterRaw === 'number' && Number.isFinite(atsAfterRaw) ? atsAfterRaw : undefined;
+    const rawSuggested = Array.isArray(meta.suggested_skills_to_confirm)
+      ? meta.suggested_skills_to_confirm
+      : Array.isArray(meta.suggestedSkillsToConfirm)
+        ? meta.suggestedSkillsToConfirm
+        : [];
+    const suggestedSkillsToConfirm = rawSuggested.filter(
+      (item): item is string => typeof item === 'string' && item.trim().length > 0
+    );
+    const rawUnverified = Array.isArray(meta.unverified_claims)
+      ? meta.unverified_claims
+      : Array.isArray(meta.unverifiedClaims)
+        ? meta.unverifiedClaims
+        : [];
+    const unverifiedClaims = rawUnverified.filter(
+      (item): item is string => typeof item === 'string' && item.trim().length > 0
+    );
+
+    results.push({
+      type: 'cv_tailored',
+      cvDocumentId,
+      vacancyId,
+      title,
+      company,
+      atsBefore,
+      atsAfter,
+      verified: meta.verified !== false,
+      updatedExisting: Boolean(meta.updated_existing ?? meta.updatedExisting),
+      suggestedSkillsToConfirm,
+      unverifiedClaims,
+    });
+  }
+
+  return results;
 }
 
 export function isPreferencesOnlyCvUpdate(meta: HunterCvUpdateMeta): boolean {

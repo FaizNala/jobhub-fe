@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { ArrowUpRight, Bot, Briefcase, Check, CheckCircle2, Copy, ExternalLink, FileText } from 'lucide-react-native';
 import {
+  extractCvTailoredUpdatesFromSteps,
   extractCvUpdateFromSteps,
   extractPipelineUpdatesFromSteps,
   isPreferencesOnlyCvUpdate,
@@ -40,6 +41,7 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
   const isUser = message.role === 'user';
   const { isTabletUp, isDesktop } = useResponsive();
   const cvUpdate = !isUser ? extractCvUpdateFromSteps(message.steps) : null;
+  const cvTailoredUpdates = !isUser ? extractCvTailoredUpdatesFromSteps(message.steps) : [];
   const isPrefsOnlyUpdate = cvUpdate ? isPreferencesOnlyCvUpdate(cvUpdate) : false;
   const pipelineUpdates = !isUser ? extractPipelineUpdatesFromSteps(message.steps) : [];
   const [copiedDraftKey, setCopiedDraftKey] = useState<string | null>(null);
@@ -228,7 +230,14 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
             <Pressable
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
-                router.push((isPrefsOnlyUpdate ? '/profile' : '/cv') as any);
+                if (isPrefsOnlyUpdate) {
+                  router.push('/profile' as any);
+                  return;
+                }
+                const target = cvUpdate.cvDocumentId
+                  ? `/cv?cvId=${encodeURIComponent(cvUpdate.cvDocumentId)}`
+                  : '/cv';
+                router.push(target as any);
               }}
               style={(state) => [
                 styles.cvStudioLinkBtn,
@@ -244,6 +253,69 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
             </Pressable>
           </View>
         ) : null}
+
+        {/* Tailored CV Cards */}
+        {cvTailoredUpdates.map((tailored, idx) => {
+          const cardKey = `tailored-${tailored.cvDocumentId}-${idx}`;
+          const subtitle = [tailored.title, tailored.company].filter(Boolean).join(' · ');
+          const hasAtsDelta =
+            typeof tailored.atsBefore === 'number' && typeof tailored.atsAfter === 'number';
+          return (
+            <View key={cardKey} style={styles.cvUpdateCard}>
+              <View style={styles.cvUpdateTopRow}>
+                <View style={styles.cvUpdateTitleRow}>
+                  <View style={styles.cvUpdateBadge}>
+                    <FileText size={14} color="#2F4F00" />
+                  </View>
+                  <Body style={styles.cvUpdateTitle}>
+                    {tailored.updatedExisting ? 'Tailored CV Refreshed' : 'Tailored CV Created'}
+                  </Body>
+                </View>
+                {hasAtsDelta ? (
+                  <Label style={styles.cvUpdateModePill}>
+                    {`ATS ${tailored.atsBefore}% -> ${tailored.atsAfter}%`}
+                  </Label>
+                ) : (
+                  <Label style={styles.cvUpdateModePill}>TAILORED</Label>
+                )}
+              </View>
+
+              {subtitle ? (
+                <Body style={styles.trackerRoleSubtitle} numberOfLines={2}>
+                  {subtitle}
+                </Body>
+              ) : null}
+
+              {tailored.suggestedSkillsToConfirm.length > 0 ? (
+                <Body style={styles.draftMiniBody} numberOfLines={2}>
+                  {`Suggested to confirm: ${tailored.suggestedSkillsToConfirm.slice(0, 5).join(', ')}`}
+                </Body>
+              ) : null}
+
+              {!tailored.verified && tailored.unverifiedClaims.length > 0 ? (
+                <Body style={styles.tailorWarnText} numberOfLines={2}>
+                  {`Review numeric claim(s): ${tailored.unverifiedClaims.slice(0, 4).join(', ')}`}
+                </Body>
+              ) : null}
+
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  router.push(`/cv?cvId=${encodeURIComponent(tailored.cvDocumentId)}` as any);
+                }}
+                style={(state) => [
+                  styles.cvStudioLinkBtn,
+                  state.pressed && styles.promptPillPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Open Tailored CV"
+              >
+                <Label style={styles.cvStudioLinkText}>Open Tailored CV</Label>
+                <ArrowUpRight size={14} color="#121212" />
+              </Pressable>
+            </View>
+          );
+        })}
 
         {/* Tracker / Pipeline Update Cards */}
         {pipelineUpdates.map((upd, idx) => {
@@ -692,6 +764,12 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
     color: '#5A5D54',
+  },
+  tailorWarnText: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    color: '#92400E',
+    fontWeight: '600',
   },
   draftMiniActions: {
     flexDirection: 'row',

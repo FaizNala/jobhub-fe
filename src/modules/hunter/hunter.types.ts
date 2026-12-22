@@ -40,10 +40,25 @@ export interface HunterAttachment {
 
 export interface HunterCvUpdateMeta {
   type: 'cv_updated';
+  cvDocumentId?: string;
   mode: 'merge' | 'replace';
   fullName?: string;
   headline?: string;
   summaryItems: string[];
+}
+
+export interface HunterCvTailoredMeta {
+  type: 'cv_tailored';
+  cvDocumentId: string;
+  vacancyId: string;
+  title?: string;
+  company?: string;
+  atsBefore?: number;
+  atsAfter?: number;
+  verified: boolean;
+  updatedExisting: boolean;
+  suggestedSkillsToConfirm: string[];
+  unverifiedClaims: string[];
 }
 
 export interface HunterPipelineUpdateMeta {

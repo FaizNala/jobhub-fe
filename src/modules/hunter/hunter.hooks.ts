@@ -4,6 +4,7 @@ import { ApiRequestError, isAbortError } from '@/services/api/api-client';
 import { queryClient, queryKeys } from '@/services/api/query-client';
 import { useAuthStore } from '@/modules/auth/auth.store';
 import {
+  extractCvTailoredUpdatesFromSteps,
   extractCvUpdateFromSteps,
   extractPipelineUpdatesFromSteps,
   formatHunterErrorMessage,
@@ -310,7 +311,9 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
           }));
         }
         const hasCvUpdate =
-          outcome.mutated?.includes('cv') || Boolean(extractCvUpdateFromSteps(outcome.message.steps));
+          outcome.mutated?.includes('cv') ||
+          Boolean(extractCvUpdateFromSteps(outcome.message.steps)) ||
+          extractCvTailoredUpdatesFromSteps(outcome.message.steps).length > 0;
         const hasPipelineUpdate =
           outcome.mutated?.includes('pipeline') ||
           extractPipelineUpdatesFromSteps(outcome.message.steps).length > 0;
