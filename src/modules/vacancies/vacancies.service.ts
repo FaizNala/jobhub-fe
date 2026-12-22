@@ -2,7 +2,7 @@ import { apiClient } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
 import { ApiVacancy, mapApiVacancyToJob, mapJobDtoToApiPayload } from './vacancies.mapper';
-import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto } from './vacancies.types';
+import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto, DailyDeckResult } from './vacancies.types';
 
 export const vacanciesService = {
   /**
@@ -43,6 +43,7 @@ export const vacanciesService = {
       params: {
         category: params?.category,
         search: params?.search,
+        cv_document_id: params?.cvDocumentId,
         limit: params?.limit,
         offset: params?.offset,
       },
@@ -50,6 +51,54 @@ export const vacanciesService = {
     return {
       ...response,
       data: Array.isArray(response.data) ? response.data.map(mapApiVacancyToJob) : [],
+    };
+  },
+
+  getDailyDeck: async (
+    params?: { limit?: number; cvDocumentId?: string; includeTracked?: boolean },
+    signal?: AbortSignal
+  ): Promise<ApiResponse<DailyDeckResult>> => {
+    if (apiClient.getMockMode()) {
+      await new Promise((r) => setTimeout(r, 60));
+      return {
+        success: true,
+        status: 200,
+        data: {
+          items: [...MOCK_JOBS],
+          activeCvs: [],
+          multiCvEnabled: false,
+        },
+      };
+    }
+
+    const response = await apiClient.get<Record<string, unknown>>('/api/v1/vacancies/daily-deck', {
+      signal,
+      params: {
+        limit: params?.limit ?? 20,
+        cv_document_id: params?.cvDocumentId,
+        include_tracked: params?.includeTracked,
+      },
+    });
+    const raw = response.data ?? {};
+    const items = Array.isArray(raw.items)
+      ? raw.items.map((item) => mapApiVacancyToJob(item as ApiVacancy))
+      : [];
+    const activeCvs = Array.isArray(raw.active_cvs)
+      ? raw.active_cvs.map((c: any) => ({
+          id: String(c?.id ?? ''),
+          title: String(c?.title ?? ''),
+          targetRole: String(c?.target_role ?? ''),
+          isPrimary: Boolean(c?.is_primary),
+          matchedCount: Number(c?.matched_count ?? 0),
+        }))
+      : [];
+    return {
+      ...response,
+      data: {
+        items,
+        activeCvs,
+        multiCvEnabled: Boolean(raw.multi_cv_enabled),
+      },
     };
   },
 

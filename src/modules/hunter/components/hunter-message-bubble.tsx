@@ -59,7 +59,7 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
 
   const parsedUserContent = isUser
     ? parseUserMessageDisplay(message.content, message)
-    : { attachedPdfName: null, focusedRoleLabel: null, bodyText: message.content };
+    : { attachedPdfName: null, focusedRoleLabel: null, focusedCvLabel: null, bodyText: message.content };
   const hasBodyText = parsedUserContent.bodyText.trim().length > 0;
   const showTicker =
     !isUser &&
@@ -121,6 +121,15 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
                 <FileText size={13} color="#B8F23E" />
                 <Label style={styles.userAttachmentName} numberOfLines={1}>
                   {parsedUserContent.attachedPdfName}
+                </Label>
+              </View>
+            ) : null}
+
+            {isUser && parsedUserContent.focusedCvLabel ? (
+              <View style={styles.userAttachmentPill}>
+                <FileText size={13} color="#B8F23E" />
+                <Label style={styles.userAttachmentName} numberOfLines={1}>
+                  {parsedUserContent.focusedCvLabel}
                 </Label>
               </View>
             ) : null}

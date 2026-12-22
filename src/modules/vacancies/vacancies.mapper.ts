@@ -70,6 +70,35 @@ export function mapApiVacancyToJob(raw: ApiVacancy): Job {
       ? (data.salaryPeriod as 'monthly' | 'yearly' | 'hourly')
       : undefined,
     applyEmail: typeof data.applyEmail === 'string' && data.applyEmail.trim() ? data.applyEmail.trim() : undefined,
+    matchMeta: mapVacancyMatchMeta(raw.match_meta ?? (data as any).matchMeta),
+  };
+}
+
+function mapVacancyMatchMeta(raw: unknown): Job['matchMeta'] {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const score = typeof r.score === 'number' && Number.isFinite(r.score) ? r.score : 0;
+  const matchedCvIdRaw = r.matched_cv_id ?? r.matchedCvId;
+  return {
+    score: Math.max(0, Math.min(100, Math.round(score))),
+    matchedCvId:
+      matchedCvIdRaw !== undefined && matchedCvIdRaw !== null
+        ? String(matchedCvIdRaw)
+        : undefined,
+    matchedCvTitle:
+      typeof (r.matched_cv_title ?? r.matchedCvTitle) === 'string'
+        ? String(r.matched_cv_title ?? r.matchedCvTitle)
+        : undefined,
+    matchedCvRole:
+      typeof (r.matched_cv_role ?? r.matchedCvRole) === 'string'
+        ? String(r.matched_cv_role ?? r.matchedCvRole)
+        : undefined,
+    isFallback: Boolean(r.is_fallback ?? r.isFallback),
+    matchedSkills: Array.isArray(r.matched_skills ?? r.matchedSkills)
+      ? ((r.matched_skills ?? r.matchedSkills) as unknown[]).filter(
+          (s): s is string => typeof s === 'string'
+        )
+      : undefined,
   };
 }
 

@@ -23,6 +23,9 @@ export interface PipelineItem {
   notes: string[];
   emailDraft?: PipelineEmailDraft;
   atsScore?: number; // 0 - 100
+  cvDocumentId?: string;
+  appliedCvSnapshotId?: string;
+  appliedAtsScore?: number;
   updatedAt: number;
 }
 
@@ -89,11 +92,13 @@ export interface GetPipelineQuery {
 export interface CreatePipelineItemDto {
   job: Job;
   stage?: PipelineStage;
+  cvDocumentId?: string;
   notes?: string[];
 }
 
 export interface UpdatePipelineStageDto {
   stage: PipelineStage;
+  cv_document_id?: number;
 }
 
 export interface AddPipelineNoteDto {

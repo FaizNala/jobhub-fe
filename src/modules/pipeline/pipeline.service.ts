@@ -1,4 +1,5 @@
 import { apiClient } from '@/services/api/api-client';
+import { toNumericApiId } from '@/services/api/api-utils';
 import { ApiResponse } from '@/services/api/api.types';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
 import {
@@ -129,7 +130,11 @@ export const pipelineService = {
   /**
    * Update the stage of an application in Kanban
    */
-  updateStage: async (id: string, stage: PipelineStage): Promise<ApiResponse<PipelineItem>> => {
+  updateStage: async (
+    id: string,
+    stage: PipelineStage,
+    cvDocumentId?: string
+  ): Promise<ApiResponse<PipelineItem>> => {
     if (apiClient.getMockMode()) {
       await new Promise(r => setTimeout(r, 50));
       const idx = MOCK_PIPELINE_ITEMS.findIndex(i => i.id === id);
@@ -149,15 +154,20 @@ export const pipelineService = {
         ...current,
         stage,
         appliedDate: nextAppliedDate,
+        cvDocumentId: cvDocumentId ?? current.cvDocumentId,
         updatedAt: Date.now(),
       };
       MOCK_PIPELINE_ITEMS[idx] = updated;
       return { success: true, status: 200, data: updated };
     }
 
+    const payload: UpdatePipelineStageDto = { stage };
+    if (cvDocumentId) {
+      payload.cv_document_id = toNumericApiId(cvDocumentId);
+    }
     const response = await apiClient.put<ApiPipelineItem, UpdatePipelineStageDto>(
       `/api/v1/pipeline/${id}/stage`,
-      { stage }
+      payload
     );
     return {
       ...response,

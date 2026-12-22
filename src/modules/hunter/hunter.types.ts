@@ -9,9 +9,12 @@ export type StepStatus = 'pending' | 'running' | 'completed' | 'failed';
 export type HunterMutatedDomain = 'cv' | 'pipeline';
 
 export interface HunterFocusContext {
-  kind?: 'pipeline' | 'vacancy' | 'cv';
+  kind?: 'pipeline' | 'vacancy' | 'cv' | 'dual';
   pipelineItemId?: string;
   vacancyId?: string;
+  cvDocumentId?: string;
+  cvLabel?: string;
+  roleLabel?: string;
   label: string;
   subtitle?: string;
 }
@@ -24,6 +27,7 @@ export interface HunterMentionOption {
   badge?: string;
   pipelineItemId?: string;
   vacancyId?: string;
+  cvDocumentId?: string;
 }
 
 export interface HunterAttachment {
@@ -91,6 +95,7 @@ export interface SendPromptDto {
   idempotencyKey?: string;
   pipelineItemId?: string;
   vacancyId?: string;
+  cvDocumentId?: string;
   file?: HunterAttachment;
   filters?: {
     location?: string;

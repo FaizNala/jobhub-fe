@@ -44,6 +44,8 @@ import type { CvAudit, CvHealthMetrics } from '../cv.types';
 export interface HunterAuditModalProps {
   visible: boolean;
   metrics: CvHealthMetrics | null;
+  cvDocumentId?: string;
+  cvLabel?: string;
   onClose: () => void;
 }
 
@@ -114,6 +116,8 @@ function formatShortDate(timestampMs: number): string {
 export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
   visible,
   metrics,
+  cvDocumentId,
+  cvLabel,
   onClose,
 }) => {
   const insets = useSafeAreaInsets();
@@ -183,7 +187,10 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
     if (isRunning || !isAiConfigured) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     try {
-      const outcome = await runAudit(selectedVacancyId);
+      const outcome = await runAudit({
+        vacancyId: selectedVacancyId,
+        cvDocumentId,
+      });
       setSelectedAuditId(outcome.audit.id);
     } catch {
       // Handled via runError / isInsufficientCredits banner above footer
@@ -193,13 +200,19 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
   const handleLaunchHunterChat = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     const targetVacancyId = activeAudit?.vacancyId ?? selectedVacancyId;
-    const contextLabel = targetVacancyId
-      ? `CV Audit: ${findJobLabel(targetVacancyId)}`
-      : 'CV Studio Profile';
+    const roleLabel = targetVacancyId ? findJobLabel(targetVacancyId) : undefined;
+    const resolvedCvLabel = cvLabel?.trim() || 'CV Studio Profile';
+    const contextLabel =
+      roleLabel && cvDocumentId
+        ? `${resolvedCvLabel} · ${roleLabel}`
+        : roleLabel
+          ? `CV Audit: ${roleLabel}`
+          : resolvedCvLabel;
     useHunterLaunchStore.getState().queueLaunch({
       title: contextLabel,
       focus: {
-        kind: 'cv',
+        kind: roleLabel && cvDocumentId ? 'dual' : 'cv',
+        ...(cvDocumentId ? { cvDocumentId, cvLabel: resolvedCvLabel } : {}),
         ...(targetVacancyId ? { vacancyId: targetVacancyId } : {}),
         label: contextLabel,
       },

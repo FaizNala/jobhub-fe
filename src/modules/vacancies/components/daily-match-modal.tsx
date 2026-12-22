@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
@@ -19,9 +21,10 @@ import { StatusBar } from 'expo-status-bar';
 import { CheckCircle2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { Colors, Radius } from '@/constants/theme';
-import { Text } from '@/components/atoms/typography';
+import { Label, Text } from '@/components/atoms/typography';
 import { useResponsive } from '@/hooks/use-responsive';
-import { Job } from '../vacancies.types';
+import { DailyDeckCvSummary, Job } from '../vacancies.types';
+import { useDailyMatchDeck } from '../vacancies.hooks';
 import { useVacanciesStore } from '../vacancies.store';
 import { usePipeline } from '@/modules/pipeline';
 import { MatchDeckCard } from './match-deck-card';
@@ -39,6 +42,7 @@ interface DailyMatchModalProps {
   onClose: () => void;
   jobs: Job[];
   matchScores?: Record<string, number>;
+  activeCvs?: DailyDeckCvSummary[];
 }
 
 const SWIPE_THRESHOLD = 96;
@@ -48,15 +52,19 @@ export function DailyMatchModal({
   onClose,
   jobs,
   matchScores = {},
+  activeCvs = [],
 }: DailyMatchModalProps) {
   const reducedMotion = useReducedMotion();
   const { isDesktop } = useResponsive();
   const isDesktopFrame = isDesktop && process.env.EXPO_OS === 'web';
 
+  const [selectedCvId, setSelectedCvId] = useState<string | undefined>(undefined);
   const [deckJobs, setDeckJobs] = useState<Job[]>(jobs);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [history, setHistory] = useState<{ id: string; action: 'pass' | 'track' }[]>([]);
   const wasVisibleRef = useRef(false);
+  const syncedKeyRef = useRef('');
+  const passedJobIds = useVacanciesStore(s => s.passedJobIds);
   const markJobPassed = useVacanciesStore(s => s.markJobPassed);
   const unmarkJobPassed = useVacanciesStore(s => s.unmarkJobPassed);
   const clearPassedJobs = useVacanciesStore(s => s.clearPassedJobs);
@@ -66,6 +74,7 @@ export function DailyMatchModal({
     remove: removePipelineItem,
     getAll: fetchPipelineItems,
   } = usePipeline();
+  const filteredDeck = useDailyMatchDeck(selectedCvId, visible && Boolean(selectedCvId));
   const trackedCount = pipelineItems.length;
   const [activeJobDetail, setActiveJobDetail] = useState<Job | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
@@ -78,6 +87,8 @@ export function DailyMatchModal({
   // Snapshot incoming jobs when opening so tracking/passing doesn't shift indices mid-session.
   useEffect(() => {
     if (visible && !wasVisibleRef.current) {
+      setSelectedCvId(undefined);
+      syncedKeyRef.current = '';
       setDeckJobs(jobs);
       setCurrentIndex(0);
       setHistory([]);
@@ -85,6 +96,49 @@ export function DailyMatchModal({
     }
     wasVisibleRef.current = visible;
   }, [jobs, visible]);
+
+  // Sync filtered deck only after the CV-specific query settles.
+  useEffect(() => {
+    if (!visible) return;
+    if (!selectedCvId) {
+      if (syncedKeyRef.current !== 'all') {
+        syncedKeyRef.current = 'all';
+        setDeckJobs(jobs);
+        setCurrentIndex(0);
+        setHistory([]);
+        setIsAnimatingExit(false);
+      }
+      return;
+    }
+    if (filteredDeck.isLoading || filteredDeck.isFetching || filteredDeck.dataUpdatedAt <= 0) {
+      return;
+    }
+    const nextKey = `${selectedCvId}:${filteredDeck.dataUpdatedAt}`;
+    if (syncedKeyRef.current === nextKey) return;
+    syncedKeyRef.current = nextKey;
+    const trackedIds = new Set(pipelineItems.map(item => item.job.id));
+    const passedIds = new Set(passedJobIds);
+    const nextJobs = filteredDeck.items.filter(
+      j => !trackedIds.has(j.id) && !passedIds.has(j.id),
+    );
+    setDeckJobs(nextJobs);
+    setCurrentIndex(0);
+    setHistory([]);
+    setIsAnimatingExit(false);
+  }, [
+    filteredDeck.dataUpdatedAt,
+    filteredDeck.isFetching,
+    filteredDeck.isLoading,
+    filteredDeck.items,
+    jobs,
+    passedJobIds,
+    pipelineItems,
+    selectedCvId,
+    visible,
+  ]);
+
+  const isFilteringDeck =
+    Boolean(selectedCvId) && (filteredDeck.isLoading || filteredDeck.isFetching);
 
   const currentJob = deckJobs[currentIndex];
   const nextJob = deckJobs[currentIndex + 1];
@@ -185,11 +239,16 @@ export function DailyMatchModal({
 
   const handleResetDeck = useCallback(() => {
     clearPassedJobs();
-    setDeckJobs(jobs);
+    if (selectedCvId) {
+      syncedKeyRef.current = '';
+      void filteredDeck.refresh();
+    } else {
+      setDeckJobs(jobs);
+    }
     setCurrentIndex(0);
     setHistory([]);
     setIsAnimatingExit(false);
-  }, [clearPassedJobs, jobs]);
+  }, [clearPassedJobs, filteredDeck, jobs, selectedCvId]);
 
   const handleClose = useCallback(() => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -260,8 +319,18 @@ export function DailyMatchModal({
     };
   });
 
-  const currentScore = currentJob ? matchScores[currentJob.id] : undefined;
-  const nextScore = nextJob ? matchScores[nextJob.id] : undefined;
+  const effectiveMatchScores = useMemo(() => {
+    const merged: Record<string, number> = { ...matchScores };
+    for (const j of deckJobs) {
+      if (typeof j.matchMeta?.score === 'number' && j.matchMeta.score > 0) {
+        merged[j.id] = j.matchMeta.score;
+      }
+    }
+    return merged;
+  }, [deckJobs, matchScores]);
+
+  const currentScore = currentJob ? effectiveMatchScores[currentJob.id] : undefined;
+  const nextScore = nextJob ? effectiveMatchScores[nextJob.id] : undefined;
 
   return (
     <Modal
@@ -316,6 +385,61 @@ export function DailyMatchModal({
                 <X size={18} color="#121212" strokeWidth={2.4} />
               </Pressable>
             </View>
+            {activeCvs.length > 1 ? (
+              <View style={styles.cvFilterWrap}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.cvFilterRow}>
+                  <Pressable
+                    onPress={() => {
+                      syncedKeyRef.current = '';
+                      setSelectedCvId(undefined);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: !selectedCvId }}
+                    style={state => [
+                      styles.cvPill,
+                      !selectedCvId && styles.cvPillActive,
+                      state.pressed && styles.pressedFade,
+                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                        ? styles.webFocusRing
+                        : null,
+                    ]}>
+                    <Label style={[styles.cvPillText, !selectedCvId && styles.cvPillTextActive]}>
+                      All CVs
+                    </Label>
+                  </Pressable>
+                  {activeCvs.map(cv => {
+                    const active = selectedCvId === cv.id;
+                    return (
+                      <Pressable
+                        key={cv.id}
+                        onPress={() => {
+                          syncedKeyRef.current = '';
+                          setSelectedCvId(active ? undefined : cv.id);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        style={state => [
+                          styles.cvPill,
+                          active && styles.cvPillActive,
+                          state.pressed && styles.pressedFade,
+                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                            ? styles.webFocusRing
+                            : null,
+                        ]}>
+                        <Label
+                          numberOfLines={1}
+                          style={[styles.cvPillText, active && styles.cvPillTextActive]}>
+                          {cv.title || cv.targetRole || 'Role CV'}
+                        </Label>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
           </View>
 
           {/* Toast Alert */}
@@ -329,7 +453,28 @@ export function DailyMatchModal({
           {/* Stacked Deck Stage or Session Recap Card */}
           <View style={styles.deckContent}>
             <View style={styles.deckStage}>
-              {currentJob ? (
+              {isFilteringDeck ? (
+                <View style={styles.filteringStateBox} accessibilityLiveRegion="polite">
+                  <ActivityIndicator size="small" color="#121212" />
+                  <Text style={styles.filteringStateText}>Filtering matches for selected CV...</Text>
+                </View>
+              ) : selectedCvId && deckJobs.length === 0 ? (
+                <View style={styles.filteringStateBox} accessibilityLiveRegion="polite">
+                  <Text style={styles.filteringStateTitle}>No unreviewed openings for this CV</Text>
+                  <Text style={styles.filteringStateText}>
+                    Try viewing all CVs or adjust this Role CV target role in CV Studio.
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      syncedKeyRef.current = '';
+                      setSelectedCvId(undefined);
+                    }}
+                    accessibilityRole="button"
+                    style={styles.showAllCvsBtn}>
+                    <Label style={styles.showAllCvsBtnText}>Show All CVs</Label>
+                  </Pressable>
+                </View>
+              ) : currentJob ? (
                 <>
                   {nextJob ? (
                     <Animated.View
@@ -341,6 +486,7 @@ export function DailyMatchModal({
                       <MatchDeckCard
                         job={nextJob}
                         score={nextScore}
+                        isDesktopWeb={isDesktopFrame}
                         onPressDetails={() => {}}
                       />
                     </Animated.View>
@@ -357,6 +503,7 @@ export function DailyMatchModal({
                     <MatchDeckCard
                       job={currentJob}
                       score={currentScore}
+                      isDesktopWeb={isDesktopFrame}
                       onPressDetails={j => setActiveJobDetail(j)}
                     />
                   </SwipeableDeckCard>
@@ -434,8 +581,8 @@ const styles = StyleSheet.create({
   },
   desktopFrame: {
     width: '100%',
-    maxWidth: 720,
-    maxHeight: '92%',
+    maxWidth: 600,
+    maxHeight: 740,
     borderRadius: Radius.xl,
     borderCurve: 'continuous',
     borderWidth: 1,
@@ -492,6 +639,76 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
     letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],
+  },
+  cvFilterWrap: {
+    width: '100%',
+    maxWidth: 440,
+    paddingTop: 8,
+  },
+  cvFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  filteringStateBox: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    borderRadius: Radius.lg,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    gap: 10,
+  },
+  filteringStateTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#121212',
+    textAlign: 'center',
+  },
+  filteringStateText: {
+    fontSize: 12.5,
+    color: '#5A5D54',
+    textAlign: 'center',
+  },
+  showAllCvsBtn: {
+    minHeight: 40,
+    paddingHorizontal: 16,
+    borderRadius: Radius.full,
+    backgroundColor: '#121212',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  showAllCvsBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  cvPill: {
+    minHeight: 36,
+    paddingHorizontal: 13,
+    borderRadius: Radius.full,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  cvPillActive: {
+    backgroundColor: '#121212',
+    borderColor: '#121212',
+  },
+  cvPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#5A5D54',
+  },
+  cvPillTextActive: {
+    color: '#FFFFFF',
   },
   closeBtn: {
     width: 44,

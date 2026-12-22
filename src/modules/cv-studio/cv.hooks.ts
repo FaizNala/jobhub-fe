@@ -33,6 +33,9 @@ export function useCandidateProfile() {
     mutationFn: async (dto: UpdateProfileDto) => (await cvService.updateProfile(dto)).data,
     onSuccess: (updated) => {
       qc.setQueryData(queryKeys.cv.profile(), updated);
+      qc.invalidateQueries({ queryKey: queryKeys.cv.documents() });
+      qc.invalidateQueries({ queryKey: queryKeys.vacancies.all });
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
     },
   });
 
@@ -111,8 +114,12 @@ export function useRunCvAudit() {
   const pendingKeyRef = useRef<{ scope: string; key: string } | null>(null);
 
   const mutation = useMutation({
-    mutationFn: async (vacancyId?: string): Promise<CvAuditExecutionOutcome> => {
-      const scope = vacancyId ?? '__general__';
+    mutationFn: async (
+      input?: string | { vacancyId?: string; cvDocumentId?: string }
+    ): Promise<CvAuditExecutionOutcome> => {
+      const vacancyId = typeof input === 'string' ? input : input?.vacancyId;
+      const cvDocumentId = typeof input === 'string' ? undefined : input?.cvDocumentId;
+      const scope = `${cvDocumentId ?? 'primary'}::${vacancyId ?? '__general__'}`;
       if (!pendingKeyRef.current || pendingKeyRef.current.scope !== scope) {
         pendingKeyRef.current = { scope, key: Crypto.randomUUID() };
       }
@@ -120,6 +127,7 @@ export function useRunCvAudit() {
       const outcome = (
         await cvService.runAudit({
           vacancyId,
+          cvDocumentId,
           idempotencyKey: pendingKeyRef.current.key,
         })
       ).data;

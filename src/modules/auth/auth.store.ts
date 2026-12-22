@@ -4,6 +4,7 @@ import { queryClient } from '@/services/api/query-client';
 import { ApiResponse } from '@/services/api/api.types';
 import { useVacanciesStore } from '@/modules/vacancies/vacancies.store';
 import { usePipelineStore } from '@/modules/pipeline/pipeline.store';
+import { useOnboardingStore } from '@/modules/onboarding/onboarding.store';
 import { formatAuthErrorMessage } from './auth.mapper';
 import { authService } from './auth.service';
 import {
@@ -48,6 +49,7 @@ export interface AuthState {
 function resetDomainStores() {
   useVacanciesStore.getState().reset();
   usePipelineStore.getState().reset();
+  useOnboardingStore.getState().resetOnboarding();
   queryClient.clear();
 }
 

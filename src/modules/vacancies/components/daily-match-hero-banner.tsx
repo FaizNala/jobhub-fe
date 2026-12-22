@@ -129,8 +129,8 @@ export function DailyMatchHeroBanner({
                 <Text style={styles.salaryText}>{salaryLabel}</Text>
               </View>
             ) : null}
-            {hero.tags.map(tag => (
-              <View key={tag} style={styles.tagPill}>
+            {hero.tags.map((tag, idx) => (
+              <View key={`${tag}-${idx}`} style={styles.tagPill}>
                 <Text style={styles.tagText}>{tag}</Text>
               </View>
             ))}

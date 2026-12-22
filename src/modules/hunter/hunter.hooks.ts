@@ -198,7 +198,12 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         }
       }
 
-      const focusKey = focusContext?.pipelineItemId || focusContext?.vacancyId || '';
+      const focusKey = [
+        focusContext?.cvDocumentId || '',
+        focusContext?.pipelineItemId || focusContext?.vacancyId || '',
+      ]
+        .filter(Boolean)
+        .join(':');
       const baseScope = attachment ? `${trimmed}::${attachment.name}` : trimmed;
       const idempotencyScope = focusKey ? `${baseScope}::${focusKey}` : baseScope;
       if (
@@ -246,6 +251,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
             idempotencyKey: pendingKeyRef.current.key,
             pipelineItemId: focusContext?.pipelineItemId,
             vacancyId: focusContext?.vacancyId,
+            cvDocumentId: focusContext?.cvDocumentId,
             file: attachment,
           },
           {
@@ -311,6 +317,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
 
         if (hasCvUpdate) {
           queryClient.invalidateQueries({ queryKey: queryKeys.cv.profile() });
+          queryClient.invalidateQueries({ queryKey: queryKeys.cv.documents() });
           queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
           queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
         } else if (hasPipelineUpdate) {

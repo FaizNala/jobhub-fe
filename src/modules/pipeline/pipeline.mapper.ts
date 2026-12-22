@@ -68,16 +68,32 @@ export function mapApiPipelineItem(raw: ApiPipelineItem, fallbackJob?: Job): Pip
     notes: Array.isArray(data.notes) ? data.notes : [],
     ...(emailDraft ? { emailDraft } : {}),
     atsScore: typeof data.atsScore === 'number' ? data.atsScore : undefined,
+    cvDocumentId:
+      raw.cv_document_id !== undefined && raw.cv_document_id !== null
+        ? String(raw.cv_document_id)
+        : undefined,
+    appliedCvSnapshotId:
+      raw.applied_cv_snapshot_id !== undefined && raw.applied_cv_snapshot_id !== null
+        ? String(raw.applied_cv_snapshot_id)
+        : undefined,
+    appliedAtsScore:
+      typeof (raw.applied_ats_score ?? data.appliedAtsScore) === 'number'
+        ? Number(raw.applied_ats_score ?? data.appliedAtsScore)
+        : undefined,
     updatedAt: parseApiTimestamp(raw.updated_at ?? raw.created_at),
   };
 }
 
 export function mapCreatePipelineDtoToPayload(dto: CreatePipelineItemDto) {
   const resolvedId = toNumericApiId(dto.job.id);
-  return {
+  const payload: Record<string, unknown> = {
     vacancy_id: resolvedId,
     job_id: resolvedId,
     stage: dto.stage,
     notes: dto.notes,
   };
+  if (dto.cvDocumentId) {
+    payload.cv_document_id = toNumericApiId(dto.cvDocumentId);
+  }
+  return payload;
 }

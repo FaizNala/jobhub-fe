@@ -82,8 +82,8 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
         </View>
 
         <View style={styles.tagsContainer}>
-          {job.tags.slice(0, 2).map(tag => (
-            <BadgeChip key={tag} label={tag} variant="neutral" />
+          {job.tags.slice(0, 2).map((tag, idx) => (
+            <BadgeChip key={`${tag}-${idx}`} label={tag} variant="neutral" />
           ))}
         </View>
       </View>

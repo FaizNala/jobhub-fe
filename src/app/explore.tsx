@@ -17,6 +17,8 @@ import { useDockClearance } from '@/components/organisms/floating-dock';
 import { WorkspaceHeader } from '@/components/organisms/workspace-header';
 import { useResponsive } from '@/hooks/use-responsive';
 import { Body, Heading, Label, TextInput } from '@/components/atoms/typography';
+import { useAuth } from '@/modules/auth';
+import { useCvDocuments } from '@/modules/cv-studio';
 import {
   BentoJobCard,
   FilterPillBar,
@@ -27,8 +29,12 @@ import {
 
 export default function ExploreJobsScreen() {
   const { isDesktop, isTablet, showSidebar, gutter, contentWidth } = useResponsive();
-  const masterWidth = contentWidth >= 1060 ? 376 : 326;
+  const masterWidth = contentWidth >= 1160 ? 416 : 356;
   const dockClearance = useDockClearance(undefined, 28);
+  const { isAuthenticated } = useAuth();
+  const { documents } = useCvDocuments(isAuthenticated);
+  const baseCvs = documents.filter(d => d.kind === 'base');
+  const [selectedCvFilter, setSelectedCvFilter] = useState<string | undefined>(undefined);
 
   const {
     jobs,
@@ -41,7 +47,7 @@ export default function ExploreJobsScreen() {
     setSearchQuery,
     setActiveJob,
     refresh,
-  } = useJobs('all');
+  } = useJobs('all', { cvDocumentId: selectedCvFilter });
 
   const [draftQuery, setDraftQuery] = useState(searchQuery);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -69,9 +75,76 @@ export default function ExploreJobsScreen() {
     setDraftQuery('');
     setSearchQuery('');
     setSelectedCategory('all');
+    setSelectedCvFilter(undefined);
   };
 
-  const hasActiveFilters = selectedCategory !== 'all' || draftQuery.trim().length > 0;
+  const hasActiveFilters =
+    selectedCategory !== 'all' ||
+    draftQuery.trim().length > 0 ||
+    Boolean(selectedCvFilter);
+
+  const cvFilterStripNode =
+    baseCvs.length > 1 ? (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.cvFilterRow}>
+        <Pressable
+          onPress={() => setSelectedCvFilter(undefined)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: !selectedCvFilter }}
+          style={state => [
+            styles.cvFilterPill,
+            !selectedCvFilter && styles.cvFilterPillActive,
+            process.env.EXPO_OS === 'web' &&
+            selectedCvFilter &&
+            (state as { hovered?: boolean }).hovered
+              ? styles.webSurfaceHover
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+              ? styles.webFocusRing
+              : null,
+          ]}>
+          <Label
+            style={[
+              styles.cvFilterText,
+              !selectedCvFilter && styles.cvFilterTextActive,
+            ]}>
+            All CVs
+          </Label>
+        </Pressable>
+        {baseCvs.map(cv => {
+          const active = selectedCvFilter === cv.id;
+          return (
+            <Pressable
+              key={cv.id}
+              onPress={() => setSelectedCvFilter(active ? undefined : cv.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={state => [
+                styles.cvFilterPill,
+                active && styles.cvFilterPillActive,
+                process.env.EXPO_OS === 'web' &&
+                !active &&
+                (state as { hovered?: boolean }).hovered
+                  ? styles.webSurfaceHover
+                  : null,
+                state.pressed && styles.pressedFade,
+                Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                  ? styles.webFocusRing
+                  : null,
+              ]}>
+              <Label
+                numberOfLines={1}
+                style={[styles.cvFilterText, active && styles.cvFilterTextActive]}>
+                {cv.title || cv.targetRole || 'Role CV'}
+              </Label>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    ) : null;
 
   const pageShellStyle = [
     styles.pageShell,
@@ -214,6 +287,7 @@ export default function ExploreJobsScreen() {
               onSelectCategory={setSelectedCategory}
               contentContainerStyle={styles.flushFilterBar}
             />
+            {cvFilterStripNode}
           </View>
 
           {emptyOrErrorState ? (
@@ -284,6 +358,7 @@ export default function ExploreJobsScreen() {
             onSelectCategory={setSelectedCategory}
             contentContainerStyle={styles.flushFilterBar}
           />
+          {cvFilterStripNode}
         </View>
       </View>
 
@@ -434,6 +509,35 @@ const styles = StyleSheet.create({
   flushFilterBar: {
     paddingHorizontal: 0,
     paddingVertical: 2,
+  },
+  cvFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingTop: 8,
+  },
+  cvFilterPill: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  cvFilterPillActive: {
+    ...ControlPresets.selectableActiveLime,
+  },
+  cvFilterText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#5A5D54',
+  },
+  cvFilterTextActive: {
+    color: '#121212',
+    fontWeight: '700',
   },
   desktopStateWrap: {
     flex: 1,

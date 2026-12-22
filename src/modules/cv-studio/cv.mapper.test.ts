@@ -211,8 +211,15 @@ describe('cv.mapper', () => {
     expect(outcome.audit.costCredits).toBe(1);
     expect(outcome.wallet?.availableCredits).toBe(4999);
 
-    expect(mapRunCvAuditDtoToPayload({ vacancyId: '19', idempotencyKey: 'key-1' })).toEqual({
+    expect(
+      mapRunCvAuditDtoToPayload({
+        vacancyId: '19',
+        cvDocumentId: '7',
+        idempotencyKey: 'key-1',
+      })
+    ).toEqual({
       vacancy_id: 19,
+      cv_document_id: 7,
       idempotency_key: 'key-1',
     });
     expect(mapRunCvAuditDtoToPayload({})).toEqual({});

@@ -1,37 +1,45 @@
 import { Body, Heading, Label } from "@/components/atoms/typography";
-import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
 import { WorkspaceHeader } from "@/components/organisms/workspace-header";
+import { Colors, Layout, Radius } from "@/constants/theme";
+import { useResponsive } from "@/hooks/use-responsive";
 import {
+  CreateCvModal,
   CvBuilderModal,
-  CvCertificationsSection,
   CvDocumentPreview,
-  CvEducationSection,
-  CvExperienceList,
   CvHealthIndexCard,
-  CvOrganizationSection,
-  CvProjectsSection,
-  CvSkillsCategorizedSection,
+  CvLibraryStrip,
+  CvSettingsModal,
   HunterAuditModal,
+  mergeProfileWithDocument,
+  useArchiveCvDocument,
   useCandidateProfile,
+  useCvDocuments,
   useCvHealth,
+  useSetPrimaryCv,
+  useUpdateCvDocument,
+  type CvDocumentKind,
+  type CvTemplateId,
 } from "@/modules/cv-studio";
+import { exportResumePdf, shareResumePdf } from "@/modules/cv-studio/cv-pdf.service";
+import { CvTemplatePicker } from "@/modules/cv-studio/components/cv-document-preview";
+import { CvSectionIndex } from "@/modules/cv-studio/components/cv-section-index";
+import type { TabKey } from "@/modules/cv-studio/components/cv-builder-modal";
 import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
   AlertCircle,
-  Code2,
+  Check,
   Eye,
-  FileText,
-  Globe,
-  Link2,
-  Mail,
-  MapPin,
+  LayoutList,
+  Lock,
   Pencil,
-  Phone,
+  Printer,
+  Share2,
+  SlidersHorizontal,
 } from "lucide-react-native";
-import { useResponsive } from "@/hooks/use-responsive";
-import { useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -42,21 +50,65 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type ViewMode = "builder" | "preview";
+type ViewMode = "overview" | "preview";
 
 export default function CvStudioScreen() {
-  const { isDesktop, isTablet, isTabletUp, gutter, contentWidth } = useResponsive();
-  const isSplitDesktop = isDesktop && contentWidth >= 900;
-  const isWideContainer = isTablet && !isSplitDesktop;
-  const dockClearance = useDockClearance(undefined, 28);
+  const { isDesktop, gutter, contentWidth } = useResponsive();
+  const isSplitDesktop = isDesktop && contentWidth >= 820;
+  const dockClearance = useDockClearance(undefined, 32);
 
   const { profile, isLoading, error, getProfile, updateProfile } =
     useCandidateProfile();
-  const cvHealth = useCvHealth(profile);
+  const {
+    documents,
+    entitlements,
+    activeBaseCount,
+  } = useCvDocuments(Boolean(profile));
+  const updateCvDoc = useUpdateCvDocument();
+  const setPrimaryCv = useSetPrimaryCv();
+  const archiveCv = useArchiveCvDocument();
 
-  const [viewMode, setViewMode] = useState<ViewMode>("builder");
+  const [activeKind, setActiveKind] = useState<CvDocumentKind>("base");
+  const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
+  const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
+  const [isSettingsModalVisible, setIsSettingsModalVisible] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const selectedDocument =
+    documents.find((d) => d.id === selectedCvId) ??
+    documents.find((d) => d.kind === activeKind && d.isPrimary) ??
+    documents.find((d) => d.kind === activeKind) ??
+    documents.find((d) => d.isPrimary) ??
+    documents[0] ??
+    null;
+
+  const activeProfileView = profile
+    ? mergeProfileWithDocument(profile, selectedDocument)
+    : null;
+  const cvHealth = useCvHealth(activeProfileView);
+
+  const [viewMode, setViewMode] = useState<ViewMode>("overview");
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [editInitialStep, setEditInitialStep] = useState<TabKey>("identity");
   const [isHunterAuditVisible, setIsHunterAuditVisible] = useState(false);
+  const [previewTemplateId, setPreviewTemplateId] = useState<CvTemplateId>(
+    selectedDocument?.templateId ?? "classic_ats"
+  );
+  const docTemplateKey = `${selectedDocument?.id ?? ""}:${
+    selectedDocument?.templateId ?? "classic_ats"
+  }`;
+  const [lastDocTemplateKey, setLastDocTemplateKey] = useState(docTemplateKey);
+  const [exported, setExported] = useState(false);
+
+  if (docTemplateKey !== lastDocTemplateKey) {
+    setLastDocTemplateKey(docTemplateKey);
+    setPreviewTemplateId(selectedDocument?.templateId ?? "classic_ats");
+  }
+
+  const isSelectedReadOnly = Boolean(selectedDocument?.isReadOnly);
+  const isMutatingCv =
+    updateCvDoc.isPending || setPrimaryCv.isPending || archiveCv.isPending;
+  const isTemplateAllowed = entitlements.allowedTemplates.includes(previewTemplateId);
 
   const handleToggleViewMode = (mode: ViewMode) => {
     if (mode === viewMode) return;
@@ -64,103 +116,188 @@ export default function CvStudioScreen() {
     setViewMode(mode);
   };
 
-  const displayName = profile?.fullName || "Your Name";
-  const displayRole = profile?.headline || "Add your professional headline";
-  const displayLocation = profile?.location || "Set location";
-  const displaySummary = profile?.summary || "";
-  const displayContact = profile?.contact;
-  const hardSkills = profile?.hardSkills || profile?.skills || [];
-  const softSkills = profile?.softSkills || [];
-  const experiences = profile?.experiences || [];
-  const projects = profile?.projects || [];
-  const organizations = profile?.organizations || [];
-  const education = profile?.education || [];
-  const certifications = profile?.certifications || [];
+  const openEditorAtStep = (step: TabKey) => {
+    if (isSelectedReadOnly) return;
+    Haptics.selectionAsync().catch(() => {});
+    setEditInitialStep(step);
+    setIsEditModalVisible(true);
+  };
 
-  const builderContent = profile ? (
-    <>
-      <CvHealthIndexCard
-        metrics={cvHealth}
-        onAuditPress={() => setIsHunterAuditVisible(true)}
-        containerStyle={isTabletUp ? styles.healthCardFlush : undefined}
-      />
+  const handleSelectTemplate = async (templateId: CvTemplateId) => {
+    setPreviewTemplateId(templateId);
+    if (
+      !selectedDocument ||
+      selectedDocument.isReadOnly ||
+      !entitlements.allowedTemplates.includes(templateId)
+    ) {
+      return;
+    }
+    setActionError(null);
+    try {
+      await updateCvDoc.mutateAsync({
+        id: selectedDocument.id,
+        dto: { version: selectedDocument.version, templateId },
+      });
+    } catch (err: any) {
+      setActionError(err?.message || "Could not update CV template.");
+    }
+  };
 
-      {/* Candidate Identity & Contact Summary */}
-      <View style={[styles.identityCard, isTabletUp && styles.identityCardWide]}>
-        <View style={styles.identityTop}>
-          <View style={styles.identityTitleBlock}>
-            <Heading style={styles.identityName}>{displayName}</Heading>
-            <Body style={styles.identityRole}>{displayRole}</Body>
-          </View>
-          <View style={styles.locationTag}>
-            <MapPin size={11} color="#2F4F00" />
-            <Body style={styles.locationTagText}>
-              {displayLocation}
-            </Body>
-          </View>
-        </View>
+  const handleToolbarExport = async () => {
+    if (!profile) return;
+    Haptics.selectionAsync().catch(() => {});
+    if (!isTemplateAllowed) {
+      router.push("/billing" as any);
+      return;
+    }
+    setActionError(null);
+    const success =
+      Platform.OS === "web"
+        ? await exportResumePdf(profile, selectedDocument, previewTemplateId)
+        : await shareResumePdf(profile, selectedDocument, previewTemplateId);
+    if (success) {
+      setExported(true);
+      setTimeout(() => setExported(false), 2400);
+    } else {
+      setActionError("Unable to export PDF on this device right now.");
+    }
+  };
 
-        <View style={styles.contactsRow}>
-          {displayContact?.email ? (
-            <View style={styles.contactItem}>
-              <Mail size={12} color="#5A5D54" />
-              <Body style={styles.contactItemText}>
-                {displayContact.email}
-              </Body>
-            </View>
-          ) : null}
-          {displayContact?.phone ? (
-            <View style={styles.contactItem}>
-              <Phone size={12} color="#5A5D54" />
-              <Body style={styles.contactItemText}>
-                {displayContact.phone}
-              </Body>
-            </View>
-          ) : null}
-          {displayContact?.portfolio ? (
-            <View style={styles.contactItem}>
-              <Globe size={12} color="#5A5D54" />
-              <Body style={styles.contactItemText}>
-                {displayContact.portfolio.replace(/^https?:\/\//, "")}
-              </Body>
-            </View>
-          ) : null}
-          {displayContact?.github ? (
-            <View style={styles.contactItem}>
-              <Code2 size={12} color="#5A5D54" />
-              <Body style={styles.contactItemText}>
-                {displayContact.github}
-              </Body>
-            </View>
-          ) : null}
-          {displayContact?.linkedin ? (
-            <View style={styles.contactItem}>
-              <Link2 size={12} color="#5A5D54" />
-              <Body style={styles.contactItemText}>
-                {displayContact.linkedin}
-              </Body>
-            </View>
-          ) : null}
-        </View>
+  const handleSetPrimary = async (id: string) => {
+    setActionError(null);
+    try {
+      await setPrimaryCv.mutateAsync(id);
+      setSelectedCvId(id);
+      setActiveKind("base");
+    } catch (err: any) {
+      setActionError(err?.message || "Could not change primary CV.");
+    }
+  };
 
-        {displaySummary ? (
-          <View style={styles.summaryContainer}>
-            <Body style={styles.summaryText}>{displaySummary}</Body>
-          </View>
-        ) : null}
-      </View>
+  const handleArchiveCv = async (id: string) => {
+    setActionError(null);
+    try {
+      await archiveCv.mutateAsync(id);
+      if (selectedCvId === id) {
+        const nextDoc = documents.find((d) => d.id !== id) ?? null;
+        setSelectedCvId(nextDoc?.id ?? null);
+        if (nextDoc) setActiveKind(nextDoc.kind);
+      }
+    } catch (err: any) {
+      setActionError(err?.message || "Could not archive CV.");
+    }
+  };
 
-      <CvSkillsCategorizedSection
-        hardSkills={hardSkills}
-        softSkills={softSkills}
-      />
-      <CvExperienceList experiences={experiences} />
-      <CvProjectsSection projects={projects} />
-      <CvOrganizationSection organizations={organizations} />
-      <CvEducationSection education={education} />
-      <CvCertificationsSection certifications={certifications} />
-    </>
-  ) : null;
+  const desktopHeaderActions = profile ? (
+    <View style={styles.toolbarActions}>
+      {!isSelectedReadOnly && selectedDocument ? (
+        <Pressable
+          onPress={() => setIsSettingsModalVisible(true)}
+          disabled={isMutatingCv}
+          style={(state) => [
+            styles.iconToolbarBtn,
+            Platform.OS === "web" && (state as { hovered?: boolean }).hovered
+              ? styles.controlHovered
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === "web" && (state as { focused?: boolean }).focused
+              ? styles.focusRing
+              : null,
+            Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="CV settings"
+        >
+          <SlidersHorizontal size={16} color="#121212" />
+        </Pressable>
+      ) : null}
+
+      <Pressable
+        onPress={handleToolbarExport}
+        style={(state) => [
+          styles.secondaryToolbarBtn,
+          Platform.OS === "web" && (state as { hovered?: boolean }).hovered
+            ? styles.controlHovered
+            : null,
+          state.pressed && styles.pressedFade,
+          Platform.OS === "web" && (state as { focused?: boolean }).focused
+            ? styles.focusRing
+            : null,
+          Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={
+          !isTemplateAllowed
+            ? "Upgrade to Pro to export this template"
+            : Platform.OS === "web"
+            ? "Print or save CV as PDF"
+            : "Export CV as PDF"
+        }
+      >
+        {!isTemplateAllowed ? (
+          <Lock size={14} color="#121212" />
+        ) : exported ? (
+          <Check size={14} color="#2E6F00" strokeWidth={2.6} />
+        ) : Platform.OS === "web" ? (
+          <Printer size={14} color="#121212" strokeWidth={2} />
+        ) : (
+          <Share2 size={14} color="#121212" strokeWidth={2} />
+        )}
+        <Label style={styles.secondaryToolbarText}>
+          {!isTemplateAllowed
+            ? "Pro Template"
+            : exported
+            ? "Ready"
+            : Platform.OS === "web"
+            ? "Print / PDF"
+            : "Export PDF"}
+        </Label>
+      </Pressable>
+
+      {!isSelectedReadOnly ? (
+        <Pressable
+          onPress={() => openEditorAtStep("identity")}
+          style={(state) => [
+            styles.primaryToolbarBtn,
+            Platform.OS === "web" && (state as { hovered?: boolean }).hovered
+              ? styles.primaryHovered
+              : null,
+            state.pressed && styles.pressedFade,
+            Platform.OS === "web" && (state as { focused?: boolean }).focused
+              ? styles.focusRing
+              : null,
+            Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Edit active CV"
+        >
+          <Pencil size={13} color="#FFFFFF" strokeWidth={2.2} />
+          <Label style={styles.primaryToolbarText}>Edit CV</Label>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : undefined;
+
+  const mobileHeaderAction =
+    profile && !isSelectedReadOnly ? (
+      <Pressable
+        onPress={() => openEditorAtStep("identity")}
+        style={(state) => [
+          styles.primaryToolbarBtn,
+          styles.primaryToolbarBtnCompact,
+          state.pressed && styles.pressedFade,
+          Platform.OS === "web" && (state as { focused?: boolean }).focused
+            ? styles.focusRing
+            : null,
+          Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel="Edit active CV"
+      >
+        <Pencil size={13} color="#FFFFFF" strokeWidth={2.2} />
+        <Label style={styles.primaryToolbarText}>Edit CV</Label>
+      </Pressable>
+    ) : undefined;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -173,164 +310,236 @@ export default function CvStudioScreen() {
         <View
           style={[
             styles.pageColumn,
-            isWideContainer && styles.pageColumnWide,
-            isSplitDesktop && styles.pageColumnSplitDesktop,
-            isTabletUp && { paddingHorizontal: Math.max(0, gutter - 20) },
+            isSplitDesktop && styles.pageColumnDesktop,
+            { paddingHorizontal: gutter },
           ]}
         >
-          {/* Screen Header */}
+          {/* Slim Top Header */}
           <View style={styles.header}>
             <WorkspaceHeader
-              eyebrow="CAREER DOSSIER"
+              eyebrow={isSplitDesktop ? undefined : "Career Dossier"}
               title="CV Studio"
               rightAccessory={
-                <Pressable
-                  onPress={() => setIsEditModalVisible(true)}
-                  style={(state) => [
-                    styles.editHeaderButton,
-                    isTabletUp && styles.editHeaderButtonWide,
-                    (state as { hovered?: boolean }).hovered && styles.controlHovered,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === "web" &&
-                    (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                    Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit master dossier"
-                >
-                  <Pencil size={13} color="#121212" />
-                  <Label style={styles.editHeaderText}>BUILD CV</Label>
-                </Pressable>
+                isSplitDesktop ? desktopHeaderActions : mobileHeaderAction
               }
             />
-
-            {/* Segmented View Mode Toggle (hidden on wide split desktop) */}
-            {!isSplitDesktop ? (
-              <View style={[styles.toggleRow, isTablet && styles.toggleRowWide]}>
-                <Pressable
-                  onPress={() => handleToggleViewMode("builder")}
-                  style={(state) => [
-                    styles.togglePill,
-                    isTablet && styles.togglePillWide,
-                    viewMode === "builder"
-                      ? styles.togglePillActive
-                      : (state as { hovered?: boolean }).hovered && styles.togglePillHovered,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === "web" &&
-                    (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                    Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-                  ]}
-                  accessibilityRole="tab"
-                  accessibilityLabel="Modular Builder"
-                  accessibilityState={{ selected: viewMode === "builder" }}
-                >
-                  <FileText
-                    size={14}
-                    color={viewMode === "builder" ? "#121212" : "#5A5D54"}
-                  />
-                  <Label
-                    numberOfLines={1}
-                    style={[
-                      styles.toggleText,
-                      viewMode === "builder" && styles.toggleTextActive,
-                    ]}
-                  >
-                    Builder
-                  </Label>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => handleToggleViewMode("preview")}
-                  style={(state) => [
-                    styles.togglePill,
-                    isTablet && styles.togglePillWide,
-                    viewMode === "preview"
-                      ? styles.togglePillActive
-                      : (state as { hovered?: boolean }).hovered && styles.togglePillHovered,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === "web" &&
-                    (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                    Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-                  ]}
-                  accessibilityRole="tab"
-                  accessibilityLabel="ATS Preview & Export"
-                  accessibilityState={{ selected: viewMode === "preview" }}
-                >
-                  <Eye
-                    size={14}
-                    color={viewMode === "preview" ? "#121212" : "#5A5D54"}
-                  />
-                  <Label
-                    numberOfLines={1}
-                    style={[
-                      styles.toggleText,
-                      viewMode === "preview" && styles.toggleTextActive,
-                    ]}
-                  >
-                    ATS Preview
-                  </Label>
-                </Pressable>
-              </View>
-            ) : null}
           </View>
 
-          {/* Loading, Error, Empty, or Data Views */}
+          {/* Compact Multi-CV Library Strip */}
+          {profile && documents.length > 0 ? (
+            <View style={styles.stripWrap}>
+              <CvLibraryStrip
+                documents={documents}
+                activeKind={activeKind}
+                selectedId={selectedDocument?.id ?? null}
+                isMutating={isMutatingCv}
+                inline={isSplitDesktop}
+                onChangeKind={(kind) => {
+                  setActionError(null);
+                  setActiveKind(kind);
+                  const first = documents.find((d) => d.kind === kind);
+                  if (first) setSelectedCvId(first.id);
+                }}
+                onSelectDocument={(id) => {
+                  setActionError(null);
+                  setSelectedCvId(id);
+                  const doc = documents.find((d) => d.id === id);
+                  if (doc) setActiveKind(doc.kind);
+                }}
+                onCreatePress={() => setIsCreateModalVisible(true)}
+                onSettingsPress={() => setIsSettingsModalVisible(true)}
+                onSetPrimary={(id) => {
+                  void handleSetPrimary(id);
+                }}
+                onArchive={(id) => {
+                  void handleArchiveCv(id);
+                }}
+                onUpgradePress={() => router.push("/billing" as any)}
+              />
+            </View>
+          ) : null}
+
+          {/* Mobile / Tablet View Toggle */}
+          {!isSplitDesktop && profile ? (
+            <View style={styles.toggleRow}>
+              <Pressable
+                onPress={() => handleToggleViewMode("overview")}
+                style={(state) => [
+                  styles.togglePill,
+                  viewMode === "overview" && styles.togglePillActive,
+                  state.pressed && styles.pressedFade,
+                  Platform.OS === "web" && (state as { focused?: boolean }).focused
+                    ? styles.focusRing
+                    : null,
+                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                ]}
+                accessibilityRole="tab"
+                accessibilityLabel="CV Overview and Sections"
+                accessibilityState={{ selected: viewMode === "overview" }}
+              >
+                <LayoutList
+                  size={14}
+                  color={viewMode === "overview" ? "#121212" : "#5A5D54"}
+                />
+                <Label
+                  numberOfLines={1}
+                  style={[
+                    styles.toggleText,
+                    viewMode === "overview" && styles.toggleTextActive,
+                  ]}
+                >
+                  Overview
+                </Label>
+              </Pressable>
+
+              <Pressable
+                onPress={() => handleToggleViewMode("preview")}
+                style={(state) => [
+                  styles.togglePill,
+                  viewMode === "preview" && styles.togglePillActive,
+                  state.pressed && styles.pressedFade,
+                  Platform.OS === "web" && (state as { focused?: boolean }).focused
+                    ? styles.focusRing
+                    : null,
+                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                ]}
+                accessibilityRole="tab"
+                accessibilityLabel="ATS Preview and Export"
+                accessibilityState={{ selected: viewMode === "preview" }}
+              >
+                <Eye
+                  size={14}
+                  color={viewMode === "preview" ? "#121212" : "#5A5D54"}
+                />
+                <Label
+                  numberOfLines={1}
+                  style={[
+                    styles.toggleText,
+                    viewMode === "preview" && styles.toggleTextActive,
+                  ]}
+                >
+                  Preview
+                </Label>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {actionError ? (
+            <View style={styles.errorBanner} accessibilityLiveRegion="polite">
+              <Body style={styles.errorBannerText}>{actionError}</Body>
+              <Pressable
+                onPress={() => setActionError(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Dismiss error"
+              >
+                <Label style={styles.errorDismissText}>Dismiss</Label>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Main Workspace States */}
           {isLoading && !profile ? (
             <View style={styles.stateBox} accessibilityLiveRegion="polite">
               <ActivityIndicator size="small" color="#121212" />
-              <Body style={styles.stateBody}>Loading your CV dossier...</Body>
+              <Body style={styles.stateBody}>Loading your CV studio...</Body>
             </View>
           ) : error && !profile ? (
             <View style={styles.stateBox} accessibilityLiveRegion="polite">
               <AlertCircle size={22} color="#991B1B" />
-              <Heading style={styles.stateTitle}>
-                Unable to load CV studio
-              </Heading>
+              <Heading style={styles.stateTitle}>Unable to load CV studio</Heading>
               <Body style={styles.stateBody}>{error}</Body>
               <Pressable
                 onPress={() => getProfile()}
                 style={(state) => [
-                  styles.retryButton,
+                  styles.primaryToolbarBtn,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === "web" &&
-                  (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                   Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="Retry loading CV dossier"
+                accessibilityLabel="Retry loading CV studio"
               >
-                <Label style={styles.retryButtonText}>RETRY</Label>
+                <Label style={styles.primaryToolbarText}>Retry</Label>
               </Pressable>
             </View>
           ) : !profile ? (
             <View style={styles.stateBox}>
-              <Heading style={styles.stateTitle}>
-                Start building your CV
-              </Heading>
+              <Heading style={styles.stateTitle}>Start building your CV</Heading>
               <Body style={styles.stateBody}>
-                Open the builder to add your contact profile, experience,
-                skills, and education.
+                Open the editor to add your contact profile, experience, skills,
+                and education.
               </Body>
             </View>
           ) : isSplitDesktop ? (
-            <View style={styles.splitRow}>
-              <View style={styles.splitLeft}>{builderContent}</View>
-              <View style={styles.splitRight}>
-                <CvDocumentPreview profile={profile} embedded />
+            <View style={styles.desktopGrid}>
+              {/* Left Rail: Readiness + Template Picker + Section Index */}
+              <View style={styles.leftRail}>
+                <CvHealthIndexCard
+                  metrics={cvHealth}
+                  onAuditPress={() => setIsHunterAuditVisible(true)}
+                />
+                <CvTemplatePicker
+                  selectedId={previewTemplateId}
+                  allowedTemplates={entitlements.allowedTemplates}
+                  layout="grid"
+                  onSelect={(id) => {
+                    void handleSelectTemplate(id);
+                  }}
+                />
+                {activeProfileView ? (
+                  <CvSectionIndex
+                    profile={activeProfileView}
+                    isReadOnly={isSelectedReadOnly}
+                    onSelectSection={openEditorAtStep}
+                  />
+                ) : null}
+              </View>
+
+              {/* Right Stage: Single Full A4 ATS Preview */}
+              <View style={styles.previewStage}>
+                <View style={styles.previewPaperWrap}>
+                  <CvDocumentPreview
+                    profile={activeProfileView ?? profile}
+                    document={selectedDocument}
+                    allowedTemplates={entitlements.allowedTemplates}
+                    templateIdOverride={previewTemplateId}
+                    hideToolbar
+                    hideTemplateStrip
+                    onSelectTemplate={(id) => {
+                      void handleSelectTemplate(id);
+                    }}
+                    onUpgradePress={() => router.push("/billing" as any)}
+                    embedded
+                  />
+                </View>
               </View>
             </View>
-          ) : viewMode === "builder" ? (
-            builderContent
+          ) : viewMode === "overview" ? (
+            <View style={styles.mobileStack}>
+              <CvHealthIndexCard
+                metrics={cvHealth}
+                onAuditPress={() => setIsHunterAuditVisible(true)}
+              />
+              {activeProfileView ? (
+                <CvSectionIndex
+                  profile={activeProfileView}
+                  isReadOnly={isSelectedReadOnly}
+                  onSelectSection={openEditorAtStep}
+                />
+              ) : null}
+            </View>
           ) : (
-            <CvDocumentPreview profile={profile} />
+            <View style={styles.mobilePreviewWrap}>
+              <CvDocumentPreview
+                profile={activeProfileView ?? profile}
+                document={selectedDocument}
+                allowedTemplates={entitlements.allowedTemplates}
+                templateIdOverride={previewTemplateId}
+                onSelectTemplate={(id) => {
+                  void handleSelectTemplate(id);
+                }}
+                onUpgradePress={() => router.push("/billing" as any)}
+              />
+            </View>
           )}
         </View>
       </ScrollView>
@@ -338,15 +547,99 @@ export default function CvStudioScreen() {
       <HunterAuditModal
         visible={isHunterAuditVisible}
         metrics={cvHealth}
+        cvDocumentId={selectedDocument?.id}
+        cvLabel={selectedDocument?.title || selectedDocument?.targetRole}
         onClose={() => setIsHunterAuditVisible(false)}
       />
 
       <CvBuilderModal
         visible={isEditModalVisible}
-        profile={profile}
+        profile={activeProfileView ?? profile}
+        documentId={selectedDocument?.id}
+        initialStep={editInitialStep}
+        isTailored={selectedDocument?.kind === "tailored"}
         onClose={() => setIsEditModalVisible(false)}
         onSave={async (dto) => {
+          if (selectedDocument && !selectedDocument.isReadOnly) {
+            await updateCvDoc.mutateAsync({
+              id: selectedDocument.id,
+              dto: {
+                version: selectedDocument.version,
+                headline: dto.headline,
+                summary: dto.summary,
+                skills: dto.skills,
+                hardSkills: dto.hardSkills,
+                softSkills: dto.softSkills,
+                experiences: dto.experiences,
+                projects: dto.projects,
+                organizations: dto.organizations,
+                education: dto.education,
+                certifications: dto.certifications,
+              },
+            });
+            if (selectedDocument.isPrimary && profile && activeProfileView) {
+              const hideGitHub =
+                selectedDocument.contactOverride?.showGitHub === false;
+              const hidePortfolio =
+                selectedDocument.contactOverride?.showPortfolio === false;
+              const nextContact = dto.contact
+                ? {
+                    ...dto.contact,
+                    github: hideGitHub
+                      ? profile.contact?.github
+                      : dto.contact.github,
+                    portfolio: hidePortfolio
+                      ? profile.contact?.portfolio
+                      : dto.contact.portfolio,
+                  }
+                : undefined;
+              const identityChanged =
+                (dto.fullName ?? "") !== activeProfileView.fullName ||
+                (dto.location ?? "") !== activeProfileView.location ||
+                (dto.contact?.email ?? "") !==
+                  (activeProfileView.contact?.email ?? "") ||
+                (dto.contact?.phone ?? "") !==
+                  (activeProfileView.contact?.phone ?? "") ||
+                (dto.contact?.linkedin ?? "") !==
+                  (activeProfileView.contact?.linkedin ?? "") ||
+                (!hideGitHub &&
+                  (dto.contact?.github ?? "") !==
+                    (activeProfileView.contact?.github ?? "")) ||
+                (!hidePortfolio &&
+                  (dto.contact?.portfolio ?? "") !==
+                    (activeProfileView.contact?.portfolio ?? ""));
+              if (identityChanged) {
+                await updateProfile({
+                  fullName: dto.fullName,
+                  location: dto.location,
+                  contact: nextContact,
+                  preferences: dto.preferences,
+                });
+              }
+            }
+            return;
+          }
           await updateProfile(dto);
+        }}
+      />
+
+      <CvSettingsModal
+        visible={isSettingsModalVisible}
+        document={selectedDocument}
+        entitlements={entitlements}
+        onClose={() => setIsSettingsModalVisible(false)}
+        onArchive={handleArchiveCv}
+      />
+
+      <CreateCvModal
+        visible={isCreateModalVisible}
+        baseCvs={documents.filter((d) => d.kind === "base" && !d.isReadOnly)}
+        entitlements={entitlements}
+        activeBaseCount={activeBaseCount}
+        onClose={() => setIsCreateModalVisible(false)}
+        onCreated={(doc) => {
+          setActiveKind(doc.kind);
+          setSelectedCvId(doc.id);
         }}
       />
     </SafeAreaView>
@@ -362,58 +655,76 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: Layout.maxWidthContent,
     alignSelf: "center",
+    gap: 14,
   },
-  pageColumnWide: {
-    maxWidth: Layout.maxWidthWide,
-  },
-  pageColumnSplitDesktop: {
+  pageColumnDesktop: {
     maxWidth: Layout.maxWidthWorkspace,
-  },
-  healthCardFlush: {
-    marginTop: 4,
-  },
-  splitRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 4,
-    paddingRight: 20,
-  },
-  splitLeft: {
-    flex: 1.12,
-    minWidth: 0,
-  },
-  splitRight: {
-    flex: 0.88,
-    minWidth: 0,
-    ...(process.env.EXPO_OS === "web"
-      ? ({ position: "sticky", top: 16 } as any)
-      : null),
+    gap: 16,
   },
   header: {
-    paddingHorizontal: 20,
-    gap: 10,
-    marginBottom: 8,
+    paddingTop: 4,
   },
-  editHeaderButton: {
-    ...ControlPresets.secondaryOutline,
+  stripWrap: {
+    width: "100%",
+  },
+  toolbarActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     flexShrink: 0,
-    minHeight: 44,
+  },
+  iconToolbarBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryToolbarBtn: {
+    minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     paddingHorizontal: 14,
-  },
-  editHeaderButtonWide: {
-    minHeight: 40,
     borderRadius: Radius.full,
-    borderCurve: "continuous",
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
   },
-  editHeaderText: {
-    fontSize: 11,
-    fontWeight: "700",
+  secondaryToolbarText: {
+    fontSize: 12.5,
+    fontWeight: "600",
     color: "#121212",
-    letterSpacing: 0.5,
+  },
+  primaryToolbarBtn: {
+    minHeight: 40,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    borderRadius: Radius.full,
+    backgroundColor: "#121212",
+  },
+  primaryToolbarBtnCompact: {
+    minHeight: 40,
+    paddingHorizontal: 14,
+  },
+  primaryToolbarText: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  primaryHovered: {
+    opacity: 0.9,
+  },
+  controlHovered: {
+    backgroundColor: "#F4F6F0",
+    borderColor: "#121212",
   },
   toggleRow: {
     flexDirection: "row",
@@ -422,23 +733,14 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 4,
   },
-  toggleRowWide: {
-    maxWidth: 340,
-    borderRadius: Radius.full,
-  },
   togglePill: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
-  },
-  togglePillWide: {
-    minHeight: 38,
+    paddingHorizontal: 14,
     borderRadius: Radius.full,
   },
   togglePillActive: {
@@ -446,26 +748,75 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.border,
   },
-  togglePillHovered: {
-    backgroundColor: "rgba(255, 255, 255, 0.55)",
-  },
-  controlHovered: {
-    backgroundColor: Colors.light.background,
-    borderColor: Colors.light.text,
-  },
   toggleText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: "600",
     color: "#5A5D54",
-    letterSpacing: 0.1,
   },
   toggleTextActive: {
     color: "#121212",
     fontWeight: "700",
   },
+  desktopGrid: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 24,
+    marginTop: 4,
+  },
+  leftRail: {
+    width: 332,
+    flexShrink: 0,
+    gap: 14,
+    ...(process.env.EXPO_OS === "web"
+      ? ({ position: "sticky", top: 20 } as any)
+      : null),
+  },
+  previewStage: {
+    flex: 1,
+    minWidth: 0,
+    backgroundColor: "#EFF2EB",
+    borderRadius: Radius.xl,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    padding: 28,
+    alignItems: "center",
+  },
+  previewPaperWrap: {
+    width: "100%",
+    maxWidth: 740,
+  },
+  mobileStack: {
+    gap: 14,
+  },
+  mobilePreviewWrap: {
+    width: "100%",
+  },
+  errorBanner: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: Radius.md,
+    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: "#991B1B",
+  },
+  errorDismissText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#991B1B",
+  },
   stateBox: {
     paddingHorizontal: 24,
-    paddingVertical: 56,
+    paddingVertical: 64,
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
@@ -481,107 +832,12 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: "#5A5D54",
     textAlign: "center",
-    maxWidth: 300,
-  },
-  retryButton: {
-    minHeight: 44,
-    paddingHorizontal: 20,
-    borderRadius: Radius.full,
-    backgroundColor: "#121212",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 4,
-  },
-  retryButtonText: {
-    fontSize: 11.5,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    color: "#FFFFFF",
-  },
-  identityCard: {
-    ...SurfacePresets.cardStatic,
-    borderRadius: Radius.lg,
-    borderCurve: "continuous",
-    padding: 18,
-    marginHorizontal: 20,
-    marginTop: 24,
-    gap: 12,
-  },
-  identityCardWide: {
-    borderRadius: Radius.lg,
-    boxShadow: "none",
-    marginTop: 18,
-  },
-  identityTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 8,
-  },
-  identityTitleBlock: {
-    flex: 1,
-    gap: 2,
-  },
-  identityName: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#121212",
-  },
-  identityRole: {
-    fontSize: 13,
-    color: "#5A5D54",
-  },
-  locationTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "#EFFCD3",
-    paddingHorizontal: 10,
-    paddingVertical: 4.5,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: "#B8F23E",
-  },
-  locationTagText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#2F4F00",
-  },
-  contactsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 12,
-    alignItems: "center",
-    paddingTop: 2,
-  },
-  contactItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  contactItemText: {
-    fontSize: 11.5,
-    color: "#5A5D54",
-  },
-  summaryContainer: {
-    ...SurfacePresets.inset,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: Radius.sm,
-    marginTop: 6,
-  },
-  summaryText: {
-    fontSize: 12,
-    lineHeight: 20,
-    color: "#343830",
+    maxWidth: 320,
   },
   pressedFade: {
-    opacity: 0.8,
+    opacity: 0.82,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: "#121212",
-    outlineOffset: 2,
+  focusRing: {
+    boxShadow: "0 0 0 2px rgba(18, 18, 18, 0.25)",
   } as any,
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Plus, X } from 'lucide-react-native';
 import { Label, Text, TextInput } from '@/components/atoms/typography';
+import { useResponsive } from '@/hooks/use-responsive';
 import { cvBuilderStyles as styles } from './cv-builder-modal.styles';
 
 interface IdentityTabProps {
@@ -45,6 +46,7 @@ export function IdentityTab({
   summary,
   setSummary,
 }: IdentityTabProps) {
+  const { isMobile } = useResponsive();
   return (
     <View style={styles.tabContent}>
       <View style={styles.editorBox}>
@@ -81,8 +83,8 @@ export function IdentityTab({
           />
         </View>
 
-        <View style={styles.rowInputs}>
-          <View style={[styles.inputGroup, styles.flexInput]}>
+        <View style={isMobile ? styles.stackInputs : styles.rowInputs}>
+          <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
             <Label style={styles.inputLabel} numberOfLines={1}>
               EMAIL ADDRESS
             </Label>
@@ -96,7 +98,7 @@ export function IdentityTab({
               placeholderTextColor="#5A5D54"
             />
           </View>
-          <View style={[styles.inputGroup, styles.flexInput]}>
+          <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
             <Label style={styles.inputLabel} numberOfLines={1}>
               PHONE NUMBER
             </Label>
@@ -123,8 +125,8 @@ export function IdentityTab({
           />
         </View>
 
-        <View style={styles.rowInputs}>
-          <View style={[styles.inputGroup, styles.flexInput]}>
+        <View style={isMobile ? styles.stackInputs : styles.rowInputs}>
+          <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
             <Label style={styles.inputLabel} numberOfLines={1}>
               GITHUB HANDLE / URL
             </Label>
@@ -137,7 +139,7 @@ export function IdentityTab({
               placeholderTextColor="#5A5D54"
             />
           </View>
-          <View style={[styles.inputGroup, styles.flexInput]}>
+          <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
             <Label style={styles.inputLabel} numberOfLines={1}>
               LINKEDIN PROFILE
             </Label>
@@ -154,14 +156,14 @@ export function IdentityTab({
 
         <View style={styles.inputGroup}>
           <View style={styles.labelCountRow}>
-            <Label style={styles.inputLabel}>EXECUTIVE NARRATIVE (SUMMARY)</Label>
+            <Label style={styles.inputLabel}>PROFESSIONAL SUMMARY</Label>
             <Text style={styles.charCount}>{summary.length} / 600 chars</Text>
           </View>
           <TextInput
             style={[styles.input, styles.textArea]}
             value={summary}
             onChangeText={t => setSummary(t.slice(0, 600))}
-            placeholder="Write a high-impact executive summary describing your domain expertise, engineering track record, and technical leadership..."
+            placeholder="Write a concise summary highlighting your core expertise, impact, and target role..."
             placeholderTextColor="#5A5D54"
             multiline
             textAlignVertical="top"
@@ -217,8 +219,8 @@ export function SkillsTab({
             </Pressable>
           </View>
           <View style={styles.chipsWrap}>
-            {hardSkills.map(s => (
-              <View key={s} style={styles.tagChip}>
+            {hardSkills.map((s, idx) => (
+              <View key={`${s}-${idx}`} style={styles.tagChip}>
                 <Text style={styles.tagText}>{s}</Text>
                 <Pressable onPress={() => onRemoveHardSkill(s)} accessibilityLabel={`Remove ${s}`}>
                   <X size={12} color="#2F4F00" />
@@ -245,8 +247,8 @@ export function SkillsTab({
             </Pressable>
           </View>
           <View style={styles.chipsWrap}>
-            {softSkills.map(s => (
-              <View key={s} style={[styles.tagChip, styles.softTagChip]}>
+            {softSkills.map((s, idx) => (
+              <View key={`${s}-${idx}`} style={[styles.tagChip, styles.softTagChip]}>
                 <Text style={[styles.tagText, styles.softTagText]}>{s}</Text>
                 <Pressable onPress={() => onRemoveSoftSkill(s)} accessibilityLabel={`Remove ${s}`}>
                   <X size={12} color="#5A5D54" />

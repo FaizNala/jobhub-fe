@@ -1,4 +1,4 @@
-import React, { ComponentRef, useEffect, useRef } from 'react';
+import React, { ComponentRef, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -23,6 +23,7 @@ import { usePipeline } from '@/modules/pipeline';
 import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { Job } from '../vacancies.types';
 import { StageStepCard } from './stage-step-card';
+import { ApplyConfirmModal } from './apply-confirm-modal';
 
 interface JobDetailContentProps {
   job: Job;
@@ -46,8 +47,16 @@ export function JobDetailContent({
     existingItem.stage === 'scouted' ||
     existingItem.stage === 'shortlisted';
   const interviewStages = job.interviewStages ?? [];
+  const hasDisclosedSalary = /\d/.test(job.salary);
+  const matchBadgeLabel =
+    typeof job.matchMeta?.score === 'number' && job.matchMeta.score > 0
+      ? job.matchMeta.matchedCvTitle && !job.matchMeta.isFallback
+        ? `${job.matchMeta.score}% · ${job.matchMeta.matchedCvTitle}`
+        : `${job.matchMeta.score}% match`
+      : null;
   const isEmbedded = mode === 'embedded';
   const embeddedScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [isApplyModalVisible, setIsApplyModalVisible] = useState(false);
 
   useEffect(() => {
     if (isEmbedded) {
@@ -55,15 +64,26 @@ export function JobDetailContent({
     }
   }, [job.id, isEmbedded]);
 
-  const handleApply = async () => {
+  const handleApply = () => {
+    Haptics.selectionAsync().catch(() => {});
+    setIsApplyModalVisible(true);
+  };
+
+  const handleConfirmApply = async (cvDocumentId?: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     if (job.rawUrl) {
       void WebBrowser.openBrowserAsync(job.rawUrl);
     }
     if (existingItem) {
-      await updateStage(existingItem.id, 'applied');
+      await updateStage(existingItem.id, 'applied', cvDocumentId);
     } else {
-      await create({ job, stage: 'applied' });
+      await create({ job, stage: 'applied', cvDocumentId });
+    }
+  };
+
+  const handleViewListingOnly = () => {
+    if (job.rawUrl) {
+      void WebBrowser.openBrowserAsync(job.rawUrl);
     }
   };
 
@@ -98,6 +118,22 @@ export function JobDetailContent({
     router.push('/agent' as any);
   };
 
+  const normalizedDescription = (job.description ?? '')
+    .toLowerCase()
+    .replace(/^[\s•\-*]+/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const uniqueRequirements = (job.requirements ?? []).filter((req) => {
+    const cleanReq = req
+      .toLowerCase()
+      .replace(/^[\s•\-*]+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleanReq) return false;
+    return !normalizedDescription || !normalizedDescription.includes(cleanReq);
+  });
+
   const renderDetailsSections = (embedded: boolean) => (
     <>
       {job.description?.trim() ? (
@@ -111,14 +147,14 @@ export function JobDetailContent({
         </View>
       ) : null}
 
-      {job.requirements && job.requirements.length > 0 ? (
+      {uniqueRequirements.length > 0 ? (
         <View style={embedded ? styles.embeddedSection : undefined}>
           <View style={embedded ? styles.embeddedSectionHeader : styles.sectionHeader}>
             <Heading style={styles.sectionTitle}>Requirements</Heading>
           </View>
           <View style={embedded ? styles.embeddedCard : styles.descriptionCard}>
             <View style={styles.requirementsList}>
-              {job.requirements.map((req, idx) => (
+              {uniqueRequirements.map((req, idx) => (
                 <View key={`${idx}-${req.slice(0, 24)}`} style={styles.requirementRow}>
                   <View style={styles.requirementDot} />
                   <Body style={styles.requirementText}>{req}</Body>
@@ -129,7 +165,7 @@ export function JobDetailContent({
         </View>
       ) : null}
 
-      {!job.description?.trim() && (!job.requirements || job.requirements.length === 0) ? (
+      {!job.description?.trim() && uniqueRequirements.length === 0 ? (
         <View style={embedded ? styles.embeddedSection : undefined}>
           <View style={embedded ? styles.embeddedSectionHeader : styles.sectionHeader}>
             <Heading style={styles.sectionTitle}>Role Details</Heading>
@@ -142,33 +178,27 @@ export function JobDetailContent({
         </View>
       ) : null}
 
-      <View style={embedded ? styles.embeddedSection : undefined}>
-        <View style={embedded ? styles.embeddedSectionHeader : styles.sectionHeader}>
-          <Heading style={styles.sectionTitle}>Interview Stages</Heading>
-          <BadgeChip
-            label={
-              interviewStages.length === 1
-                ? '1 Stage'
-                : `${interviewStages.length} Stages`
-            }
-            variant="neutral"
-          />
-        </View>
+      {interviewStages.length > 0 ? (
+        <View style={embedded ? styles.embeddedSection : undefined}>
+          <View style={embedded ? styles.embeddedSectionHeader : styles.sectionHeader}>
+            <Heading style={styles.sectionTitle}>Interview Stages</Heading>
+            <BadgeChip
+              label={
+                interviewStages.length === 1
+                  ? '1 Stage'
+                  : `${interviewStages.length} Stages`
+              }
+              variant="neutral"
+            />
+          </View>
 
-        {interviewStages.length > 0 ? (
           <View style={embedded ? styles.embeddedStagesList : styles.stagesList}>
             {interviewStages.map(stage => (
               <StageStepCard key={stage.stageNumber} stage={stage} />
             ))}
           </View>
-        ) : (
-          <View style={embedded ? styles.embeddedCard : styles.emptyStagesCard}>
-            <Body style={[styles.emptyStagesText, embedded && styles.textLeft]}>
-              Interview stage details have not been published yet for this role.
-            </Body>
-          </View>
-        )}
-      </View>
+        </View>
+      ) : null}
     </>
   );
 
@@ -221,7 +251,16 @@ export function JobDetailContent({
 
             <View style={styles.embeddedToolbarRow}>
               <View style={styles.embeddedBadges}>
-                <BadgeChip label={job.salary} variant="lime" />
+                <BadgeChip
+                  label={job.salary}
+                  variant={hasDisclosedSalary ? 'lime' : 'neutral'}
+                />
+                {matchBadgeLabel ? (
+                  <BadgeChip
+                    label={matchBadgeLabel}
+                    variant={(job.matchMeta?.score ?? 0) >= 75 ? 'lime' : 'outline'}
+                  />
+                ) : null}
                 <BadgeChip label={job.workplaceType} variant="neutral" />
                 <BadgeChip label={job.employmentType} variant="outline" />
               </View>
@@ -300,6 +339,14 @@ export function JobDetailContent({
 
           <View style={styles.embeddedBody}>{renderDetailsSections(true)}</View>
         </ScrollView>
+
+        <ApplyConfirmModal
+          visible={isApplyModalVisible}
+          job={job}
+          onClose={() => setIsApplyModalVisible(false)}
+          onConfirmApply={handleConfirmApply}
+          onViewOnly={handleViewListingOnly}
+        />
       </View>
     );
   }
@@ -386,7 +433,16 @@ export function JobDetailContent({
           </View>
 
           <View style={styles.metaPillsRow}>
-            <BadgeChip label={job.salary} variant="lime" />
+            <BadgeChip
+              label={job.salary}
+              variant={hasDisclosedSalary ? 'lime' : 'neutral'}
+            />
+            {matchBadgeLabel ? (
+              <BadgeChip
+                label={matchBadgeLabel}
+                variant={(job.matchMeta?.score ?? 0) >= 75 ? 'lime' : 'outline'}
+              />
+            ) : null}
             <BadgeChip label={job.workplaceType} variant="neutral" />
             <BadgeChip label={job.employmentType} variant="outline" />
           </View>
@@ -429,6 +485,14 @@ export function JobDetailContent({
           />
         </View>
       ) : null}
+
+      <ApplyConfirmModal
+        visible={isApplyModalVisible}
+        job={job}
+        onClose={() => setIsApplyModalVisible(false)}
+        onConfirmApply={handleConfirmApply}
+        onViewOnly={handleViewListingOnly}
+      />
     </View>
   );
 }

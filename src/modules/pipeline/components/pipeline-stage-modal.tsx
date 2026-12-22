@@ -19,6 +19,7 @@ import {
   ChevronUp,
   Copy,
   ExternalLink,
+  FileText,
   Mail,
   Trash2,
   X,
@@ -26,6 +27,7 @@ import {
 import { PipelineEmailDraft, PipelineItem, PipelineStage } from '../pipeline.types';
 import { copyEmailDraft, openDraftInGmail } from '../email-draft.actions';
 import { hasEmailDraftContent } from '../email-draft.utils';
+import { useCvSnapshot } from '@/modules/cv-studio/cv-documents.hooks';
 import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { Heading, Body, Label, TextInput } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
@@ -56,13 +58,8 @@ const STAGES: { id: PipelineStage; label: string; desc: string }[] = [
 
 export function PipelineStageModal(props: PipelineStageModalProps) {
   if (!props.visible || !props.item) return null;
-  const draftKey = `${props.item.emailDraft?.to ?? ''}|${props.item.emailDraft?.subject ?? ''}|${props.item.emailDraft?.body ?? ''}`;
-  return (
-    <PipelineStageModalBody
-      key={`${props.item.id}-${props.item.stage}-${draftKey}`}
-      {...props}
-    />
-  );
+  // Key on stable item.id so background refetches never wipe unsaved note or draft edits.
+  return <PipelineStageModalBody key={props.item.id} {...props} />;
 }
 
 function PipelineStageModalBody({
@@ -86,8 +83,14 @@ function PipelineStageModalBody({
   const [isDraftExpanded, setIsDraftExpanded] = useState(() =>
     hasEmailDraftContent(item?.emailDraft)
   );
+  const [isSnapshotExpanded, setIsSnapshotExpanded] = useState(false);
   const [copiedDraft, setCopiedDraft] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+
+  const snapshotQuery = useCvSnapshot(
+    item?.appliedCvSnapshotId ?? null,
+    Boolean(isSnapshotExpanded && item?.appliedCvSnapshotId),
+  );
 
   useEffect(() => {
     if (!copiedDraft) return;
@@ -297,6 +300,77 @@ function PipelineStageModalBody({
                   accessibilityLabel="Application note input"
                 />
               </View>
+
+              {/* Frozen Applied CV Snapshot (Post-Apply Audit Trail) */}
+              {item.appliedCvSnapshotId ? (
+                <View style={styles.draftContainer}>
+                  <Pressable
+                    onPress={() => setIsSnapshotExpanded(prev => !prev)}
+                    style={state => [
+                      styles.draftHeaderBtn,
+                      state.pressed && styles.stagePillPressed,
+                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                        ? styles.webFocusRing
+                        : null,
+                      Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isSnapshotExpanded }}
+                    accessibilityLabel="Toggle applied CV snapshot">
+                    <View style={styles.draftHeaderLeft}>
+                      <FileText size={15} color="#121212" />
+                      <Label style={styles.draftHeaderTitle}>
+                        APPLIED CV SNAPSHOT
+                        {typeof (item.appliedAtsScore ?? item.atsScore) === 'number'
+                          ? ` · ATS ${item.appliedAtsScore ?? item.atsScore}%`
+                          : ''}
+                      </Label>
+                    </View>
+                    {isSnapshotExpanded ? (
+                      <ChevronUp size={16} color="#5A5D54" />
+                    ) : (
+                      <ChevronDown size={16} color="#5A5D54" />
+                    )}
+                  </Pressable>
+
+                  {isSnapshotExpanded ? (
+                    <View style={styles.snapshotBody}>
+                      {snapshotQuery.isPending ? (
+                        <Body style={styles.snapshotMeta}>Loading frozen snapshot...</Body>
+                      ) : snapshotQuery.data ? (
+                        <>
+                          <Body style={styles.snapshotTitle}>
+                            {snapshotQuery.data.title || snapshotQuery.data.snapshot.title}
+                            {snapshotQuery.data.cvVersion
+                              ? ` (v${snapshotQuery.data.cvVersion})`
+                              : ''}
+                          </Body>
+                          {snapshotQuery.data.snapshot.headline ? (
+                            <Body style={styles.snapshotMeta}>
+                              {snapshotQuery.data.snapshot.headline}
+                            </Body>
+                          ) : null}
+                          <Body style={styles.snapshotMeta}>
+                            Template: {snapshotQuery.data.templateId.replace(/_/g, ' ')} ·{' '}
+                            {snapshotQuery.data.snapshot.experiences.length} experience
+                            {snapshotQuery.data.snapshot.experiences.length === 1 ? '' : 's'} ·{' '}
+                            {snapshotQuery.data.snapshot.skills.length} skills
+                          </Body>
+                          {snapshotQuery.data.snapshot.skills.length > 0 ? (
+                            <Body style={styles.snapshotSkills} numberOfLines={3}>
+                              {snapshotQuery.data.snapshot.skills.join(', ')}
+                            </Body>
+                          ) : null}
+                        </>
+                      ) : (
+                        <Body style={styles.snapshotMeta}>
+                          Snapshot details are unavailable right now.
+                        </Body>
+                      )}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
 
               {/* Collapsible Email Draft */}
               <View style={styles.draftContainer}>
@@ -641,6 +715,29 @@ const styles = StyleSheet.create({
     gap: 8,
     borderTopWidth: 1,
     borderTopColor: '#EFF3E8',
+  },
+  snapshotBody: {
+    padding: 12,
+    gap: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#EFF3E8',
+    backgroundColor: '#FAFBF7',
+  },
+  snapshotTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  snapshotMeta: {
+    fontSize: 12,
+    color: '#5A5D54',
+    lineHeight: 17,
+  },
+  snapshotSkills: {
+    fontSize: 11.5,
+    color: '#374151',
+    lineHeight: 16,
+    marginTop: 2,
   },
   draftTextarea: {
     minHeight: 96,

@@ -55,8 +55,15 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
   });
 
   const updateStageMutation = useMutation({
-    mutationFn: async ({ id, stage }: { id: string; stage: PipelineStage }) =>
-      (await pipelineService.updateStage(id, stage)).data,
+    mutationFn: async ({
+      id,
+      stage,
+      cvDocumentId,
+    }: {
+      id: string;
+      stage: PipelineStage;
+      cvDocumentId?: string;
+    }) => (await pipelineService.updateStage(id, stage, cvDocumentId)).data,
     onSuccess: (updated) => {
       qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
         mergeUpdatedItem(prev ?? [], updated)
@@ -204,7 +211,8 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     getAll,
     getById,
     create: createMutation.mutateAsync,
-    updateStage: (id: string, stage: PipelineStage) => updateStageMutation.mutateAsync({ id, stage }),
+    updateStage: (id: string, stage: PipelineStage, cvDocumentId?: string) =>
+      updateStageMutation.mutateAsync({ id, stage, cvDocumentId }),
     addNote: (id: string, note: string) => addNoteMutation.mutateAsync({ id, note }),
     updateDraft: (id: string, draft: PipelineEmailDraft) => updateDraftMutation.mutateAsync({ id, draft }),
     saveProgress: (

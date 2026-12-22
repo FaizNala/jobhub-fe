@@ -169,6 +169,7 @@ export interface CvAuditExecutionOutcome {
 
 export interface RunCvAuditDto {
   vacancyId?: string;
+  cvDocumentId?: string;
   idempotencyKey?: string;
 }
 
@@ -217,4 +218,163 @@ export interface ApiCvAuditExecution {
   audit?: ApiCvAudit | null;
   subscription?: Record<string, unknown> | null;
   wallet?: Record<string, unknown> | null;
+}
+
+export type CvDocumentKind = 'base' | 'tailored';
+
+export type CvTemplateId =
+  | 'classic_ats'
+  | 'modern_executive'
+  | 'compact_technical'
+  | 'editorial_clean';
+
+export interface CvContactOverride {
+  email?: string;
+  phone?: string;
+  location?: string;
+  portfolio?: string;
+  github?: string;
+  linkedin?: string;
+  showGitHub?: boolean;
+  showPortfolio?: boolean;
+}
+
+export interface CvDocument {
+  id: string;
+  kind: CvDocumentKind;
+  title: string;
+  targetRole: string;
+  seniority?: string;
+  salaryMinOverride?: number;
+  workplaceTypesOverride?: WorkModelType[];
+  isPrimary: boolean;
+  includeInMatching: boolean;
+  templateId: CvTemplateId;
+  contactOverride?: CvContactOverride;
+  targetVacancyId?: string;
+  targetVacancyTitle?: string;
+  targetCompany?: string;
+  sourceCvId?: string;
+  version: number;
+  headline: string;
+  summary: string;
+  skills: string[];
+  hardSkills: string[];
+  softSkills: string[];
+  experiences: WorkExperience[];
+  projects: ProjectItem[];
+  organizations: OrganizationItem[];
+  education: Education[];
+  certifications: CertificationItem[];
+  isReadOnly: boolean;
+  updatedAt: number;
+}
+
+export interface CvEntitlements {
+  effectivePlanSlug: string;
+  isPro: boolean;
+  maxBaseCvs: number;
+  allowedTemplates: CvTemplateId[];
+  multiCvMatching: boolean;
+  maxContextTokens: number;
+}
+
+export interface RoleCoverageEntry {
+  role: string;
+  source: 'cv' | 'exploration';
+  coveredByCvId?: string;
+  coveredByTitle?: string;
+  isFallback: boolean;
+}
+
+export interface CvDocumentListResult {
+  documents: CvDocument[];
+  entitlements: CvEntitlements;
+  activeBaseCount: number;
+  activeTailoredCount: number;
+  roleCoverage: RoleCoverageEntry[];
+  effectiveDiscoveryRoles: string[];
+}
+
+export interface CvSnapshotPayload {
+  fullName: string;
+  location: string;
+  contact: ContactInfo;
+  title: string;
+  targetRole: string;
+  seniority?: string;
+  templateId: CvTemplateId;
+  headline: string;
+  summary: string;
+  skills: string[];
+  hardSkills: string[];
+  softSkills: string[];
+  experiences: WorkExperience[];
+  projects: ProjectItem[];
+  organizations: OrganizationItem[];
+  education: Education[];
+  certifications: CertificationItem[];
+}
+
+export interface CvSnapshot {
+  id: string;
+  cvDocumentId?: string;
+  cvVersion: number;
+  title: string;
+  templateId: CvTemplateId;
+  contentHash: string;
+  snapshot: CvSnapshotPayload;
+  createdAt: number;
+}
+
+export interface CreateBaseCvDto {
+  title: string;
+  targetRole: string;
+  seniority?: string;
+  salaryMinOverride?: number;
+  workplaceTypesOverride?: WorkModelType[];
+  includeInMatching?: boolean;
+  templateId?: CvTemplateId;
+  contactOverride?: CvContactOverride;
+  headline?: string;
+  summary?: string;
+  skills?: string[];
+  hardSkills?: string[];
+  softSkills?: string[];
+  experiences?: WorkExperience[];
+  projects?: ProjectItem[];
+  organizations?: OrganizationItem[];
+  education?: Education[];
+  certifications?: CertificationItem[];
+}
+
+export type UpdateCvDocumentDto = Partial<CreateBaseCvDto> & {
+  version?: number;
+};
+
+export interface TailorCvDto {
+  vacancyId: string;
+  sourceCvId?: string;
+  customInstructions?: string;
+  idempotencyKey?: string;
+}
+
+export interface TailorVerificationReport {
+  verified: boolean;
+  unverifiedClaims: string[];
+  droppedUnknownIds: string[];
+  suggestedSkillsToConfirm: string[];
+  rationale: string;
+}
+
+export interface TailorCvOutcome {
+  cvDocument: CvDocument;
+  atsBefore: ATSMatchResult;
+  atsAfter: ATSMatchResult;
+  report: TailorVerificationReport;
+  subscription?: SubscriptionView;
+  wallet?: WalletView;
+  updated: boolean;
+  modelUsed: string;
+  costCredits: number;
 }
