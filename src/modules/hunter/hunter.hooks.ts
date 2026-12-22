@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import * as Crypto from 'expo-crypto';
 import { ApiRequestError, isAbortError } from '@/services/api/api-client';
+import { createIdempotencyKey } from '@/services/api/api-utils';
 import { queryClient, queryKeys } from '@/services/api/query-client';
 import { useAuthStore } from '@/modules/auth/auth.store';
 import {
@@ -215,7 +215,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         pendingKeyRef.current = {
           sessionId: targetSessionId,
           prompt: idempotencyScope,
-          key: Crypto.randomUUID(),
+          key: createIdempotencyKey(),
         };
       }
 

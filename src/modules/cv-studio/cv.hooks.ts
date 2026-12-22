@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import * as Crypto from 'expo-crypto';
 import { ApiRequestError, extractApiErrorMessage } from '@/services/api/api-client';
+import { createIdempotencyKey } from '@/services/api/api-utils';
 import { queryKeys } from '@/services/api/query-client';
 import { useAuthStore } from '@/modules/auth/auth.store';
 import { calculateCvHealth, cvService } from './cv.service';
@@ -121,7 +121,7 @@ export function useRunCvAudit() {
       const cvDocumentId = typeof input === 'string' ? undefined : input?.cvDocumentId;
       const scope = `${cvDocumentId ?? 'primary'}::${vacancyId ?? '__general__'}`;
       if (!pendingKeyRef.current || pendingKeyRef.current.scope !== scope) {
-        pendingKeyRef.current = { scope, key: Crypto.randomUUID() };
+        pendingKeyRef.current = { scope, key: createIdempotencyKey() };
       }
 
       const outcome = (
