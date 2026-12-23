@@ -78,10 +78,18 @@ export interface DailyDeckCvSummary {
   matchedCount: number;
 }
 
+export interface DailyDeckQuota {
+  limit: number;
+  usedToday: number;
+  remainingToday: number;
+  resetsAt: string;
+}
+
 export interface DailyDeckResult {
   items: Job[];
   activeCvs: DailyDeckCvSummary[];
   multiCvEnabled: boolean;
+  quota?: DailyDeckQuota;
 }
 
 export type CreateJobDto = Omit<Job, 'id'>;

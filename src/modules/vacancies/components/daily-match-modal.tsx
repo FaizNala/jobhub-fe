@@ -23,8 +23,9 @@ import * as Haptics from 'expo-haptics';
 import { Colors, Radius } from '@/constants/theme';
 import { Label, Text } from '@/components/atoms/typography';
 import { useResponsive } from '@/hooks/use-responsive';
-import { DailyDeckCvSummary, Job } from '../vacancies.types';
+import { DailyDeckCvSummary, DailyDeckQuota, Job } from '../vacancies.types';
 import { useDailyMatchDeck } from '../vacancies.hooks';
+import { vacanciesService } from '../vacancies.service';
 import { useVacanciesStore } from '../vacancies.store';
 import { usePipeline } from '@/modules/pipeline';
 import { MatchDeckCard } from './match-deck-card';
@@ -43,6 +44,7 @@ interface DailyMatchModalProps {
   jobs: Job[];
   matchScores?: Record<string, number>;
   activeCvs?: DailyDeckCvSummary[];
+  quota?: DailyDeckQuota;
 }
 
 const SWIPE_THRESHOLD = 96;
@@ -53,6 +55,7 @@ export function DailyMatchModal({
   jobs,
   matchScores = {},
   activeCvs = [],
+  quota,
 }: DailyMatchModalProps) {
   const reducedMotion = useReducedMotion();
   const { isDesktop } = useResponsive();
@@ -62,6 +65,7 @@ export function DailyMatchModal({
   const [deckJobs, setDeckJobs] = useState<Job[]>(jobs);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [history, setHistory] = useState<{ id: string; action: 'pass' | 'track' }[]>([]);
+  const [liveQuota, setLiveQuota] = useState<DailyDeckQuota | undefined>(quota);
   const wasVisibleRef = useRef(false);
   const syncedKeyRef = useRef('');
   const passedJobIds = useVacanciesStore(s => s.passedJobIds);
@@ -92,10 +96,11 @@ export function DailyMatchModal({
       setDeckJobs(jobs);
       setCurrentIndex(0);
       setHistory([]);
+      setLiveQuota(quota);
       setIsAnimatingExit(false);
     }
     wasVisibleRef.current = visible;
-  }, [jobs, visible]);
+  }, [jobs, quota, visible]);
 
   // Sync filtered deck only after the CV-specific query settles.
   useEffect(() => {
@@ -197,12 +202,24 @@ export function DailyMatchModal({
           stage: 'shortlisted',
           notes: ['Saved from Daily Match Deck'],
         }).catch(() => {});
+        vacanciesService
+          .recordDeckAction(currentJob.id, 'save')
+          .then(res => {
+            if (res.data.quota) setLiveQuota(res.data.quota);
+          })
+          .catch(() => {});
 
         setHistory(prev => [...prev, { id: currentJob.id, action: 'track' }]);
         showToast(`Saved ${currentJob.company} to Tracker`);
       } else {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         markJobPassed(currentJob.id);
+        vacanciesService
+          .recordDeckAction(currentJob.id, 'pass')
+          .then(res => {
+            if (res.data.quota) setLiveQuota(res.data.quota);
+          })
+          .catch(() => {});
         setHistory(prev => [...prev, { id: currentJob.id, action: 'pass' }]);
       }
 
@@ -232,6 +249,14 @@ export function DailyMatchModal({
       }
     } else if (lastEntry?.action === 'pass') {
       unmarkJobPassed(lastEntry.id);
+    }
+    if (lastEntry?.id) {
+      vacanciesService
+        .undoDeckAction(lastEntry.id)
+        .then(res => {
+          if (res.data.quota) setLiveQuota(res.data.quota);
+        })
+        .catch(() => {});
     }
     setHistory(prev => prev.slice(0, -1));
     setCurrentIndex(prev => Math.max(0, prev - 1));
@@ -367,7 +392,11 @@ export function DailyMatchModal({
                   })}
                 </View>
                 <Text style={styles.progressLabel}>
-                  {currentJob ? `${currentIndex + 1} / ${totalCount}` : `${totalCount} / ${totalCount} reviewed`}
+                  {liveQuota
+                    ? `${liveQuota.remainingToday}/${liveQuota.limit} left`
+                    : currentJob
+                    ? `${currentIndex + 1} / ${totalCount}`
+                    : `${totalCount} / ${totalCount} reviewed`}
                 </Text>
               </View>
 
@@ -513,6 +542,8 @@ export function DailyMatchModal({
                   trackedCount={trackedCount}
                   savedJobs={savedJobsInSession}
                   passedCount={passedSessionCount}
+                  quotaReached={Boolean(liveQuota && liveQuota.remainingToday <= 0)}
+                  quotaLimit={liveQuota?.limit}
                   onSelectJob={j => setActiveJobDetail(j)}
                   onUndoLast={history.length > 0 ? handleUndo : undefined}
                   onResetDeck={handleResetDeck}

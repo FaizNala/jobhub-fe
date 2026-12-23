@@ -12,6 +12,8 @@ interface MatchDeckEmptyProps {
   trackedCount: number;
   savedJobs: Job[];
   passedCount: number;
+  quotaReached?: boolean;
+  quotaLimit?: number;
   onSelectJob: (job: Job) => void;
   onUndoLast?: () => void;
   onResetDeck: () => void;
@@ -21,6 +23,8 @@ export function MatchDeckEmpty({
   trackedCount,
   savedJobs,
   passedCount,
+  quotaReached = false,
+  quotaLimit,
   onSelectJob,
   onUndoLast,
   onResetDeck,
@@ -49,10 +53,16 @@ export function MatchDeckEmpty({
           <View style={styles.doneIconBadge}>
             <Check size={14} color="#121212" strokeWidth={2.8} />
           </View>
-          <Label style={styles.recapEyebrow}>DECK COMPLETE</Label>
+          <Label style={styles.recapEyebrow}>
+            {quotaReached ? 'DAILY LIMIT REACHED' : 'DECK COMPLETE'}
+          </Label>
         </View>
 
-        <Heading style={styles.recapTitle}>Today&apos;s Triage Summary</Heading>
+        <Heading style={styles.recapTitle}>
+          {quotaReached
+            ? `Reviewed ${quotaLimit ?? savedJobs.length + passedCount} Matches Today`
+            : "Today's Triage Summary"}
+        </Heading>
 
         <View style={styles.metricsRow}>
           <View style={styles.metricBlock}>
@@ -152,20 +162,39 @@ export function MatchDeckEmpty({
             </Pressable>
           ) : null}
 
-          <Pressable
-            onPress={handleReset}
-            style={state => [
-              styles.secondaryBtn,
-              state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Review matches again">
-            <RotateCcw size={14} color="#5A5D54" strokeWidth={2.1} />
-            <Text style={styles.secondaryBtnText}>Review Deck Again</Text>
-          </Pressable>
+          {quotaReached ? (
+            <Pressable
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                router.push('/billing' as any);
+              }}
+              style={state => [
+                styles.secondaryBtn,
+                state.pressed && styles.pressedFade,
+                Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                  ? styles.webFocusRing
+                  : null,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Upgrade plan for more daily matches">
+              <Text style={styles.secondaryBtnText}>Upgrade Plan</Text>
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={handleReset}
+              style={state => [
+                styles.secondaryBtn,
+                state.pressed && styles.pressedFade,
+                Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                  ? styles.webFocusRing
+                  : null,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Review matches again">
+              <RotateCcw size={14} color="#5A5D54" strokeWidth={2.1} />
+              <Text style={styles.secondaryBtnText}>Review Deck Again</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </View>

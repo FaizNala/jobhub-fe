@@ -153,19 +153,42 @@ export function useJobs(
 }
 
 export function useDailyMatchDeck(cvDocumentId?: string, enabled = true) {
+  const qc = useQueryClient();
   const query = useQuery({
     queryKey: queryKeys.vacancies.dailyDeck(cvDocumentId),
     enabled,
     queryFn: async ({ signal }) =>
-      (await vacanciesService.getDailyDeck({ limit: 25, cvDocumentId }, signal)).data,
+      (await vacanciesService.getDailyDeck({ cvDocumentId }, signal)).data,
   });
+
+  const recordDeckAction = useCallback(
+    async (vacancyId: string, action: 'pass' | 'save') => {
+      const res = await vacanciesService.recordDeckAction(vacancyId, action);
+      void qc.invalidateQueries({ queryKey: queryKeys.vacancies.dailyDeck(cvDocumentId) });
+      return res.data.quota;
+    },
+    [cvDocumentId, qc]
+  );
+
+  const undoDeckAction = useCallback(
+    async (vacancyId: string) => {
+      const res = await vacanciesService.undoDeckAction(vacancyId);
+      void qc.invalidateQueries({ queryKey: queryKeys.vacancies.dailyDeck(cvDocumentId) });
+      return res.data.quota;
+    },
+    [cvDocumentId, qc]
+  );
+
   return {
     items: query.data?.items ?? [],
     activeCvs: query.data?.activeCvs ?? [],
     multiCvEnabled: query.data?.multiCvEnabled ?? false,
+    quota: query.data?.quota,
     isLoading: query.isPending,
     isFetching: query.isFetching,
     dataUpdatedAt: query.dataUpdatedAt,
     refresh: query.refetch,
+    recordDeckAction,
+    undoDeckAction,
   };
 }

@@ -68,9 +68,13 @@ export default function HomeScreen() {
   const unreviewedJobs = useMemo(() => {
     const trackedIds = new Set(allItems.map(item => item.job.id));
     const passedIds = new Set(passedJobIds);
+    // Do not bypass server daily quota by falling back to Explore jobs when today's quota is exhausted.
+    if (dailyDeck.quota && dailyDeck.quota.remainingToday <= 0) {
+      return [];
+    }
     const source = dailyDeck.items.length > 0 ? dailyDeck.items : jobs;
     return source.filter(job => !trackedIds.has(job.id) && !passedIds.has(job.id));
-  }, [allItems, dailyDeck.items, jobs, passedJobIds]);
+  }, [allItems, dailyDeck.items, dailyDeck.quota, jobs, passedJobIds]);
 
   const candidateName = user?.name || profile?.fullName || 'Candidate';
   const topJob = unreviewedJobs[0];
@@ -364,6 +368,7 @@ export default function HomeScreen() {
         jobs={unreviewedJobs}
         matchScores={matchScores}
         activeCvs={dailyDeck.activeCvs}
+        quota={dailyDeck.quota}
       />
 
       {/* 4. Single Job Detail Modal */}
