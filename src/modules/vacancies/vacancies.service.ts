@@ -2,7 +2,7 @@ import { apiClient } from '@/services/api/api-client';
 import { ApiResponse } from '@/services/api/api.types';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
 import { ApiVacancy, mapApiVacancyToJob, mapJobDtoToApiPayload } from './vacancies.mapper';
-import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto, DailyDeckResult } from './vacancies.types';
+import { Job, GetJobsQuery, CreateJobDto, UpdateJobDto, DailyDeckQuota, DailyDeckResult } from './vacancies.types';
 
 export const vacanciesService = {
   /**
@@ -74,7 +74,7 @@ export const vacanciesService = {
     const response = await apiClient.get<Record<string, unknown>>('/api/v1/vacancies/daily-deck', {
       signal,
       params: {
-        limit: params?.limit ?? 20,
+        limit: params?.limit,
         cv_document_id: params?.cvDocumentId,
         include_tracked: params?.includeTracked,
       },
@@ -92,12 +92,80 @@ export const vacanciesService = {
           matchedCount: Number(c?.matched_count ?? 0),
         }))
       : [];
+    const rawQuota = raw.quota && typeof raw.quota === 'object' ? (raw.quota as Record<string, unknown>) : null;
+    const quota: DailyDeckQuota | undefined = rawQuota
+      ? {
+          limit: Number(rawQuota.limit ?? 10),
+          usedToday: Number(rawQuota.used_today ?? rawQuota.usedToday ?? 0),
+          remainingToday: Number(rawQuota.remaining_today ?? rawQuota.remainingToday ?? 0),
+          resetsAt: String(rawQuota.resets_at ?? rawQuota.resetsAt ?? ''),
+        }
+      : undefined;
     return {
       ...response,
       data: {
         items,
         activeCvs,
         multiCvEnabled: Boolean(raw.multi_cv_enabled),
+        ...(quota ? { quota } : {}),
+      },
+    };
+  },
+
+  recordDeckAction: async (
+    vacancyId: string,
+    action: 'pass' | 'save'
+  ): Promise<ApiResponse<{ quota?: DailyDeckQuota }>> => {
+    if (apiClient.getMockMode()) {
+      return { success: true, status: 200, data: {} };
+    }
+    const response = await apiClient.post<Record<string, unknown>>(
+      '/api/v1/vacancies/daily-deck/actions',
+      { vacancy_id: Number(vacancyId), action }
+    );
+    const rawQuota =
+      response.data?.quota && typeof response.data.quota === 'object'
+        ? (response.data.quota as Record<string, unknown>)
+        : null;
+    return {
+      ...response,
+      data: {
+        quota: rawQuota
+          ? {
+              limit: Number(rawQuota.limit ?? 10),
+              usedToday: Number(rawQuota.used_today ?? 0),
+              remainingToday: Number(rawQuota.remaining_today ?? 0),
+              resetsAt: String(rawQuota.resets_at ?? ''),
+            }
+          : undefined,
+      },
+    };
+  },
+
+  undoDeckAction: async (
+    vacancyId: string
+  ): Promise<ApiResponse<{ quota?: DailyDeckQuota }>> => {
+    if (apiClient.getMockMode()) {
+      return { success: true, status: 200, data: {} };
+    }
+    const response = await apiClient.delete<Record<string, unknown>>(
+      `/api/v1/vacancies/daily-deck/actions/${encodeURIComponent(vacancyId)}`
+    );
+    const rawQuota =
+      response.data?.quota && typeof response.data.quota === 'object'
+        ? (response.data.quota as Record<string, unknown>)
+        : null;
+    return {
+      ...response,
+      data: {
+        quota: rawQuota
+          ? {
+              limit: Number(rawQuota.limit ?? 10),
+              usedToday: Number(rawQuota.used_today ?? 0),
+              remainingToday: Number(rawQuota.remaining_today ?? 0),
+              resetsAt: String(rawQuota.resets_at ?? ''),
+            }
+          : undefined,
       },
     };
   },
