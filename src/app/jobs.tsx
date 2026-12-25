@@ -3,7 +3,8 @@ import { Colors, ControlPresets, Layout, Radius } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
 import { WorkspaceHeader } from "@/components/organisms/workspace-header";
 import { useResponsive } from "@/hooks/use-responsive";
-import { Job, JobDetailModal } from "@/modules/vacancies";
+import { useAuth } from "@/modules/auth";
+import { useCvDocuments, type CvDocument } from "@/modules/cv-studio";
 import {
   PipelineCard,
   PipelineEmptyState,
@@ -13,6 +14,7 @@ import {
   PipelineStageModal,
   PipelineStageTabs,
   PipelineWorkplaceFilter,
+  type TrackerWorkspaceTab,
   usePipeline,
 } from "@/modules/pipeline";
 import * as Haptics from "expo-haptics";
@@ -41,6 +43,8 @@ const VALID_STAGES: ReadonlySet<string> = new Set([
   "offered",
   "rejected",
 ]);
+
+const VALID_TABS: ReadonlySet<string> = new Set(["cv", "progress", "spec"]);
 
 const STAGE_LABELS: Record<string, string> = {
   all: "All Applications",
@@ -86,7 +90,20 @@ export default function JobsScreen() {
     remove,
   } = usePipeline();
 
-  const { stage: stageParam } = useLocalSearchParams<{ stage?: string }>();
+  const { isAuthenticated } = useAuth();
+  const { documents: cvDocuments } = useCvDocuments(isAuthenticated);
+  const tailoredCvByVacancyId = useMemo(() => {
+    const map = new Map<string, CvDocument>();
+    for (const doc of cvDocuments) {
+      if (doc.kind === "tailored" && doc.targetVacancyId && !doc.isReadOnly) {
+        map.set(doc.targetVacancyId, doc);
+      }
+    }
+    return map;
+  }, [cvDocuments]);
+
+  const { stage: stageParam, itemId: itemIdParam, tab: tabParam } =
+    useLocalSearchParams<{ stage?: string; itemId?: string; tab?: string }>();
 
   useEffect(() => {
     const normalized = Array.isArray(stageParam) ? stageParam[0] : stageParam;
@@ -95,8 +112,41 @@ export default function JobsScreen() {
     }
   }, [setSelectedStage, stageParam]);
 
-  const [detailJob, setDetailJob] = useState<Job | null>(null);
   const [managingItemId, setManagingItemId] = useState<string | null>(null);
+  const [managingInitialTab, setManagingInitialTab] =
+    useState<TrackerWorkspaceTab | undefined>(undefined);
+  const normalizedItemId = Array.isArray(itemIdParam)
+    ? itemIdParam[0]
+    : itemIdParam;
+  const normalizedTab = Array.isArray(tabParam) ? tabParam[0] : tabParam;
+  const matchedDeepLink = normalizedItemId
+    ? allItems.find((i) => i.id === normalizedItemId) ?? null
+    : null;
+  const routeItemKey = `${normalizedItemId ?? ""}:${normalizedTab ?? ""}:${matchedDeepLink?.id ?? ""}`;
+  const [lastRouteItemKey, setLastRouteItemKey] = useState<string>("");
+  if (routeItemKey !== lastRouteItemKey) {
+    setLastRouteItemKey(routeItemKey);
+    if (matchedDeepLink) {
+      setManagingInitialTab(
+        normalizedTab && VALID_TABS.has(normalizedTab)
+          ? (normalizedTab as TrackerWorkspaceTab)
+          : undefined,
+      );
+      setManagingItemId(matchedDeepLink.id);
+    }
+  }
+
+  const deepLinkStageMismatch = Boolean(
+    matchedDeepLink && selectedStage !== "all" && matchedDeepLink.stage !== selectedStage,
+  );
+  const syncedMismatchRef = useRef<string>("");
+  useEffect(() => {
+    if (!matchedDeepLink || !deepLinkStageMismatch) return;
+    if (syncedMismatchRef.current === routeItemKey) return;
+    syncedMismatchRef.current = routeItemKey;
+    setSelectedStage("all");
+  }, [deepLinkStageMismatch, matchedDeepLink, routeItemKey, setSelectedStage]);
+
   const managingItem = useMemo(
     () => (managingItemId ? allItems.find((i) => i.id === managingItemId) ?? null : null),
     [allItems, managingItemId],
@@ -394,8 +444,11 @@ export default function JobsScreen() {
                   <View key={item.id} style={cardStyle}>
                     <PipelineCard
                       item={item}
-                      onViewDetail={(j) => setDetailJob(j)}
-                      onManageStage={(i) => setManagingItemId(i.id)}
+                      tailoredCv={tailoredCvByVacancyId.get(item.job.id) ?? null}
+                      onOpenWorkspace={(i, tab) => {
+                        setManagingInitialTab(tab);
+                        setManagingItemId(i.id);
+                      }}
                     />
                   </View>
                 );
@@ -413,13 +466,6 @@ export default function JobsScreen() {
         </View>
       </ScrollView>
 
-      {/* Full Job Spec Detail Modal */}
-      <JobDetailModal
-        job={detailJob}
-        visible={Boolean(detailJob)}
-        onClose={() => setDetailJob(null)}
-      />
-
       {/* Sort & Workplace Filter Sheet */}
       <PipelineFilterModal
         visible={filterVisible}
@@ -433,11 +479,15 @@ export default function JobsScreen() {
         onClose={() => setFilterVisible(false)}
       />
 
-      {/* Stage Progression Update Modal */}
+      {/* Unified Application Workspace Drawer / Sheet */}
       <PipelineStageModal
         item={managingItem}
         visible={Boolean(managingItem)}
-        onClose={() => setManagingItemId(null)}
+        initialTab={managingInitialTab}
+        onClose={() => {
+          setManagingItemId(null);
+          setManagingInitialTab(undefined);
+        }}
         onUpdateStage={updateStage}
         onAddNote={addNote}
         onSaveProgress={saveProgress}

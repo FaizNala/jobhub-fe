@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -19,6 +19,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { ApiRequestError, extractApiErrorMessage } from '@/services/api/api-client';
 import { useJobs } from '@/modules/vacancies';
 import { vacanciesService } from '@/modules/vacancies/vacancies.service';
+import { usePipeline } from '@/modules/pipeline';
 import { useCreateBaseCv, useTailorCv } from '../cv-documents.hooks';
 import type {
   CvDocument,
@@ -42,6 +43,24 @@ export interface CreateCvModalProps {
 }
 
 const WORK_MODELS: WorkModelType[] = ['Remote', 'Hybrid', 'On-Site'];
+
+const STAGE_PRIORITY: Record<string, number> = {
+  shortlisted: 0,
+  scouted: 1,
+  applied: 2,
+  interviewing: 3,
+  offered: 4,
+  rejected: 5,
+};
+
+const TRACKED_STAGE_LABEL: Record<string, string> = {
+  shortlisted: 'Shortlist',
+  scouted: 'Scouted',
+  applied: 'Applied',
+  interviewing: 'Interview',
+  offered: 'Offer',
+  rejected: 'Closed',
+};
 
 export function CreateCvModal(props: CreateCvModalProps) {
   if (!props.visible) return null;
@@ -68,6 +87,7 @@ function CreateCvModalBody({
     ignoreFilters: true,
     enabled: visible,
   });
+  const { allItems: pipelineItems } = usePipeline();
   const createBase = useCreateBaseCv();
   const tailorCv = useTailorCv();
 
@@ -110,6 +130,31 @@ function CreateCvModalBody({
     staleTime: 30_000,
   });
 
+  const trackedEntries = useMemo(() => {
+    const sorted = [...pipelineItems].sort((a, b) => {
+      const rankDiff = (STAGE_PRIORITY[a.stage] ?? 9) - (STAGE_PRIORITY[b.stage] ?? 9);
+      if (rankDiff !== 0) return rankDiff;
+      return b.updatedAt - a.updatedAt;
+    });
+    return sorted.map((item) => ({
+      job: item.job,
+      stageLabel: TRACKED_STAGE_LABEL[item.stage] ?? 'Tracked',
+    }));
+  }, [pipelineItems]);
+
+  const trackedStageMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of trackedEntries) {
+      map.set(entry.job.id, entry.stageLabel);
+    }
+    return map;
+  }, [trackedEntries]);
+
+  const trackedIdSet = useMemo(
+    () => new Set(trackedEntries.map((entry) => entry.job.id)),
+    [trackedEntries],
+  );
+
   const displayedJobs =
     debouncedVacancyQuery.length >= 2 ? searchedJobs : jobs.slice(0, 12);
   const isBusyVacancies =
@@ -118,6 +163,7 @@ function CreateCvModalBody({
   const quotaReached = activeBaseCount >= entitlements.maxBaseCvs;
   const effectiveVacancyId = selectedVacancyId || '';
   const selectedJobMatch =
+    trackedEntries.find((e) => e.job.id === effectiveVacancyId)?.job ??
     jobs.find((j) => j.id === effectiveVacancyId) ??
     searchedJobs.find((j) => j.id === effectiveVacancyId) ??
     null;
@@ -133,30 +179,64 @@ function CreateCvModalBody({
     staleTime: 60_000,
   });
 
-  const orderedJobs = (() => {
-    if (!effectiveVacancyId) return displayedJobs;
-    const matchInList = displayedJobs.find((j) => j.id === effectiveVacancyId);
-    if (matchInList) {
-      return [matchInList, ...displayedJobs.filter((j) => j.id !== effectiveVacancyId)];
-    }
-    const pinnedJob = selectedJobMatch ?? fetchedSelectedJob ?? null;
-    if (pinnedJob) {
-      return [pinnedJob, ...displayedJobs];
-    }
+  const pinnedJob = (() => {
+    if (!effectiveVacancyId) return null;
+    if (selectedJobMatch) return selectedJobMatch;
+    if (fetchedSelectedJob) return fetchedSelectedJob;
     const fallbackRaw =
       effectiveVacancyId === initialVacancyId && initialVacancyLabel
         ? initialVacancyLabel
         : `Vacancy #${effectiveVacancyId}`;
     const [fallbackTitle, fallbackCompany = ''] = fallbackRaw.split(' @ ');
-    return [
-      {
-        id: effectiveVacancyId,
-        title: fallbackTitle.trim(),
-        company: fallbackCompany.trim(),
-      } as (typeof displayedJobs)[number],
-      ...displayedJobs,
-    ];
+    return {
+      id: effectiveVacancyId,
+      title: fallbackTitle.trim(),
+      company: fallbackCompany.trim(),
+    } as (typeof displayedJobs)[number];
   })();
+
+  const { trackedSectionJobs, otherSectionJobs } = useMemo(() => {
+    const queryLower = debouncedVacancyQuery.toLowerCase();
+    const filteredTracked =
+      queryLower.length >= 2
+        ? trackedEntries
+            .filter(
+              (entry) =>
+                entry.job.title.toLowerCase().includes(queryLower) ||
+                entry.job.company.toLowerCase().includes(queryLower),
+            )
+            .map((entry) => entry.job)
+        : trackedEntries.map((entry) => entry.job);
+
+    const trackedIds = new Set(filteredTracked.map((j) => j.id));
+    const others = displayedJobs.filter(
+      (j) => !trackedIds.has(j.id) && !(queryLower.length < 2 && trackedIdSet.has(j.id)),
+    );
+
+    if (pinnedJob) {
+      if (trackedIdSet.has(pinnedJob.id)) {
+        return {
+          trackedSectionJobs: [
+            pinnedJob,
+            ...filteredTracked.filter((j) => j.id !== pinnedJob.id),
+          ],
+          otherSectionJobs: others.filter((j) => j.id !== pinnedJob.id),
+        };
+      }
+      return {
+        trackedSectionJobs: filteredTracked,
+        otherSectionJobs: [
+          pinnedJob,
+          ...others.filter((j) => j.id !== pinnedJob.id),
+        ],
+      };
+    }
+
+    return {
+      trackedSectionJobs: filteredTracked,
+      otherSectionJobs: others,
+    };
+  }, [debouncedVacancyQuery, displayedJobs, pinnedJob, trackedEntries, trackedIdSet]);
 
   const handleDismiss = () => {
     if (tailorResult) {
@@ -426,49 +506,125 @@ function CreateCvModalBody({
                   </View>
 
                   <View style={styles.vacancyList}>
-                    {isBusyVacancies && orderedJobs.length === 0 ? (
+                    {isBusyVacancies &&
+                    trackedSectionJobs.length === 0 &&
+                    otherSectionJobs.length === 0 ? (
                       <View style={styles.emptyVacancyBox}>
                         <ActivityIndicator size="small" color="#121212" />
                         <Body style={styles.helperText}>Searching openings...</Body>
                       </View>
-                    ) : orderedJobs.length === 0 ? (
+                    ) : trackedSectionJobs.length === 0 &&
+                      otherSectionJobs.length === 0 ? (
                       <View style={styles.emptyVacancyBox}>
                         <Body style={styles.helperText}>
                           No matching vacancies found. Try another keyword.
                         </Body>
                       </View>
                     ) : (
-                      orderedJobs.map((job) => {
-                        const active = effectiveVacancyId === job.id;
-                        return (
-                          <Pressable
-                            key={job.id}
-                            onPress={() => setSelectedVacancyId(job.id)}
-                            style={(state) => [
-                              styles.vacancyRow,
-                              active && styles.vacancyRowActive,
-                              state.pressed && styles.pressedFade,
-                              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                                ? styles.webFocusRing
-                                : null,
-                            ]}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected: active }}
-                          >
-                            <Body
-                              numberOfLines={1}
-                              style={[styles.vacancyTitle, active && styles.vacancyTitleActive]}
-                            >
-                              {job.title}
-                            </Body>
-                            {job.company ? (
-                              <Body numberOfLines={1} style={styles.vacancyCompany}>
-                                {job.company}
-                              </Body>
-                            ) : null}
-                          </Pressable>
-                        );
-                      })
+                      <>
+                        {trackedSectionJobs.length > 0 ? (
+                          <View style={styles.vacancyGroup}>
+                            <Label style={styles.vacancyGroupLabel}>
+                              FROM YOUR TRACKER
+                            </Label>
+                            {trackedSectionJobs.map((job) => {
+                              const active = effectiveVacancyId === job.id;
+                              const stageLabel = trackedStageMap.get(job.id);
+                              return (
+                                <Pressable
+                                  key={`tracked-${job.id}`}
+                                  onPress={() => setSelectedVacancyId(job.id)}
+                                  style={(state) => [
+                                    styles.vacancyRow,
+                                    active && styles.vacancyRowActive,
+                                    state.pressed && styles.pressedFade,
+                                    Platform.OS === 'web' &&
+                                    (state as { focused?: boolean }).focused
+                                      ? styles.webFocusRing
+                                      : null,
+                                  ]}
+                                  accessibilityRole="button"
+                                  accessibilityState={{ selected: active }}
+                                >
+                                  <View style={styles.vacancyRowTop}>
+                                    <Body
+                                      numberOfLines={1}
+                                      style={[
+                                        styles.vacancyTitle,
+                                        styles.vacancyTitleFlex,
+                                        active && styles.vacancyTitleActive,
+                                      ]}
+                                    >
+                                      {job.title}
+                                    </Body>
+                                    {stageLabel ? (
+                                      <View style={styles.trackedStagePill}>
+                                        <Label style={styles.trackedStagePillText}>
+                                          {stageLabel}
+                                        </Label>
+                                      </View>
+                                    ) : null}
+                                  </View>
+                                  {job.company ? (
+                                    <Body numberOfLines={1} style={styles.vacancyCompany}>
+                                      {job.company}
+                                    </Body>
+                                  ) : null}
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        ) : debouncedVacancyQuery.length < 2 ? (
+                          <Body style={styles.trackerEmptyHint}>
+                            Save roles from Match Deck or Explore to prioritize them here, or pick an opening below.
+                          </Body>
+                        ) : null}
+
+                        {otherSectionJobs.length > 0 ? (
+                          <View style={styles.vacancyGroup}>
+                            <Label style={styles.vacancyGroupLabel}>
+                              {trackedSectionJobs.length > 0
+                                ? 'MORE OPENINGS'
+                                : 'ALL OPENINGS'}
+                            </Label>
+                            {otherSectionJobs.map((job) => {
+                              const active = effectiveVacancyId === job.id;
+                              return (
+                                <Pressable
+                                  key={job.id}
+                                  onPress={() => setSelectedVacancyId(job.id)}
+                                  style={(state) => [
+                                    styles.vacancyRow,
+                                    active && styles.vacancyRowActive,
+                                    state.pressed && styles.pressedFade,
+                                    Platform.OS === 'web' &&
+                                    (state as { focused?: boolean }).focused
+                                      ? styles.webFocusRing
+                                      : null,
+                                  ]}
+                                  accessibilityRole="button"
+                                  accessibilityState={{ selected: active }}
+                                >
+                                  <Body
+                                    numberOfLines={1}
+                                    style={[
+                                      styles.vacancyTitle,
+                                      active && styles.vacancyTitleActive,
+                                    ]}
+                                  >
+                                    {job.title}
+                                  </Body>
+                                  {job.company ? (
+                                    <Body numberOfLines={1} style={styles.vacancyCompany}>
+                                      {job.company}
+                                    </Body>
+                                  ) : null}
+                                </Pressable>
+                              );
+                            })}
+                          </View>
+                        ) : null}
+                      </>
                     )}
                   </View>
 
@@ -904,7 +1060,45 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   vacancyList: {
+    gap: 10,
+  },
+  vacancyGroup: {
     gap: 6,
+  },
+  vacancyGroupLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.7,
+    color: '#5A5D54',
+    marginTop: 2,
+  },
+  trackerEmptyHint: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#5A5D54',
+  },
+  vacancyRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  vacancyTitleFlex: {
+    flex: 1,
+  },
+  trackedStagePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.full,
+    backgroundColor: '#EFFCD3',
+    borderWidth: 1,
+    borderColor: '#98DA18',
+    flexShrink: 0,
+  },
+  trackedStagePillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#2F4F00',
   },
   emptyVacancyBox: {
     paddingVertical: 16,
