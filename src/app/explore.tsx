@@ -25,6 +25,7 @@ import {
   JobDetailContent,
   JobDetailModal,
   useJobs,
+  type Job,
 } from '@/modules/vacancies';
 
 export default function ExploreJobsScreen() {
@@ -32,20 +33,21 @@ export default function ExploreJobsScreen() {
   const masterWidth = contentWidth >= 1160 ? 416 : 356;
   const dockClearance = useDockClearance(undefined, 28);
   const { isAuthenticated } = useAuth();
-  const { documents } = useCvDocuments(isAuthenticated);
-  const baseCvs = documents.filter(d => d.kind === 'base');
+  const { documents, entitlements } = useCvDocuments(isAuthenticated);
+  const baseCvs = documents.filter(
+    d => d.kind === 'base' && !d.isReadOnly && (entitlements.multiCvMatching || d.isPrimary),
+  );
   const [selectedCvFilter, setSelectedCvFilter] = useState<string | undefined>(undefined);
+  const [activeJob, setActiveJob] = useState<Job | null>(null);
 
   const {
     jobs,
-    activeJob,
     selectedCategory,
     searchQuery,
     isLoading,
     error,
     setSelectedCategory,
     setSearchQuery,
-    setActiveJob,
     refresh,
   } = useJobs('all', { cvDocumentId: selectedCvFilter });
 

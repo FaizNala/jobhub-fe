@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/services/api/query-client';
 import {
   ActivityIndicator,
   Platform,
@@ -39,6 +41,7 @@ import {
 } from '@/modules/billing';
 
 export default function BillingScreen() {
+  const queryClient = useQueryClient();
   const { isDesktop, isTablet, isTabletUp, showSidebar, gutter } = useResponsive();
   const isWide = isDesktop || isTablet;
   const dockClearance = useDockClearance(undefined, 32);
@@ -94,7 +97,13 @@ export default function BillingScreen() {
   };
 
   const handleRefreshAll = () => {
-    Promise.all([refreshWallet(), refreshLedger()]).catch(() => {});
+    Promise.all([
+      refreshWallet(),
+      refreshLedger(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.cv.documents() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.cv.audits() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all }),
+    ]).catch(() => {});
   };
 
   const monthlyCredits = Math.floor((wallet?.monthlyAllowanceMicroUsd ?? 0) / 1000);
@@ -117,9 +126,9 @@ export default function BillingScreen() {
           : null,
       ]}
       accessibilityRole="button"
-      accessibilityLabel="Back to profile">
+      accessibilityLabel="Go back">
       <ChevronLeft size={18} color="#121212" />
-      {isTablet ? <Text style={styles.backText}>Profile</Text> : null}
+      {isTablet ? <Text style={styles.backText}>Back</Text> : null}
     </Pressable>
   ) : undefined;
 

@@ -141,9 +141,16 @@ export function mapApiAuditToCvAudit(raw: ApiCvAudit): CvAudit {
   const rewrites: CvAuditRewrite[] = Array.isArray(res.bullet_rewrites)
     ? res.bullet_rewrites.map((item) => ({
         section: item?.section ?? '',
+        ...(item?.target_type ? { targetType: item.target_type } : {}),
+        ...(item?.source_id ? { sourceId: item.source_id } : {}),
+        ...(item?.bullet_index !== undefined ? { bulletIndex: item.bullet_index } : {}),
         original: item?.original ?? '',
         suggested: item?.suggested ?? '',
         reason: item?.reason ?? '',
+        ...(typeof item?.verified === 'boolean' ? { verified: item.verified } : {}),
+        ...(Array.isArray(item?.unverified_claims)
+          ? { unverifiedClaims: item.unverified_claims }
+          : {}),
       }))
     : [];
 
@@ -153,10 +160,43 @@ export function mapApiAuditToCvAudit(raw: ApiCvAudit): CvAudit {
       raw.vacancy_id !== undefined && raw.vacancy_id !== null && String(raw.vacancy_id).trim() !== ''
         ? String(raw.vacancy_id)
         : null,
+    ...(raw.cv_document_id !== undefined && raw.cv_document_id !== null && String(raw.cv_document_id).trim() !== ''
+      ? { cvDocumentId: String(raw.cv_document_id) }
+      : {}),
+    ...(typeof raw.cv_version === 'number' ? { cvVersion: raw.cv_version } : {}),
+    ...(raw.cv_title ? { cvTitle: raw.cv_title } : {}),
+    ...(raw.vacancy_title ? { vacancyTitle: raw.vacancy_title } : {}),
+    ...(raw.vacancy_company ? { vacancyCompany: raw.vacancy_company } : {}),
+    ...(Array.isArray(raw.applied_indices)
+      ? { appliedIndices: raw.applied_indices.filter((n): n is number => typeof n === 'number') }
+      : {}),
+    ...(typeof raw.applied_cv_version === 'number'
+      ? { appliedCvVersion: raw.applied_cv_version }
+      : {}),
+    ...(typeof raw.current_cv_version === 'number' ? { currentCvVersion: raw.current_cv_version } : {}),
+    ...(raw.cv_kind === 'base' || raw.cv_kind === 'tailored' ? { cvKind: raw.cv_kind } : {}),
+    ...(raw.source_cv_id !== undefined && raw.source_cv_id !== null && String(raw.source_cv_id).trim() !== ''
+      ? { sourceCvId: String(raw.source_cv_id) }
+      : {}),
+    ...(typeof raw.is_stale === 'boolean' ? { isStale: raw.is_stale } : {}),
+    ...(typeof raw.can_apply === 'boolean' ? { canApply: raw.can_apply } : {}),
+    ...(typeof raw.is_vacancy_active === 'boolean' ? { isVacancyActive: raw.is_vacancy_active } : {}),
     tier: normalizeAuditTier(raw.tier),
     modelUsed: raw.model_used ?? '',
     result: {
       overallScore: Math.max(0, Math.min(100, Number(res.overall_score ?? 0))),
+      ...(typeof res.baseline_score === 'number' ? { baselineScore: res.baseline_score } : {}),
+      ...(res.score_mode === 'vacancy_match' || res.score_mode === 'general_cv'
+        ? { scoreMode: res.score_mode }
+        : {}),
+      ...(res.rubric_version ? { rubricVersion: res.rubric_version } : {}),
+      ...(typeof res.deterministic_score === 'number'
+        ? { deterministicScore: res.deterministic_score }
+        : {}),
+      ...(typeof res.semantic_score === 'number' ? { semanticScore: res.semantic_score } : {}),
+      ...(Array.isArray(res.detected_issues)
+        ? { detectedIssues: res.detected_issues.filter((s): s is string => typeof s === 'string') }
+        : {}),
       summary: res.summary ?? '',
       strengths: Array.isArray(res.strengths) ? res.strengths : [],
       gaps: Array.isArray(res.gaps) ? res.gaps : [],

@@ -261,6 +261,9 @@ export default function SetupProfileScreen() {
       );
       const updatedRes = await cvService.updateProfile(dto);
       queryClient.setQueryData(queryKeys.cv.profile(), updatedRes.data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.cv.documents() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
     } catch {
       // Local onboarding store already persisted; avoid blocking workspace entry when offline
     } finally {

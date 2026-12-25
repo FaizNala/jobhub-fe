@@ -11,6 +11,7 @@ import {
   getStatusTickerSummary,
   isPreferencesOnlyCvUpdate,
   isTrivialPlanOnlySteps,
+  mapApiFocusContext,
   mapApiHunterExecutionOutcome,
   mapApiHunterMessage,
   mapApiHunterSession,
@@ -517,18 +518,54 @@ describe('hunter.mapper', () => {
 
     const updated = extractCvUpdateFromSteps([
       {
-        id: 'step-cv-doc-update-42',
-        label: 'Updated Project Lead',
+        id: 'step-cv-doc-update-42-a',
+        label: 'Updated Summary',
         status: 'completed',
         timestamp: 1700000000,
         meta: {
           type: 'cv_updated',
           cv_document_id: 42,
           mode: 'merge',
-          summary_items: ['Updated Headline'],
+          summary_items: ['Updated Summary', 'Updated Headline'],
+        },
+      },
+      {
+        id: 'step-cv-doc-update-42',
+        label: 'Updated Project Lead',
+        status: 'completed',
+        timestamp: 1700000001,
+        meta: {
+          type: 'cv_updated',
+          cv_document_id: 42,
+          mode: 'merge',
+          summary_items: ['Updated Headline', '+3 Skills'],
         },
       },
     ]);
     expect(updated?.cvDocumentId).toBe('42');
+    expect(updated?.summaryItems).toEqual(['Updated Summary', 'Updated Headline', '+3 Skills']);
+  });
+
+  it('preserves auditId and roleLabel in session focus context round-trip', () => {
+    const focus = mapApiFocusContext({
+      kind: 'dual',
+      cv_document_id: 5,
+      vacancy_id: 12,
+      audit_id: 99,
+      cv_label: 'Barista CV',
+      role_label: 'Head Barista',
+      label: 'Barista CV · Head Barista',
+    });
+    expect(focus?.auditId).toBe('99');
+    expect(focus?.roleLabel).toBe('Head Barista');
+    expect(mapFocusContextToApiPayload(focus)).toEqual({
+      kind: 'dual',
+      cv_document_id: 5,
+      vacancy_id: 12,
+      audit_id: 99,
+      cv_label: 'Barista CV',
+      role_label: 'Head Barista',
+      label: 'Barista CV · Head Barista',
+    });
   });
 });

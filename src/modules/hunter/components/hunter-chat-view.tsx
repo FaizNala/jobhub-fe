@@ -20,6 +20,7 @@ import { useHunterChat } from '../hunter.hooks';
 import { useHunterLaunchStore } from '../hunter-launch.store';
 import type {
   HunterAttachment,
+  HunterFocusContext,
   HunterMentionOption,
 } from '../hunter.types';
 import { useCvDocuments } from '@/modules/cv-studio';
@@ -90,14 +91,23 @@ export function HunterChatView() {
       ? 760
       : Layout.maxWidthContent;
 
+  const failedLaunchRef = useRef<{
+    title: string;
+    focus: HunterFocusContext;
+    initialDraft?: string;
+  } | null>(null);
+
   useEffect(() => {
     if (!pendingLaunch) return;
     const launch = useHunterLaunchStore.getState().consumeLaunch();
     if (!launch) return;
     const rawTitle = launch.title?.trim() || launch.focus.label || 'New Hunt';
     const title = rawTitle.length > 42 ? `${rawTitle.slice(0, 39)}...` : rawTitle;
-    void createNewSession({ title, focusContext: launch.focus }).then(() => {
-      setInputText('');
+    failedLaunchRef.current = { title, focus: launch.focus, initialDraft: launch.initialDraft };
+    void createNewSession({ title, focusContext: launch.focus }).then((created) => {
+      if (!created) return;
+      failedLaunchRef.current = null;
+      setInputText(launch.initialDraft ?? '');
       setAttachedFile(null);
       setAttachmentError(null);
     });
@@ -270,6 +280,9 @@ export function HunterChatView() {
           roleLabel: rolePart,
           pipelineItemId: prev.pipelineItemId,
           vacancyId: prev.vacancyId,
+          ...(prev.auditId && prev.cvDocumentId === option.cvDocumentId
+            ? { auditId: prev.auditId }
+            : {}),
           label: `${option.label} · ${rolePart}`,
         });
         return;
@@ -278,6 +291,9 @@ export function HunterChatView() {
         kind: 'cv',
         cvDocumentId: option.cvDocumentId,
         cvLabel: option.label,
+        ...(prev?.auditId && prev.cvDocumentId === option.cvDocumentId
+          ? { auditId: prev.auditId }
+          : {}),
         label: option.label,
         subtitle: option.subtitle,
       });
@@ -293,6 +309,9 @@ export function HunterChatView() {
         roleLabel: option.label,
         pipelineItemId: option.pipelineItemId,
         vacancyId: option.vacancyId,
+        ...(prev.auditId && prev.vacancyId === option.vacancyId
+          ? { auditId: prev.auditId }
+          : {}),
         label: `${cvPart} · ${option.label}`,
       });
       return;
@@ -303,6 +322,9 @@ export function HunterChatView() {
       pipelineItemId: option.pipelineItemId,
       vacancyId: option.vacancyId,
       roleLabel: option.label,
+      ...(prev?.auditId && prev.vacancyId === option.vacancyId
+        ? { auditId: prev.auditId }
+        : {}),
       label: option.label,
       subtitle: option.subtitle,
     });
@@ -455,6 +477,18 @@ export function HunterChatView() {
                       if (isInsufficientCredits) {
                         clearError();
                         router.push('/billing' as any);
+                      } else if (failedLaunchRef.current) {
+                        const failed = failedLaunchRef.current;
+                        void createNewSession({
+                          title: failed.title,
+                          focusContext: failed.focus,
+                        }).then((created) => {
+                          if (!created) return;
+                          failedLaunchRef.current = null;
+                          setInputText(failed.initialDraft ?? '');
+                          setAttachedFile(null);
+                          setAttachmentError(null);
+                        });
                       } else {
                         retryLastPrompt();
                       }

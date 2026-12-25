@@ -96,10 +96,10 @@ export function resolveEffectiveContact(
   const resolved: ContactInfo = {
     email: ov.email?.trim() ? ov.email.trim() : base.email,
     location: ov.location?.trim() ? ov.location.trim() : base.location,
-    phone: ov.phone !== undefined ? ov.phone : base.phone,
-    linkedin: ov.linkedin !== undefined ? ov.linkedin : base.linkedin,
-    github: ov.github !== undefined ? ov.github : base.github,
-    portfolio: ov.portfolio !== undefined ? ov.portfolio : base.portfolio,
+    phone: ov.phone?.trim() ? ov.phone.trim() : base.phone,
+    linkedin: ov.linkedin?.trim() ? ov.linkedin.trim() : base.linkedin,
+    github: ov.github?.trim() ? ov.github.trim() : base.github,
+    portfolio: ov.portfolio?.trim() ? ov.portfolio.trim() : base.portfolio,
   };
   if (ov.showGitHub === false) {
     resolved.github = undefined;

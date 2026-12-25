@@ -16,7 +16,7 @@ import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
 import { Body, Heading, Label, TextInput } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
-import { extractApiErrorMessage } from '@/services/api/api-client';
+import { ApiRequestError, extractApiErrorMessage } from '@/services/api/api-client';
 import { useJobs } from '@/modules/vacancies';
 import { vacanciesService } from '@/modules/vacancies/vacancies.service';
 import { useCreateBaseCv, useTailorCv } from '../cv-documents.hooks';
@@ -32,6 +32,11 @@ export interface CreateCvModalProps {
   baseCvs: CvDocument[];
   entitlements: CvEntitlements;
   activeBaseCount: number;
+  initialMode?: 'tailor' | 'base';
+  initialSourceCvId?: string;
+  initialVacancyId?: string;
+  initialVacancyLabel?: string;
+  initialAuditId?: string;
   onClose: () => void;
   onCreated: (doc: CvDocument) => void;
 }
@@ -48,12 +53,17 @@ function CreateCvModalBody({
   baseCvs,
   entitlements,
   activeBaseCount,
+  initialMode,
+  initialSourceCvId,
+  initialVacancyId,
+  initialVacancyLabel,
+  initialAuditId,
   onClose,
   onCreated,
 }: CreateCvModalProps) {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
-  const [mode, setMode] = useState<'tailor' | 'base'>('tailor');
+  const [mode, setMode] = useState<'tailor' | 'base'>(initialMode ?? 'tailor');
   const { jobs, isLoading: isLoadingJobs } = useJobs('all', {
     ignoreFilters: true,
     enabled: visible,
@@ -63,12 +73,18 @@ function CreateCvModalBody({
 
   const [vacancyQuery, setVacancyQuery] = useState('');
   const [debouncedVacancyQuery, setDebouncedVacancyQuery] = useState('');
-  const [selectedVacancyId, setSelectedVacancyId] = useState<string>('');
-  const [sourceCvId, setSourceCvId] = useState<string>(
-    baseCvs.find((d) => d.isPrimary)?.id ?? baseCvs[0]?.id ?? ''
-  );
+  const [selectedVacancyId, setSelectedVacancyId] = useState<string>(initialVacancyId ?? '');
+  const resolvedInitialSource =
+    (initialSourceCvId && baseCvs.some((d) => d.id === initialSourceCvId)
+      ? initialSourceCvId
+      : '') ||
+    baseCvs.find((d) => d.isPrimary)?.id ||
+    baseCvs[0]?.id ||
+    '';
+  const [sourceCvId, setSourceCvId] = useState<string>(resolvedInitialSource);
   const [instructions, setInstructions] = useState('');
   const [tailorResult, setTailorResult] = useState<TailorCvOutcome | null>(null);
+  const [isInsufficientCredits, setIsInsufficientCredits] = useState(false);
 
   const [cloneSourceId, setCloneSourceId] = useState<string>('');
   const [title, setTitle] = useState('');
@@ -100,7 +116,54 @@ function CreateCvModalBody({
     debouncedVacancyQuery.length >= 2 ? isSearchingVacancies : isLoadingJobs;
 
   const quotaReached = activeBaseCount >= entitlements.maxBaseCvs;
-  const effectiveVacancyId = selectedVacancyId || displayedJobs[0]?.id || '';
+  const effectiveVacancyId = selectedVacancyId || '';
+  const selectedJobMatch =
+    jobs.find((j) => j.id === effectiveVacancyId) ??
+    searchedJobs.find((j) => j.id === effectiveVacancyId) ??
+    null;
+  const { data: fetchedSelectedJob } = useQuery({
+    queryKey: ['cv-tailor', 'vacancy-detail', effectiveVacancyId],
+    queryFn: async () => (await vacanciesService.getById(effectiveVacancyId)).data,
+    enabled:
+      visible &&
+      mode === 'tailor' &&
+      Boolean(effectiveVacancyId) &&
+      !selectedJobMatch &&
+      !(effectiveVacancyId === initialVacancyId && initialVacancyLabel),
+    staleTime: 60_000,
+  });
+
+  const orderedJobs = (() => {
+    if (!effectiveVacancyId) return displayedJobs;
+    const matchInList = displayedJobs.find((j) => j.id === effectiveVacancyId);
+    if (matchInList) {
+      return [matchInList, ...displayedJobs.filter((j) => j.id !== effectiveVacancyId)];
+    }
+    const pinnedJob = selectedJobMatch ?? fetchedSelectedJob ?? null;
+    if (pinnedJob) {
+      return [pinnedJob, ...displayedJobs];
+    }
+    const fallbackRaw =
+      effectiveVacancyId === initialVacancyId && initialVacancyLabel
+        ? initialVacancyLabel
+        : `Vacancy #${effectiveVacancyId}`;
+    const [fallbackTitle, fallbackCompany = ''] = fallbackRaw.split(' @ ');
+    return [
+      {
+        id: effectiveVacancyId,
+        title: fallbackTitle.trim(),
+        company: fallbackCompany.trim(),
+      } as (typeof displayedJobs)[number],
+      ...displayedJobs,
+    ];
+  })();
+
+  const handleDismiss = () => {
+    if (tailorResult) {
+      onCreated(tailorResult.cvDocument);
+    }
+    onClose();
+  };
 
   const toggleWorkplace = (wm: WorkModelType) => {
     setWorkplaces((prev) =>
@@ -110,18 +173,25 @@ function CreateCvModalBody({
 
   const handleTailor = async () => {
     setErrorText(null);
+    setIsInsufficientCredits(false);
     if (!effectiveVacancyId) {
       setErrorText('Select a target vacancy to tailor for.');
       return;
     }
+    const auditMatchesTarget =
+      Boolean(initialAuditId) &&
+      effectiveVacancyId === (initialVacancyId ?? '') &&
+      sourceCvId === resolvedInitialSource;
     try {
       const outcome = await tailorCv.mutateAsync({
         vacancyId: effectiveVacancyId,
         sourceCvId: sourceCvId || undefined,
+        auditId: auditMatchesTarget ? initialAuditId : undefined,
         customInstructions: instructions.trim() || undefined,
       });
       setTailorResult(outcome);
     } catch (err) {
+      setIsInsufficientCredits(err instanceof ApiRequestError && err.status === 402);
       setErrorText(extractApiErrorMessage(err, 'Could not tailor CV right now.'));
     }
   };
@@ -168,7 +238,7 @@ function CreateCvModalBody({
   return (
     <AdaptiveModal
       visible={visible}
-      onClose={onClose}
+      onClose={handleDismiss}
       maxWidth={560}
       accessibilityLabel="Close new CV modal"
       contentStyle={isDesktop ? styles.modalSurfaceDesktop : styles.modalSurfaceMobile}
@@ -181,7 +251,7 @@ function CreateCvModalBody({
           <View style={styles.header}>
             <Heading style={styles.title}>New CV</Heading>
             <Pressable
-              onPress={onClose}
+              onPress={handleDismiss}
               style={(state) => [
                 styles.closeBtn,
                 state.pressed && styles.pressedFade,
@@ -257,6 +327,18 @@ function CreateCvModalBody({
             {errorText ? (
               <View style={styles.errorBox} accessibilityLiveRegion="polite">
                 <Body style={styles.errorText}>{errorText}</Body>
+                {isInsufficientCredits ? (
+                  <Pressable
+                    onPress={() => {
+                      onClose();
+                      router.push('/billing' as any);
+                    }}
+                    accessibilityRole="button"
+                    style={(state) => [styles.chip, styles.chipActive, { alignSelf: 'flex-start', marginTop: 8 }, state.pressed && styles.pressedFade]}
+                  >
+                    <Label style={[styles.chipText, styles.chipTextActive]}>Top up in Billing</Label>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
 
@@ -344,19 +426,19 @@ function CreateCvModalBody({
                   </View>
 
                   <View style={styles.vacancyList}>
-                    {isBusyVacancies && displayedJobs.length === 0 ? (
+                    {isBusyVacancies && orderedJobs.length === 0 ? (
                       <View style={styles.emptyVacancyBox}>
                         <ActivityIndicator size="small" color="#121212" />
                         <Body style={styles.helperText}>Searching openings...</Body>
                       </View>
-                    ) : displayedJobs.length === 0 ? (
+                    ) : orderedJobs.length === 0 ? (
                       <View style={styles.emptyVacancyBox}>
                         <Body style={styles.helperText}>
                           No matching vacancies found. Try another keyword.
                         </Body>
                       </View>
                     ) : (
-                      displayedJobs.map((job) => {
+                      orderedJobs.map((job) => {
                         const active = effectiveVacancyId === job.id;
                         return (
                           <Pressable
@@ -379,9 +461,11 @@ function CreateCvModalBody({
                             >
                               {job.title}
                             </Body>
-                            <Body numberOfLines={1} style={styles.vacancyCompany}>
-                              {job.company}
-                            </Body>
+                            {job.company ? (
+                              <Body numberOfLines={1} style={styles.vacancyCompany}>
+                                {job.company}
+                              </Body>
+                            ) : null}
                           </Pressable>
                         );
                       })

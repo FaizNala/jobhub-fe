@@ -20,6 +20,7 @@ import Animated, {
 import { StatusBar } from 'expo-status-bar';
 import { CheckCircle2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
+import { useQueryClient } from '@tanstack/react-query';
 import { Colors, Radius } from '@/constants/theme';
 import { Label, Text } from '@/components/atoms/typography';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -59,6 +60,7 @@ export function DailyMatchModal({
 }: DailyMatchModalProps) {
   const reducedMotion = useReducedMotion();
   const { isDesktop } = useResponsive();
+  const qc = useQueryClient();
   const isDesktopFrame = isDesktop && process.env.EXPO_OS === 'web';
 
   const [selectedCvId, setSelectedCvId] = useState<string | undefined>(undefined);
@@ -206,6 +208,7 @@ export function DailyMatchModal({
           .recordDeckAction(currentJob.id, 'save')
           .then(res => {
             if (res.data.quota) setLiveQuota(res.data.quota);
+            qc.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
           })
           .catch(() => {});
 
@@ -218,6 +221,7 @@ export function DailyMatchModal({
           .recordDeckAction(currentJob.id, 'pass')
           .then(res => {
             if (res.data.quota) setLiveQuota(res.data.quota);
+            qc.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
           })
           .catch(() => {});
         setHistory(prev => [...prev, { id: currentJob.id, action: 'pass' }]);
@@ -226,7 +230,7 @@ export function DailyMatchModal({
       setCurrentIndex(prev => prev + 1);
       setIsAnimatingExit(false);
     },
-    [createPipelineItem, currentJob, markJobPassed, showToast],
+    [createPipelineItem, currentJob, markJobPassed, qc, showToast],
   );
 
   const handlePass = useCallback(() => {
@@ -244,6 +248,16 @@ export function DailyMatchModal({
     const lastEntry = history[history.length - 1];
     if (lastEntry?.action === 'track') {
       const existing = pipelineItems.find(item => item.job.id === lastEntry.id);
+      if (
+        existing &&
+        (existing.stage === 'applied' ||
+          existing.stage === 'interviewing' ||
+          existing.stage === 'offered' ||
+          existing.stage === 'rejected')
+      ) {
+        showToast('Cannot undo an application already submitted');
+        return;
+      }
       if (existing) {
         removePipelineItem(existing.id).catch(() => {});
       }
@@ -255,12 +269,13 @@ export function DailyMatchModal({
         .undoDeckAction(lastEntry.id)
         .then(res => {
           if (res.data.quota) setLiveQuota(res.data.quota);
+          qc.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
         })
         .catch(() => {});
     }
     setHistory(prev => prev.slice(0, -1));
     setCurrentIndex(prev => Math.max(0, prev - 1));
-  }, [history, isAnimatingExit, pipelineItems, removePipelineItem, unmarkJobPassed]);
+  }, [history, isAnimatingExit, pipelineItems, qc, removePipelineItem, showToast, unmarkJobPassed]);
 
   const handleResetDeck = useCallback(() => {
     clearPassedJobs();
@@ -582,6 +597,13 @@ export function DailyMatchModal({
                 currentJob?.id === activeJobDetail.id &&
                 pipelineItems.some(item => item.job.id === activeJobDetail.id)
               ) {
+                vacanciesService
+                  .recordDeckAction(activeJobDetail.id, 'save')
+                  .then(res => {
+                    if (res.data.quota) setLiveQuota(res.data.quota);
+                    qc.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
+                  })
+                  .catch(() => {});
                 setHistory(prev => [...prev, { id: activeJobDetail.id, action: 'track' }]);
                 setCurrentIndex(prev => prev + 1);
               }

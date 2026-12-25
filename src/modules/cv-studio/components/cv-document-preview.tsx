@@ -138,7 +138,7 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
   const handleChooseTemplate = (id: CvTemplateId) => {
     Haptics.selectionAsync().catch(() => {});
     setInternalTemplateId(id);
-    if (allowedTemplates.includes(id) && onSelectTemplate && document && !document.isReadOnly) {
+    if (onSelectTemplate) {
       onSelectTemplate(id);
     }
   };

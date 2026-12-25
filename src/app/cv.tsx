@@ -14,6 +14,7 @@ import {
   mergeProfileWithDocument,
   useArchiveCvDocument,
   useCandidateProfile,
+  useCvAudits,
   useCvDocuments,
   useCvHealth,
   useSetPrimaryCv,
@@ -63,29 +64,65 @@ export default function CvStudioScreen() {
     documents,
     entitlements,
     activeBaseCount,
+    isRefetching: isRefetchingDocuments,
   } = useCvDocuments(Boolean(profile));
   const updateCvDoc = useUpdateCvDocument();
   const setPrimaryCv = useSetPrimaryCv();
   const archiveCv = useArchiveCvDocument();
 
-  const params = useLocalSearchParams<{ cvId?: string | string[] }>();
+  const params = useLocalSearchParams<{
+    cvId?: string | string[];
+    view?: string | string[];
+  }>();
   const requestedCvId = Array.isArray(params.cvId) ? params.cvId[0] : params.cvId;
+  const requestedView = Array.isArray(params.view) ? params.view[0] : params.view;
 
   const [activeKind, setActiveKind] = useState<CvDocumentKind>("base");
   const [selectedCvId, setSelectedCvId] = useState<string | null>(null);
-  const [appliedRouteCvId, setAppliedRouteCvId] = useState<string | null>(null);
   const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
+  const [tailorSeed, setTailorSeed] = useState<{
+    sourceCvId?: string;
+    vacancyId?: string;
+    vacancyLabel?: string;
+    auditId?: string;
+  } | null>(null);
   const [isSettingsModalVisible, setIsSettingsModalVisible] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  if (requestedCvId && requestedCvId !== appliedRouteCvId) {
-    const matchedDoc = documents.find((d) => d.id === requestedCvId);
-    if (matchedDoc) {
-      setAppliedRouteCvId(requestedCvId);
-      setActiveKind(matchedDoc.kind);
-      setSelectedCvId(matchedDoc.id);
+  const [viewMode, setViewMode] = useState<ViewMode>(
+    requestedView === "preview" ? "preview" : "overview"
+  );
+  const [lastRequestedView, setLastRequestedView] = useState<string | undefined>(
+    requestedView
+  );
+  if (requestedView !== lastRequestedView) {
+    setLastRequestedView(requestedView);
+    if (requestedView === "preview") {
+      setViewMode("preview");
     }
   }
+
+  const matchedRequestedDoc = requestedCvId
+    ? documents.find((d) => d.id === requestedCvId) ?? null
+    : null;
+  const routeDocKey = `${requestedCvId ?? ""}:${matchedRequestedDoc?.id ?? ""}`;
+  const [lastRouteDocKey, setLastRouteDocKey] = useState<string>("");
+  if (routeDocKey !== lastRouteDocKey) {
+    setLastRouteDocKey(routeDocKey);
+    if (matchedRequestedDoc) {
+      setActiveKind(matchedRequestedDoc.kind);
+      setSelectedCvId(matchedRequestedDoc.id);
+    }
+  }
+
+  const waitingForRequestedDoc = Boolean(
+    requestedCvId &&
+      isRefetchingDocuments &&
+      !documents.some((d) => d.id === requestedCvId)
+  );
+  const tailoredDocs = documents.filter((d) => d.kind === "tailored");
+  const showEmptyTailored =
+    Boolean(profile) && activeKind === "tailored" && tailoredDocs.length === 0;
 
   const selectedDocument =
     documents.find((d) => d.id === selectedCvId) ??
@@ -99,8 +136,27 @@ export default function CvStudioScreen() {
     ? mergeProfileWithDocument(profile, selectedDocument)
     : null;
   const cvHealth = useCvHealth(activeProfileView);
+  const { audits: scopedAudits } = useCvAudits(Boolean(profile), selectedDocument?.id);
+  const latestScopedAudit =
+    selectedDocument?.kind === "tailored" && selectedDocument.targetVacancyId
+      ? scopedAudits.find((a) => a.vacancyId === selectedDocument.targetVacancyId) ?? null
+      : scopedAudits.find((a) => !a.vacancyId) ?? null;
+  const selectedTargetVacancyLabel = selectedDocument?.targetVacancyTitle
+    ? selectedDocument.targetCompany
+      ? `${selectedDocument.targetVacancyTitle} @ ${selectedDocument.targetCompany}`
+      : selectedDocument.targetVacancyTitle
+    : undefined;
+  const latestAuditOutdated = Boolean(
+    latestScopedAudit &&
+      (latestScopedAudit.isStale ||
+        (selectedDocument &&
+          selectedDocument.version >
+            Math.max(
+              latestScopedAudit.cvVersion ?? 0,
+              latestScopedAudit.appliedCvVersion ?? 0
+            )))
+  );
 
-  const [viewMode, setViewMode] = useState<ViewMode>("overview");
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
   const [editInitialStep, setEditInitialStep] = useState<TabKey>("identity");
   const [isHunterAuditVisible, setIsHunterAuditVisible] = useState(false);
@@ -137,6 +193,7 @@ export default function CvStudioScreen() {
   };
 
   const handleSelectTemplate = async (templateId: CvTemplateId) => {
+    const prevTemplateId = previewTemplateId;
     setPreviewTemplateId(templateId);
     if (
       !selectedDocument ||
@@ -152,6 +209,7 @@ export default function CvStudioScreen() {
         dto: { version: selectedDocument.version, templateId },
       });
     } catch (err: any) {
+      setPreviewTemplateId(prevTemplateId);
       setActionError(err?.message || "Could not update CV template.");
     }
   };
@@ -350,8 +408,10 @@ export default function CvStudioScreen() {
                 onChangeKind={(kind) => {
                   setActionError(null);
                   setActiveKind(kind);
-                  const first = documents.find((d) => d.kind === kind);
-                  if (first) setSelectedCvId(first.id);
+                  const preferred =
+                    documents.find((d) => d.kind === kind && d.isPrimary) ??
+                    documents.find((d) => d.kind === kind);
+                  if (preferred) setSelectedCvId(preferred.id);
                 }}
                 onSelectDocument={(id) => {
                   setActionError(null);
@@ -368,6 +428,19 @@ export default function CvStudioScreen() {
                   void handleArchiveCv(id);
                 }}
                 onUpgradePress={() => router.push("/billing" as any)}
+                onRefreshTailored={(doc) => {
+                  if (!doc.targetVacancyId) return;
+                  setTailorSeed({
+                    sourceCvId: doc.sourceCvId,
+                    vacancyId: doc.targetVacancyId,
+                    vacancyLabel: doc.targetVacancyTitle
+                      ? doc.targetCompany
+                        ? `${doc.targetVacancyTitle} @ ${doc.targetCompany}`
+                        : doc.targetVacancyTitle
+                      : undefined,
+                  });
+                  setIsCreateModalVisible(true);
+                }}
               />
             </View>
           ) : null}
@@ -450,6 +523,13 @@ export default function CvStudioScreen() {
             </View>
           ) : null}
 
+          {waitingForRequestedDoc ? (
+            <View style={styles.stateBox} accessibilityLiveRegion="polite">
+              <ActivityIndicator size="small" color="#121212" />
+              <Body style={styles.stateBody}>Opening your requested CV...</Body>
+            </View>
+          ) : null}
+
           {/* Main Workspace States */}
           {isLoading && !profile ? (
             <View style={styles.stateBox} accessibilityLiveRegion="polite">
@@ -478,16 +558,57 @@ export default function CvStudioScreen() {
             <View style={styles.stateBox}>
               <Heading style={styles.stateTitle}>Start building your CV</Heading>
               <Body style={styles.stateBody}>
-                Open the editor to add your contact profile, experience, skills,
-                and education.
+                Complete your profile setup to unlock CV Studio, AI Deep Audit, and tailoring.
               </Body>
+              <Pressable
+                onPress={() => router.push("/setup-profile" as any)}
+                style={(state) => [
+                  styles.primaryToolbarBtn,
+                  state.pressed && styles.pressedFade,
+                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Set up profile"
+              >
+                <Label style={styles.primaryToolbarText}>Set up profile</Label>
+              </Pressable>
+            </View>
+          ) : showEmptyTailored ? (
+            <View style={styles.stateBox}>
+              <Heading style={styles.stateTitle}>No tailored CVs yet</Heading>
+              <Body style={styles.stateBody}>
+                Tailor one of your Role CVs to match a specific opening without altering your master resume.
+              </Body>
+              <Pressable
+                onPress={() => {
+                  setTailorSeed(null);
+                  setIsCreateModalVisible(true);
+                }}
+                style={(state) => [
+                  styles.primaryToolbarBtn,
+                  state.pressed && styles.pressedFade,
+                  Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Tailor CV for a vacancy"
+              >
+                <Label style={styles.primaryToolbarText}>Tailor for a Vacancy</Label>
+              </Pressable>
             </View>
           ) : isSplitDesktop ? (
             <View style={styles.desktopGrid}>
-              {/* Left Rail: Readiness + Template Picker + Section Index */}
+              {/* Left Rail: Score Card + Template Picker + Section Index */}
               <View style={styles.leftRail}>
                 <CvHealthIndexCard
                   metrics={cvHealth}
+                  latestAuditScore={latestScopedAudit?.result.overallScore ?? null}
+                  latestAuditMode={latestScopedAudit?.result.scoreMode}
+                  latestAuditOutdated={latestAuditOutdated}
+                  fallbackAtsScore={
+                    selectedDocument?.kind === "tailored"
+                      ? (selectedDocument.lastTailorReport?.atsAfterScore ?? null)
+                      : null
+                  }
                   onAuditPress={() => setIsHunterAuditVisible(true)}
                 />
                 <CvTemplatePicker
@@ -530,6 +651,14 @@ export default function CvStudioScreen() {
             <View style={styles.mobileStack}>
               <CvHealthIndexCard
                 metrics={cvHealth}
+                latestAuditScore={latestScopedAudit?.result.overallScore ?? null}
+                latestAuditMode={latestScopedAudit?.result.scoreMode}
+                latestAuditOutdated={latestAuditOutdated}
+                fallbackAtsScore={
+                  selectedDocument?.kind === "tailored"
+                    ? (selectedDocument.lastTailorReport?.atsAfterScore ?? null)
+                    : null
+                }
                 onAuditPress={() => setIsHunterAuditVisible(true)}
               />
               {activeProfileView ? (
@@ -560,8 +689,18 @@ export default function CvStudioScreen() {
       <HunterAuditModal
         visible={isHunterAuditVisible}
         metrics={cvHealth}
+        currentProfile={activeProfileView ?? profile}
         cvDocumentId={selectedDocument?.id}
         cvLabel={selectedDocument?.title || selectedDocument?.targetRole}
+        cvVersion={selectedDocument?.version}
+        cvKind={selectedDocument?.kind}
+        targetVacancyId={selectedDocument?.targetVacancyId}
+        targetVacancyLabel={selectedTargetVacancyLabel}
+        isReadOnly={isSelectedReadOnly}
+        onOpenEditor={(step) => {
+          setIsHunterAuditVisible(false);
+          openEditorAtStep(step);
+        }}
         onClose={() => setIsHunterAuditVisible(false)}
       />
 
@@ -570,6 +709,7 @@ export default function CvStudioScreen() {
         profile={activeProfileView ?? profile}
         documentId={selectedDocument?.id}
         initialStep={editInitialStep}
+        isPrimary={selectedDocument?.isPrimary ?? true}
         isTailored={selectedDocument?.kind === "tailored"}
         onClose={() => setIsEditModalVisible(false)}
         onSave={async (dto) => {
@@ -649,10 +789,19 @@ export default function CvStudioScreen() {
         baseCvs={documents.filter((d) => d.kind === "base" && !d.isReadOnly)}
         entitlements={entitlements}
         activeBaseCount={activeBaseCount}
-        onClose={() => setIsCreateModalVisible(false)}
+        initialMode={tailorSeed ? "tailor" : undefined}
+        initialSourceCvId={tailorSeed?.sourceCvId}
+        initialVacancyId={tailorSeed?.vacancyId}
+        initialVacancyLabel={tailorSeed?.vacancyLabel}
+        initialAuditId={tailorSeed?.auditId}
+        onClose={() => {
+          setIsCreateModalVisible(false);
+          setTailorSeed(null);
+        }}
         onCreated={(doc) => {
           setActiveKind(doc.kind);
           setSelectedCvId(doc.id);
+          setTailorSeed(null);
         }}
       />
     </SafeAreaView>

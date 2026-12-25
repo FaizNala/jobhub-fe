@@ -109,7 +109,38 @@ describe('computeJobMatchScore', () => {
         },
       ],
     };
-    expect(computeJobMatchScore(multiWordJob, richProfile)).toBe(63);
+    expect(computeJobMatchScore(multiWordJob, richProfile)).toBe(50);
+  });
+
+  it('excludes targetRoles and scraped headings and has no +25 floor on zero match', () => {
+    const aiJob: Job = {
+      ...sampleJob,
+      id: 'id-ai',
+      title: 'Senior AI Engineer',
+      tags: ['Python', 'LLM'],
+      requirements: [
+        'In order to launch the missions successfully, you need to have:',
+        'What you\'ll need:',
+      ],
+    };
+    const phpProfile: CandidateProfile = {
+      ...baseProfile,
+      headline: 'PHP Engineer',
+      summary: 'Long summary about PHP and MySQL CRUD platforms built for internal teams.',
+      skills: [],
+      hardSkills: ['PHP', 'MySQL'],
+      softSkills: [],
+      preferences: {
+        targetRoles: ['Senior AI Engineer', 'Python', 'LLM'],
+        minCompensation: '',
+        workModels: ['Remote'],
+        targetLocations: [],
+      },
+      experiences: [
+        { id: 'e1', company: 'WebCo', role: 'Dev', period: '2023', highlights: ['Built admin panels.'] },
+      ],
+    };
+    expect(computeJobMatchScore(aiJob, phpProfile)).toBe(0);
   });
 });
 
@@ -156,5 +187,12 @@ describe('resolveDailyMatchHeroState', () => {
     expect(state.tags).toEqual([]);
     expect(state.ctaLabel).toBe('Start Job Hunt');
     expect(state.ctaRoute).toBe('/agent');
+  });
+
+  it('returns quota_reached mode when daily review quota is exhausted', () => {
+    const state = resolveDailyMatchHeroState(undefined, baseProfile, 0, true);
+    expect(state.mode).toBe('quota_reached');
+    expect(state.ctaRoute).toBe('/explore');
+    expect(state.title).toBe("Today's deck complete");
   });
 });

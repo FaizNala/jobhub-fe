@@ -26,7 +26,8 @@ export const queryKeys = {
     documents: () => ['cv', 'documents'] as const,
     document: (id: string) => ['cv', 'document', id] as const,
     snapshot: (id: string) => ['cv', 'snapshot', id] as const,
-    audits: () => ['cv', 'audits'] as const,
+    audits: (cvId?: string) =>
+      cvId ? (['cv', 'audits', cvId] as const) : (['cv', 'audits'] as const),
   },
   billing: {
     all: ['billing'] as const,

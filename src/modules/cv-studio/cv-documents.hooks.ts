@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { extractApiErrorMessage } from '@/services/api/api-client';
+import { createIdempotencyKey } from '@/services/api/api-utils';
 import { queryKeys } from '@/services/api/query-client';
 import { useAuthStore } from '@/modules/auth/auth.store';
 import { cvDocumentsService } from './cv-documents.service';
@@ -92,9 +94,18 @@ export function useSetPrimaryCv() {
 
 export function useTailorCv() {
   const qc = useQueryClient();
+  const pendingKeyRef = useRef<{ scope: string; key: string } | null>(null);
   return useMutation({
-    mutationFn: async (dto: TailorCvDto) => (await cvDocumentsService.tailor(dto)).data,
+    mutationFn: async (dto: TailorCvDto) => {
+      const scope = `${dto.sourceCvId ?? 'auto'}::${dto.vacancyId}::${dto.auditId ?? ''}`;
+      if (!dto.idempotencyKey && (!pendingKeyRef.current || pendingKeyRef.current.scope !== scope)) {
+        pendingKeyRef.current = { scope, key: createIdempotencyKey() };
+      }
+      const key = dto.idempotencyKey ?? pendingKeyRef.current?.key;
+      return (await cvDocumentsService.tailor({ ...dto, idempotencyKey: key })).data;
+    },
     onSuccess: (outcome) => {
+      pendingKeyRef.current = null;
       if (outcome.subscription || outcome.wallet) {
         useAuthStore.setState((prev) => ({
           subscription: outcome.subscription ?? prev.subscription,

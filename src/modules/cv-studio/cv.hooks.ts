@@ -7,6 +7,8 @@ import { useAuthStore } from '@/modules/auth/auth.store';
 import { calculateCvHealth, cvService } from './cv.service';
 import type {
   ATSMatchResult,
+  ApplyAuditFixesDto,
+  ApplyAuditFixesResult,
   CandidateProfile,
   CvAuditDashboard,
   CvAuditExecutionOutcome,
@@ -33,7 +35,7 @@ export function useCandidateProfile() {
     mutationFn: async (dto: UpdateProfileDto) => (await cvService.updateProfile(dto)).data,
     onSuccess: (updated) => {
       qc.setQueryData(queryKeys.cv.profile(), updated);
-      qc.invalidateQueries({ queryKey: queryKeys.cv.documents() });
+      qc.invalidateQueries({ queryKey: queryKeys.cv.all });
       qc.invalidateQueries({ queryKey: queryKeys.vacancies.all });
       qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
     },
@@ -90,10 +92,10 @@ export function useATSMatcher() {
   };
 }
 
-export function useCvAudits(enabled = true) {
+export function useCvAudits(enabled = true, cvDocumentId?: string) {
   const query = useQuery({
-    queryKey: queryKeys.cv.audits(),
-    queryFn: async ({ signal }) => (await cvService.getAudits(signal)).data,
+    queryKey: queryKeys.cv.audits(cvDocumentId),
+    queryFn: async ({ signal }) => (await cvService.getAudits(signal, cvDocumentId)).data,
     enabled,
   });
 
@@ -106,6 +108,34 @@ export function useCvAudits(enabled = true) {
       ? extractApiErrorMessage(query.error, 'Unable to load AI audit history')
       : null,
     refresh: query.refetch,
+  };
+}
+
+export function useApplyAuditFixes() {
+  const qc = useQueryClient();
+
+  const mutation = useMutation({
+    mutationFn: async (input: {
+      auditId: string;
+      dto: ApplyAuditFixesDto;
+    }): Promise<ApplyAuditFixesResult> =>
+      (await cvService.applyAuditFixes(input.auditId, input.dto)).data,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: queryKeys.cv.documents() });
+      qc.invalidateQueries({ queryKey: queryKeys.cv.profile() });
+      qc.invalidateQueries({ queryKey: queryKeys.cv.audits() });
+      qc.invalidateQueries({ queryKey: queryKeys.vacancies.all });
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+    },
+  });
+
+  return {
+    applyFixes: mutation.mutateAsync,
+    isApplying: mutation.isPending,
+    error: mutation.error
+      ? extractApiErrorMessage(mutation.error, 'Could not apply audit fix.')
+      : null,
+    reset: mutation.reset,
   };
 }
 
@@ -144,7 +174,8 @@ export function useRunCvAudit() {
         }));
       }
 
-      qc.setQueryData<CvAuditDashboard>(queryKeys.cv.audits(), (prev) => {
+      const targetKey = queryKeys.cv.audits(outcome.audit.cvDocumentId ?? undefined);
+      qc.setQueryData<CvAuditDashboard>(targetKey, (prev) => {
         if (!prev) return prev;
         const deduped = prev.audits.filter((item) => item.id !== outcome.audit.id);
         return {
@@ -168,10 +199,11 @@ export function useRunCvAudit() {
       ? (apiErr.data as { required_credits?: number })
       : null;
 
+  const { reset: resetMutation } = mutation;
   const clearAuditRun = useCallback(() => {
     pendingKeyRef.current = null;
-    mutation.reset();
-  }, [mutation]);
+    resetMutation();
+  }, [resetMutation]);
 
   return {
     latestOutcome: mutation.data ?? null,
@@ -188,16 +220,25 @@ export function useRunCvAudit() {
 function formatAuditRunError(err: unknown): string | null {
   if (!err) return null;
   if (err instanceof ApiRequestError) {
+    if (err.status === 0) {
+      return 'Connection timed out before the review returned. Refresh history before retrying.';
+    }
     if (err.status === 402) {
       return 'Not enough credits for this review.';
     }
-    if (err.status === 404 || err.status === 503) {
-      return 'AI review is unavailable right now. Your credits are safe.';
+    if (err.status === 404) {
+      return 'The selected CV or target role could not be found.';
+    }
+    if (err.status === 429) {
+      return 'Too many review requests right now. Please wait a moment and try again.';
+    }
+    if (err.status === 503) {
+      return 'AI review timed out or is unavailable right now. Your credits are safe.';
     }
     if (err.status === 409) {
       return 'Review already in progress. Check back shortly.';
     }
-    if (err.status >= 500 || err.status === 429) {
+    if (err.status >= 500) {
       return "Couldn't finish the review right now. No credits were used.";
     }
   }

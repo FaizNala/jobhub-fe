@@ -100,22 +100,19 @@ export function isAbortError(err: unknown): boolean {
 }
 
 export function formatNetworkError(
-  err: unknown,
+  _err: unknown,
   options: { baseUrl: string; timedOut: boolean }
 ): ApiRequestError {
   if (options.timedOut) {
     return new ApiRequestError(
       0,
-      `Request timed out reaching ${options.baseUrl}. Make sure jobhub-api is running and reachable.`
+      'The request timed out. Please check your connection and try again.'
     );
   }
 
-  const detail =
-    err instanceof Error && err.message.trim().length > 0 ? ` (${err.message.trim()})` : '';
-
   return new ApiRequestError(
     0,
-    `Cannot connect to backend at ${options.baseUrl}${detail}. Verify jobhub-api is running on SERVER_HOST=0.0.0.0 and Tailscale is connected.`
+    'Unable to reach JobHub right now. Please check your connection and try again.'
   );
 }
 

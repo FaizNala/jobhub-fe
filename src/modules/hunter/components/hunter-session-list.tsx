@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { MessageSquare, Plus, Trash2, X } from 'lucide-react-native';
@@ -42,14 +42,24 @@ export function HunterSessionList({
 }: HunterSessionListProps) {
   const [hoveredSessionId, setHoveredSessionId] = useState<string | null>(null);
   const [focusedSessionId, setFocusedSessionId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const timer = setTimeout(() => setConfirmDeleteId(null), 3500);
+    return () => clearTimeout(timer);
+  }, [confirmDeleteId]);
+
   const handleSelect = (id: string) => {
     triggerLightHaptic();
+    setConfirmDeleteId(null);
     onSelectSession(id);
     onClose?.();
   };
 
   const handleCreate = () => {
     triggerLightHaptic();
+    setConfirmDeleteId(null);
     onCreateNewSession();
     onClose?.();
   };
@@ -57,6 +67,11 @@ export function HunterSessionList({
   const handleDelete = (id: string, e: any) => {
     e?.stopPropagation?.();
     triggerLightHaptic();
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    setConfirmDeleteId(null);
     onDeleteSession(id);
   };
 
@@ -176,12 +191,27 @@ export function HunterSessionList({
                   }
                   style={(state) => [
                     styles.deleteButton,
+                    confirmDeleteId === session.id && {
+                      width: undefined,
+                      paddingHorizontal: 8,
+                      backgroundColor: '#FEE2E2',
+                    },
                     (state as { hovered?: boolean }).hovered && styles.buttonHovered,
                     state.pressed && styles.buttonPressed,
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel={`Delete ${session.title}`}>
-                  <Trash2 size={14} color={Colors.light.textSecondary} />
+                  accessibilityLabel={
+                    confirmDeleteId === session.id
+                      ? `Confirm delete ${session.title}`
+                      : `Delete ${session.title}`
+                  }>
+                  {confirmDeleteId === session.id ? (
+                    <Body style={{ fontSize: 11, fontWeight: '700', color: '#B91C1C' }}>
+                      Delete?
+                    </Body>
+                  ) : (
+                    <Trash2 size={14} color={Colors.light.textSecondary} />
+                  )}
                 </Pressable>
               ) : null}
             </View>

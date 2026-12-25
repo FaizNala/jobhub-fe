@@ -344,6 +344,9 @@ export const hunterService = {
       });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          apiClient.notifyUnauthorized();
+        }
         let payload: any = null;
         try {
           payload = await response.json();
@@ -394,16 +397,17 @@ export const hunterService = {
             finalOutcome = mapApiHunterExecutionOutcome(payload);
             callbacks.onDone?.(finalOutcome);
           } else if (frame.event === 'error') {
+            const status = typeof payload?.status === 'number' && payload.status >= 400 ? payload.status : 502;
             throw new ApiRequestError(
-              502,
-              payload?.message || "Couldn't finish hunting right now. No credits were used."
+              status,
+              payload?.message || "Couldn't finish hunting right now. Please try again."
             );
           }
         }
       }
 
       if (!finalOutcome) {
-        throw new ApiRequestError(502, "Couldn't finish hunting right now. No credits were used.");
+        throw new ApiRequestError(502, "Connection closed before Hunter finished. Check chat history before retrying.");
       }
 
       return finalOutcome;
@@ -456,6 +460,12 @@ async function buildHunterFormData(dto: SendPromptDto, includeSessionId: boolean
     const numCv = toNumericApiId(dto.cvDocumentId);
     if (numCv > 0) {
       formData.append('cv_document_id', String(numCv));
+    }
+  }
+  if (dto.auditId) {
+    const numAudit = toNumericApiId(dto.auditId);
+    if (numAudit > 0) {
+      formData.append('audit_id', String(numAudit));
     }
   }
   if (dto.idempotencyKey?.trim()) {

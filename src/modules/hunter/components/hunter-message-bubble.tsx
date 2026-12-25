@@ -235,8 +235,8 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
                   return;
                 }
                 const target = cvUpdate.cvDocumentId
-                  ? `/cv?cvId=${encodeURIComponent(cvUpdate.cvDocumentId)}`
-                  : '/cv';
+                  ? `/cv?cvId=${encodeURIComponent(cvUpdate.cvDocumentId)}&view=preview`
+                  : '/cv?view=preview';
                 router.push(target as any);
               }}
               style={(state) => [
@@ -301,7 +301,7 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
               <Pressable
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
-                  router.push(`/cv?cvId=${encodeURIComponent(tailored.cvDocumentId)}` as any);
+                  router.push(`/cv?cvId=${encodeURIComponent(tailored.cvDocumentId)}&view=preview` as any);
                 }}
                 style={(state) => [
                   styles.cvStudioLinkBtn,

@@ -15,6 +15,8 @@ import {
 import {
   ApiCvAuditDashboard,
   ApiCvAuditExecution,
+  ApplyAuditFixesDto,
+  ApplyAuditFixesResult,
   CandidateProfile,
   ATSMatchResult,
   CvAuditDashboard,
@@ -23,6 +25,8 @@ import {
   UpdateProfileDto,
   CalculateATSDto,
 } from './cv.types';
+import { mapApiCvDocument } from './cv-documents.mapper';
+import { toNumericApiId } from '@/services/api/api-utils';
 
 let MOCK_PROFILE: CandidateProfile = {
   id: 'cand-1',
@@ -275,7 +279,10 @@ export const cvService = {
   /**
    * List saved AI CV audits alongside current tier, estimated cost, and credit availability
    */
-  getAudits: async (signal?: AbortSignal): Promise<ApiResponse<CvAuditDashboard>> => {
+  getAudits: async (
+    signal?: AbortSignal,
+    cvDocumentId?: string
+  ): Promise<ApiResponse<CvAuditDashboard>> => {
     if (apiClient.getMockMode()) {
       await new Promise((r) => setTimeout(r, 40));
       return {
@@ -293,10 +300,52 @@ export const cvService = {
       };
     }
 
-    const response = await apiClient.get<ApiCvAuditDashboard>('/api/v1/cv/audits', { signal });
+    const numCvId = cvDocumentId ? toNumericApiId(cvDocumentId) : 0;
+    const query = numCvId > 0 ? `?cv_document_id=${numCvId}` : '';
+    const response = await apiClient.get<ApiCvAuditDashboard>(`/api/v1/cv/audits${query}`, { signal });
     return {
       ...response,
       data: mapApiAuditDashboard(response.data ?? {}),
+    };
+  },
+
+  /**
+   * Deterministically apply saved bullet rewrites and keywords from an audit at 0 AI credits
+   */
+  applyAuditFixes: async (
+    auditId: string,
+    dto: ApplyAuditFixesDto
+  ): Promise<ApiResponse<ApplyAuditFixesResult>> => {
+    if (apiClient.getMockMode()) {
+      throw { status: 404, message: 'Apply fixes unavailable in mock mode' };
+    }
+    const payload: Record<string, unknown> = {};
+    if (dto.rewriteIndices && dto.rewriteIndices.length > 0) {
+      payload.rewrite_indices = dto.rewriteIndices;
+    }
+    if (dto.addKeywords && dto.addKeywords.length > 0) {
+      payload.add_keywords = dto.addKeywords;
+    }
+    if (typeof dto.expectedVersion === 'number' && dto.expectedVersion > 0) {
+      payload.expected_version = dto.expectedVersion;
+    }
+    const response = await apiClient.post<Record<string, unknown>, Record<string, unknown>>(
+      `/api/v1/cv/audits/${auditId}/apply`,
+      payload
+    );
+    const raw = response.data ?? {};
+    return {
+      ...response,
+      data: {
+        auditId: String(raw.audit_id ?? auditId),
+        cvDocument: mapApiCvDocument((raw.cv_document as Record<string, unknown>) ?? {}),
+        appliedRewrites: Array.isArray(raw.applied_rewrites) ? (raw.applied_rewrites as number[]) : [],
+        skippedRewrites: Array.isArray(raw.skipped_rewrites)
+          ? (raw.skipped_rewrites as { index: number; reason: string }[])
+          : [],
+        addedKeywords: Array.isArray(raw.added_keywords) ? (raw.added_keywords as string[]) : [],
+        version: Number(raw.version ?? 1),
+      },
     };
   },
 

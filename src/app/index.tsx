@@ -32,6 +32,7 @@ import {
   useDailyMatchDeck,
   useJobs,
   useVacanciesStore,
+  type Job,
 } from '@/modules/vacancies';
 import { useAuth } from '@/modules/auth';
 
@@ -50,10 +51,11 @@ export default function HomeScreen() {
   const { isAuthenticated, user } = useAuth();
   const passedJobIds = useVacanciesStore(s => s.passedJobIds);
 
-  const { jobs, activeJob, isLoading, error, setActiveJob, refresh } = useJobs('all', {
+  const { jobs, isLoading, error, refresh } = useJobs('all', {
     ignoreFilters: true,
     enabled: isAuthenticated,
   });
+  const [activeJob, setActiveJob] = useState<Job | null>(null);
   const { profile, refresh: refreshProfile } = useCandidateProfile();
   const cvHealth = useCvHealth(profile);
   const {
@@ -64,6 +66,9 @@ export default function HomeScreen() {
 
   const [isDailyMatchVisible, setIsDailyMatchVisible] = useState(false);
   const dailyDeck = useDailyMatchDeck(undefined, isAuthenticated);
+  const quotaReached = Boolean(dailyDeck.quota && dailyDeck.quota.remainingToday <= 0);
+  const isInitialLoading =
+    (isLoading || dailyDeck.isLoading) && jobs.length === 0 && dailyDeck.items.length === 0;
 
   const unreviewedJobs = useMemo(() => {
     const trackedIds = new Set(allItems.map(item => item.job.id));
@@ -172,7 +177,7 @@ export default function HomeScreen() {
           )}
 
           {/* 2. Loading, Error, Empty, or Dashboard Content */}
-          {isLoading && jobs.length === 0 ? (
+          {isInitialLoading ? (
             <View style={[styles.stateBox, isTabletUp && styles.flushCard]} accessibilityLiveRegion="polite">
               <ActivityIndicator size="small" color="#121212" />
               <Body style={styles.stateBody}>Loading curated opportunities...</Body>
@@ -204,6 +209,7 @@ export default function HomeScreen() {
                   profile={profile}
                   count={unreviewedJobs.length}
                   topScore={topScore}
+                  quotaReached={quotaReached}
                   containerStyle={styles.flushCard}
                   onInspectTopJob={() => topJob && setActiveJob(topJob)}
                   onOpenDeck={() => setIsDailyMatchVisible(true)}
@@ -305,7 +311,8 @@ export default function HomeScreen() {
 
                 <DossierReadinessCard
                   candidateName={profile?.fullName}
-                  atsScore={cvHealth?.score}
+                  completedSections={cvHealth?.completedSections}
+                  totalSections={cvHealth?.totalSections}
                   summaryText={
                     profile?.headline
                       ? `Master dossier tailored for ${profile.headline}. Open CV Studio to review or export.`
@@ -323,6 +330,7 @@ export default function HomeScreen() {
                 profile={profile}
                 count={unreviewedJobs.length}
                 topScore={topScore}
+                quotaReached={quotaReached}
                 containerStyle={isTabletUp ? styles.flushCard : undefined}
                 onInspectTopJob={() => topJob && setActiveJob(topJob)}
                 onOpenDeck={() => setIsDailyMatchVisible(true)}
@@ -347,7 +355,8 @@ export default function HomeScreen() {
 
                 <DossierReadinessCard
                   candidateName={profile?.fullName}
-                  atsScore={cvHealth?.score}
+                  completedSections={cvHealth?.completedSections}
+                  totalSections={cvHealth?.totalSections}
                   summaryText={
                     profile?.headline
                       ? `Master dossier tailored for ${profile.headline}. Open CV Studio to review or export.`

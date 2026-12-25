@@ -104,6 +104,14 @@ function CvSettingsModalBody({
     const parsedSalary = Number(salaryFloor.replace(/[^\d]/g, ''));
 
     try {
+      const contactOverride: Record<string, unknown> = {
+        showGitHub,
+        showPortfolio,
+      };
+      if (emailOverride.trim()) contactOverride.email = emailOverride.trim();
+      if (phoneOverride.trim()) contactOverride.phone = phoneOverride.trim();
+      if (locationOverride.trim()) contactOverride.location = locationOverride.trim();
+
       await updateCvDoc.mutateAsync({
         id: document.id,
         dto: {
@@ -113,19 +121,13 @@ function CvSettingsModalBody({
             ? {
                 targetRole: targetRole.trim(),
                 workplaceTypesOverride: workplaces,
-                salaryMinOverride: parsedSalary > 0 ? parsedSalary : 0,
+                salaryMinOverride: parsedSalary > 0 ? parsedSalary : undefined,
                 includeInMatching: entitlements.multiCvMatching
                   ? includeInMatching
                   : document.includeInMatching,
               }
             : {}),
-          contactOverride: {
-            showGitHub,
-            showPortfolio,
-            ...(emailOverride.trim() ? { email: emailOverride.trim() } : { email: '' }),
-            ...(phoneOverride.trim() ? { phone: phoneOverride.trim() } : { phone: '' }),
-            ...(locationOverride.trim() ? { location: locationOverride.trim() } : { location: '' }),
-          },
+          contactOverride,
         },
       });
       onClose();

@@ -12,5 +12,4 @@ export * from './cv-builder-modal';
 export * from './cv-library-strip';
 export * from './create-cv-modal';
 export * from './cv-settings-modal';
-export * from './cv-ats-matcher-card';
 export * from './profile-edit-modal';

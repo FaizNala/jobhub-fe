@@ -101,16 +101,18 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
       currentStage,
       note,
       emailDraft,
+      cvDocumentId,
     }: {
       id: string;
       nextStage: PipelineStage;
       currentStage: PipelineStage;
       note?: string;
       emailDraft?: PipelineEmailDraft;
+      cvDocumentId?: string;
     }) => {
       let latest: PipelineItem | null = null;
-      if (nextStage !== currentStage) {
-        latest = (await pipelineService.updateStage(id, nextStage)).data;
+      if (nextStage !== currentStage || cvDocumentId) {
+        latest = (await pipelineService.updateStage(id, nextStage, cvDocumentId)).data;
       }
       const trimmedNote = note?.trim();
       if (trimmedNote) {
@@ -221,7 +223,8 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
       nextStage: PipelineStage,
       note?: string,
       emailDraft?: PipelineEmailDraft,
-    ) => saveProgressMutation.mutateAsync({ id, currentStage, nextStage, note, emailDraft }),
+      cvDocumentId?: string,
+    ) => saveProgressMutation.mutateAsync({ id, currentStage, nextStage, note, emailDraft, cvDocumentId }),
     remove: removeMutation.mutateAsync,
     setSelectedStage,
     refresh,

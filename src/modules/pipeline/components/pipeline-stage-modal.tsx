@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  ActivityIndicator,
   View,
   ScrollView,
   StyleSheet,
@@ -27,9 +28,10 @@ import {
 import { PipelineEmailDraft, PipelineItem, PipelineStage } from '../pipeline.types';
 import { copyEmailDraft, openDraftInGmail } from '../email-draft.actions';
 import { hasEmailDraftContent } from '../email-draft.utils';
-import { useCvSnapshot } from '@/modules/cv-studio/cv-documents.hooks';
+import { useCvDocuments, useCvSnapshot } from '@/modules/cv-studio/cv-documents.hooks';
 import { exportResumePdf, shareResumePdf } from '@/modules/cv-studio/cv-pdf.service';
 import type { CandidateProfile } from '@/modules/cv-studio/cv.types';
+import { extractApiErrorMessage } from '@/services/api/api-client';
 import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { Heading, Body, Label, TextInput } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
@@ -46,6 +48,7 @@ interface PipelineStageModalProps {
     nextStage: PipelineStage,
     note?: string,
     emailDraft?: PipelineEmailDraft,
+    cvDocumentId?: string,
   ) => Promise<unknown> | void;
   onRemove?: (id: string) => Promise<unknown> | void;
 }
@@ -56,6 +59,7 @@ const STAGES: { id: PipelineStage; label: string; desc: string }[] = [
   { id: 'applied', label: 'Applied', desc: 'Application sent' },
   { id: 'interviewing', label: 'Interview', desc: 'Rounds in progress' },
   { id: 'offered', label: 'Offer', desc: 'Offer received' },
+  { id: 'rejected', label: 'Closed', desc: 'Closed or rejected' },
 ];
 
 export function PipelineStageModal(props: PipelineStageModalProps) {
@@ -78,6 +82,9 @@ function PipelineStageModalBody({
   const [selectedStage, setSelectedStage] = useState<PipelineStage>(
     item?.stage ?? 'shortlisted'
   );
+  const [selectedCvId, setSelectedCvId] = useState<string>(item?.cvDocumentId ?? '');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [noteText, setNoteText] = useState('');
   const [draftTo, setDraftTo] = useState(item?.emailDraft?.to ?? '');
   const [draftSubject, setDraftSubject] = useState(item?.emailDraft?.subject ?? '');
@@ -89,6 +96,10 @@ function PipelineStageModalBody({
   const [copiedDraft, setCopiedDraft] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
 
+  const { documents } = useCvDocuments(visible && !item?.appliedCvSnapshotId);
+  const eligibleCvs = documents.filter(
+    d => d.kind === 'base' || (d.kind === 'tailored' && d.targetVacancyId === item?.job.id),
+  );
   const snapshotQuery = useCvSnapshot(
     item?.appliedCvSnapshotId ?? null,
     Boolean(isSnapshotExpanded && item?.appliedCvSnapshotId),
@@ -114,10 +125,15 @@ function PipelineStageModalBody({
   const hasDraft = hasEmailDraftContent(currentDraftPayload);
 
   const handleSave = async () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
     try {
       const trimmedNote = noteText.trim();
       const draftUpdate = draftDirty ? currentDraftPayload : undefined;
+      const cvChanged =
+        !item.appliedCvSnapshotId && selectedCvId && selectedCvId !== (item.cvDocumentId ?? '');
+      const cvParam = cvChanged ? selectedCvId : undefined;
       if (onSaveProgress) {
         await onSaveProgress(
           item.id,
@@ -125,17 +141,22 @@ function PipelineStageModalBody({
           selectedStage,
           trimmedNote || undefined,
           draftUpdate,
+          cvParam,
         );
       } else {
-        if (selectedStage !== item.stage) {
+        if (selectedStage !== item.stage || cvParam) {
           await onUpdateStage(item.id, selectedStage);
         }
         if (trimmedNote) {
           await onAddNote(item.id, trimmedNote);
         }
       }
-    } finally {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       onClose();
+    } catch (err) {
+      setSaveError(extractApiErrorMessage(err, 'Unable to save stage update.'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -289,6 +310,63 @@ function PipelineStageModalBody({
                   })}
                 </View>
               </View>
+
+              {/* Pre-Apply CV Picker */}
+              {!item.appliedCvSnapshotId && eligibleCvs.length > 0 ? (
+                <View style={styles.stagesSection}>
+                  <Label style={styles.sectionLabel}>CV FOR THIS ROLE</Label>
+                  <View style={styles.stageOptionsGrid}>
+                    {eligibleCvs.map(cv => {
+                      const active = (selectedCvId || item.cvDocumentId || '') === cv.id;
+                      const label =
+                        cv.kind === 'tailored'
+                          ? `${cv.title || 'Tailored CV'} (Tailored)`
+                          : cv.title || cv.targetRole || 'Role CV';
+                      return (
+                        <Pressable
+                          key={cv.id}
+                          onPress={() => {
+                            Haptics.selectionAsync().catch(() => {});
+                            setSelectedCvId(cv.id);
+                          }}
+                          style={state => [
+                            styles.stagePill,
+                            active ? styles.stagePillActive : styles.stagePillInactive,
+                            state.pressed && styles.stagePillPressed,
+                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                              ? styles.webFocusRing
+                              : null,
+                            Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
+                          ]}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: active }}
+                          accessibilityLabel={`Select ${label}`}
+                        >
+                          <Body
+                            numberOfLines={1}
+                            style={[styles.stageLabelText, active && styles.stageLabelActive]}
+                          >
+                            {label}
+                          </Body>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {item.cvDocumentId ? (
+                    <Pressable
+                      onPress={() => {
+                        onClose();
+                        router.push(`/cv?cvId=${encodeURIComponent(item.cvDocumentId!)}&view=preview` as any);
+                      }}
+                      style={state => [styles.snapshotActionBtn, { alignSelf: 'flex-start' }, state.pressed && styles.stagePillPressed]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Open linked CV"
+                    >
+                      <Label style={styles.snapshotActionText}>View Linked CV</Label>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
 
               {/* Note / Milestone Input */}
               <View style={styles.noteSection}>
@@ -557,19 +635,31 @@ function PipelineStageModalBody({
 
             {/* Action Buttons */}
             <View style={styles.actionColumn}>
+              {saveError ? (
+                <View style={styles.errorBox} accessibilityLiveRegion="polite">
+                  <Body style={styles.errorText}>{saveError}</Body>
+                </View>
+              ) : null}
               <Pressable
                 onPress={handleSave}
+                disabled={isSaving}
                 style={state => [
                   styles.saveButton,
-                  state.pressed && styles.saveButtonPressed,
+                  isSaving && { opacity: 0.65 },
+                  state.pressed && !isSaving && styles.saveButtonPressed,
                   Platform.OS === 'web' && (state as { focused?: boolean }).focused
                     ? styles.webFocusRing
                     : null,
                   Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
                 ]}
                 accessibilityRole="button"
+                accessibilityState={{ disabled: isSaving }}
                 accessibilityLabel="Save stage update">
-                <Label style={styles.saveButtonText}>SAVE UPDATE</Label>
+                {isSaving ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Label style={styles.saveButtonText}>SAVE UPDATE</Label>
+                )}
               </Pressable>
 
               {onRemove ? (
@@ -882,6 +972,16 @@ const styles = StyleSheet.create({
   actionColumn: {
     gap: 8,
     paddingTop: 4,
+  },
+  errorBox: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  errorText: {
+    fontSize: 12,
+    color: '#991B1B',
   },
   saveButton: {
     minHeight: 46,

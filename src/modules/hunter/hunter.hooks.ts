@@ -106,6 +106,9 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
       setLastFailedAttachment(null);
       setLastFailedFocus(null);
       pendingKeyRef.current = null;
+      // Clear previous conversation right away so old chat never flashes during launch.
+      setMessages([]);
+      setIsLoadingMessages(true);
       const dto: CreateSessionDto =
         typeof titleOrDto === 'string'
           ? { title: titleOrDto }
@@ -119,6 +122,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         await refreshSessions(res.data.id);
         return res.data;
       } catch (err) {
+        setIsLoadingMessages(false);
         setError(formatHunterErrorMessage(err, 'Unable to create a new conversation.'));
         return null;
       }
@@ -150,6 +154,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
   const deleteSession = useCallback(
     async (sessionId: string) => {
       setError(null);
+      const wasActive = activeSessionIdRef.current === sessionId;
       try {
         await hunterService.deleteSession(sessionId);
         const updated = await refreshSessions();
@@ -157,7 +162,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
           await createNewSession('New Hunt');
           return;
         }
-        if (activeSessionIdRef.current === sessionId) {
+        if (wasActive) {
           await switchSession(updated[0].id);
         }
       } catch (err) {
@@ -202,6 +207,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
       const focusKey = [
         focusContext?.cvDocumentId || '',
         focusContext?.pipelineItemId || focusContext?.vacancyId || '',
+        focusContext?.auditId || '',
       ]
         .filter(Boolean)
         .join(':');
@@ -244,6 +250,22 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
+      let sawCvMutation = false;
+      let sawPipelineMutation = false;
+
+      const invalidateMutationDomains = (cvChanged: boolean, pipeChanged: boolean) => {
+        if (cvChanged) {
+          queryClient.invalidateQueries({ queryKey: queryKeys.cv.all });
+          queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
+          queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+        } else if (pipeChanged) {
+          queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+          queryClient.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
+        }
+        queryClient.invalidateQueries({ queryKey: queryKeys.billing.wallet() });
+        queryClient.invalidateQueries({ queryKey: queryKeys.billing.ledger() });
+      };
+
       try {
         const outcome = await hunterService.sendPromptStream(
           {
@@ -253,10 +275,19 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
             pipelineItemId: focusContext?.pipelineItemId,
             vacancyId: focusContext?.vacancyId,
             cvDocumentId: focusContext?.cvDocumentId,
+            auditId: focusContext?.auditId,
             file: attachment,
           },
           {
             onStep: (step) => {
+              if (step.status === 'completed') {
+                const metaType = (step.meta as { type?: string } | undefined)?.type;
+                if (metaType === 'cv_updated' || metaType === 'cv_tailored') {
+                  sawCvMutation = true;
+                } else if (metaType === 'pipeline_updated') {
+                  sawPipelineMutation = true;
+                }
+              }
               if (activeSessionIdRef.current !== targetSessionId) return;
               setMessages((prev) =>
                 prev.map((m) => {
@@ -311,27 +342,23 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
           }));
         }
         const hasCvUpdate =
+          sawCvMutation ||
           outcome.mutated?.includes('cv') ||
           Boolean(extractCvUpdateFromSteps(outcome.message.steps)) ||
           extractCvTailoredUpdatesFromSteps(outcome.message.steps).length > 0;
         const hasPipelineUpdate =
+          sawPipelineMutation ||
           outcome.mutated?.includes('pipeline') ||
           extractPipelineUpdatesFromSteps(outcome.message.steps).length > 0;
 
-        if (hasCvUpdate) {
-          queryClient.invalidateQueries({ queryKey: queryKeys.cv.profile() });
-          queryClient.invalidateQueries({ queryKey: queryKeys.cv.documents() });
-          queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
-          queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
-        } else if (hasPipelineUpdate) {
-          queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
-        }
-        queryClient.invalidateQueries({ queryKey: queryKeys.billing.wallet() });
-        queryClient.invalidateQueries({ queryKey: queryKeys.billing.ledger() });
+        invalidateMutationDomains(hasCvUpdate, hasPipelineUpdate);
 
         await refreshSessions(targetSessionId);
         return true;
       } catch (err) {
+        if (sawCvMutation || sawPipelineMutation) {
+          invalidateMutationDomains(sawCvMutation, sawPipelineMutation);
+        }
         if (isAbortError(err)) {
           pendingKeyRef.current = null;
           if (activeSessionIdRef.current === targetSessionId) {
@@ -424,8 +451,9 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     const init = async () => {
       setIsInitialLoading(true);
       try {
+        if (deferInitialLoadRef.current) return;
         let sessionList = await refreshSessions();
-        if (!mounted || deferInitialLoadRef.current) return;
+        if (!mounted) return;
         if (sessionList.length === 0) {
           try {
             const created = await hunterService.createSession({ title: 'New Hunt' });
