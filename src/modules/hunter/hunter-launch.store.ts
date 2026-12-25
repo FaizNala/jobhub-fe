@@ -4,6 +4,7 @@ import type { HunterFocusContext } from './hunter.types';
 export interface HunterLaunchIntent {
   title?: string;
   focus: HunterFocusContext;
+  initialDraft?: string;
 }
 
 interface HunterLaunchState {

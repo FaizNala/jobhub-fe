@@ -69,6 +69,12 @@ class ApiGatewayClient {
     this.unauthorizedHandler = handler;
   }
 
+  public notifyUnauthorized() {
+    if (this.authToken) {
+      this.unauthorizedHandler?.();
+    }
+  }
+
   private buildUrl(
     endpoint: string,
     params?: Record<string, string | number | boolean | undefined>

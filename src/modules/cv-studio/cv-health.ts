@@ -154,10 +154,10 @@ export function calculateCvHealth(profile: CandidateProfile): CvHealthMetrics {
   else if (score >= 60) level = 'Good';
 
   let completed = 0;
-  if (profile.contact?.email) completed++;
+  if (profile.fullName && profile.headline && profile.contact?.email) completed++;
   if (profile.summary && profile.summary.trim().length >= 80) completed++;
   if (expList.length) completed++;
-  if (hardCount >= 1) completed++;
+  if (hardCount >= 1 || softCount >= 1) completed++;
   if (profile.education?.length) completed++;
   if (hasProjects || hasOrgs || hasCerts) completed++;
 

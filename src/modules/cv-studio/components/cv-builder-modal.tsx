@@ -41,6 +41,7 @@ export interface CvBuilderModalProps {
   profile: CandidateProfile | null;
   documentId?: string;
   initialStep?: TabKey;
+  isPrimary?: boolean;
   isTailored?: boolean;
   onClose: () => void;
   onSave: (dto: UpdateProfileDto) => Promise<void>;
@@ -138,6 +139,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   visible,
   profile,
   initialStep = 'identity',
+  isPrimary = true,
   isTailored = false,
   onClose,
   onSave,
@@ -351,7 +353,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         ? expBullets
         : newBulletText.trim()
         ? [newBulletText.trim()]
-        : ['Delivered core role responsibilities and measurable team outcomes.'];
+        : [];
 
     if (editingMode?.id) {
       setExperiences(
@@ -361,7 +363,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
                 ...e,
                 role: expRole.trim(),
                 company: expCompany.trim(),
-                period: expPeriod.trim() || '2024 - Present',
+                period: expPeriod.trim(),
                 location: expLocation.trim() || location,
                 highlights: finalBullets,
               }
@@ -373,7 +375,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         id: `exp-${Date.now()}`,
         role: expRole.trim(),
         company: expCompany.trim(),
-        period: expPeriod.trim() || '2024 - Present',
+        period: expPeriod.trim(),
         location: expLocation.trim() || location,
         highlights: finalBullets,
       };
@@ -443,7 +445,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         ? projBullets
         : newProjBulletText.trim()
         ? [newProjBulletText.trim()]
-        : ['Delivered key project milestones and measurable results.'];
+        : [];
 
     if (editingMode?.id) {
       setProjects(
@@ -657,9 +659,9 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         ? [newOrgBulletText.trim()]
         : orgDesc.trim()
         ? [orgDesc.trim()]
-        : ['Contributed to community initiatives and team coordination.'];
+        : [];
 
-    const finalDesc = orgDesc.trim() || finalBullets[0];
+    const finalDesc = orgDesc.trim() || finalBullets[0] || '';
 
     if (editingMode?.id) {
       setOrganizations(
@@ -760,10 +762,14 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
 
   // Save All Changes (Whole Dossier)
   const handleSave = async () => {
-    if (!fullName.trim() || !headline.trim()) {
+    if ((isPrimary && !fullName.trim()) || !headline.trim()) {
       setActiveTab('identity');
       setEditingMode(null);
-      setFormError('Please enter your full name and professional headline.');
+      setFormError(
+        isPrimary
+          ? 'Please enter your full name and professional headline.'
+          : 'Please enter a professional headline.'
+      );
       return;
     }
 
@@ -892,6 +898,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
           setLinkedin={setLinkedin}
           summary={summary}
           setSummary={setSummary}
+          identityReadOnly={!isPrimary}
         />
       ) : null}
 
@@ -907,6 +914,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
           setNewSoftSkill={setNewSoftSkill}
           onAddSoftSkill={handleAddSoftSkill}
           onRemoveSoftSkill={handleRemoveSoftSkill}
+          isTailored={isTailored}
         />
       ) : null}
 

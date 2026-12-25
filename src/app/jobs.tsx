@@ -8,7 +8,6 @@ import {
   PipelineCard,
   PipelineEmptyState,
   PipelineFilterModal,
-  PipelineItem,
   PipelineSortOption,
   PipelineStage,
   PipelineStageModal,
@@ -20,7 +19,7 @@ import * as Haptics from "expo-haptics";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { AlertCircle, SlidersHorizontal } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -50,6 +49,7 @@ const STAGE_LABELS: Record<string, string> = {
   interviewing: "Interview",
   offered: "Offer",
   scouted: "Scouted",
+  rejected: "Closed",
 };
 
 const SORT_OPTIONS: { id: PipelineSortOption; label: string }[] = [
@@ -96,16 +96,24 @@ export default function JobsScreen() {
   }, [setSelectedStage, stageParam]);
 
   const [detailJob, setDetailJob] = useState<Job | null>(null);
-  const [managingItem, setManagingItem] = useState<PipelineItem | null>(null);
+  const [managingItemId, setManagingItemId] = useState<string | null>(null);
+  const managingItem = useMemo(
+    () => (managingItemId ? allItems.find((i) => i.id === managingItemId) ?? null : null),
+    [allItems, managingItemId],
+  );
   const [filterVisible, setFilterVisible] = useState(false);
   const [sortBy, setSortBy] = useState<PipelineSortOption>("updated");
   const [workplaceFilter, setWorkplaceFilter] =
     useState<PipelineWorkplaceFilter>("all");
+  const hasLoadedRef = useRef(false);
+  useEffect(() => {
+    if (allItems.length > 0) hasLoadedRef.current = true;
+  }, [allItems.length]);
 
   useFocusEffect(
     useCallback(() => {
-      getAll(undefined, { silent: allItems.length > 0 }).catch(() => {});
-    }, [allItems.length, getAll]),
+      getAll(undefined, { silent: hasLoadedRef.current }).catch(() => {});
+    }, [getAll]),
   );
 
   const activeFilterCount =
@@ -387,7 +395,7 @@ export default function JobsScreen() {
                     <PipelineCard
                       item={item}
                       onViewDetail={(j) => setDetailJob(j)}
-                      onManageStage={(i) => setManagingItem(i)}
+                      onManageStage={(i) => setManagingItemId(i.id)}
                     />
                   </View>
                 );
@@ -429,7 +437,7 @@ export default function JobsScreen() {
       <PipelineStageModal
         item={managingItem}
         visible={Boolean(managingItem)}
-        onClose={() => setManagingItem(null)}
+        onClose={() => setManagingItemId(null)}
         onUpdateStage={updateStage}
         onAddNote={addNote}
         onSaveProgress={saveProgress}

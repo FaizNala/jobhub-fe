@@ -13,8 +13,10 @@ import { Check, ExternalLink, FileText, X } from 'lucide-react-native';
 import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
 import { Body, Heading, Label } from '@/components/atoms/typography';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
-import { extractApiErrorMessage } from '@/services/api/api-client';
+import { ApiRequestError, extractApiErrorMessage } from '@/services/api/api-client';
+import { useCandidateProfile } from '@/modules/cv-studio/cv.hooks';
 import { useCvDocuments, useTailorCv } from '@/modules/cv-studio/cv-documents.hooks';
+import { exportResumePdf, shareResumePdf } from '@/modules/cv-studio/cv-pdf.service';
 import type { TailorCvOutcome } from '@/modules/cv-studio/cv.types';
 import type { Job } from '../vacancies.types';
 
@@ -40,16 +42,22 @@ function ApplyConfirmModalBody({
   onViewOnly,
 }: ApplyConfirmModalProps) {
   const insets = useSafeAreaInsets();
+  const { profile } = useCandidateProfile();
   const { documents, isLoading } = useCvDocuments(visible);
   const tailorCv = useTailorCv();
 
+  // Never list tailored CVs created for other companies or vacancies.
   const sortedDocuments = useMemo(() => {
-    return [...documents].sort((a, b) => {
+    const eligible = documents.filter(
+      (d) =>
+        d.kind === 'base' ||
+        (d.kind === 'tailored' && d.targetVacancyId === job.id)
+    );
+    return [...eligible].sort((a, b) => {
       const rank = (d: typeof a) => {
         if (d.kind === 'tailored' && d.targetVacancyId === job.id) return 0;
         if (d.kind === 'base' && d.isPrimary) return 1;
-        if (d.kind === 'base') return 2;
-        return 3;
+        return 2;
       };
       return rank(a) - rank(b);
     });
@@ -60,7 +68,7 @@ function ApplyConfirmModalBody({
   );
   const defaultCvId =
     existingTailored?.id ??
-    job.matchMeta?.matchedCvId ??
+    sortedDocuments.find((d) => d.id === job.matchMeta?.matchedCvId)?.id ??
     sortedDocuments.find((d) => d.isPrimary)?.id ??
     sortedDocuments[0]?.id ??
     '';
@@ -68,9 +76,11 @@ function ApplyConfirmModalBody({
   const [selectedCvId, setSelectedCvId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [isInsufficientCredits, setIsInsufficientCredits] = useState(false);
   const [tailorOutcome, setTailorOutcome] = useState<TailorCvOutcome | null>(null);
 
   const effectiveCvId = selectedCvId || defaultCvId;
+  const selectedDoc = sortedDocuments.find((d) => d.id === effectiveCvId) ?? null;
 
   const baseSource =
     sortedDocuments.find((d) => d.id === effectiveCvId && d.kind === 'base' && !d.isReadOnly) ??
@@ -79,6 +89,7 @@ function ApplyConfirmModalBody({
 
   const handleTailorInline = async () => {
     setErrorText(null);
+    setIsInsufficientCredits(false);
     setTailorOutcome(null);
     try {
       const outcome = await tailorCv.mutateAsync({
@@ -88,8 +99,22 @@ function ApplyConfirmModalBody({
       setTailorOutcome(outcome);
       setSelectedCvId(outcome.cvDocument.id);
     } catch (err) {
+      setIsInsufficientCredits(err instanceof ApiRequestError && err.status === 402);
       setErrorText(extractApiErrorMessage(err, 'Could not tailor CV right now.'));
     }
+  };
+
+  const handlePreviewSelected = async () => {
+    if (!selectedDoc) return;
+    if (profile) {
+      const ok =
+        Platform.OS === 'web'
+          ? await exportResumePdf(profile, selectedDoc, selectedDoc.templateId)
+          : await shareResumePdf(profile, selectedDoc, selectedDoc.templateId);
+      if (ok) return;
+    }
+    onClose();
+    router.push(`/cv?cvId=${encodeURIComponent(selectedDoc.id)}&view=preview` as any);
   };
 
   const handleConfirm = async () => {
@@ -144,6 +169,18 @@ function ApplyConfirmModalBody({
         {errorText ? (
           <View style={styles.errorBox} accessibilityLiveRegion="polite">
             <Body style={styles.errorText}>{errorText}</Body>
+            {isInsufficientCredits ? (
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  router.push('/billing' as any);
+                }}
+                accessibilityRole="button"
+                style={(state) => [styles.tailorOpenBtn, { marginTop: 8 }, state.pressed && styles.pressedFade]}
+              >
+                <Label style={styles.tailorOpenBtnText}>Top up in Billing</Label>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
@@ -226,7 +263,7 @@ function ApplyConfirmModalBody({
             <Pressable
               onPress={() => {
                 onClose();
-                router.push(`/cv?cvId=${encodeURIComponent(tailorOutcome.cvDocument.id)}` as any);
+                router.push(`/cv?cvId=${encodeURIComponent(tailorOutcome.cvDocument.id)}&view=preview` as any);
               }}
               accessibilityRole="button"
               style={(state) => [styles.tailorOpenBtn, state.pressed && styles.pressedFade]}
@@ -236,32 +273,59 @@ function ApplyConfirmModalBody({
           </View>
         ) : null}
 
-        {baseSource ? (
-          <Pressable
-            onPress={handleTailorInline}
-            disabled={tailorCv.isPending}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: tailorCv.isPending }}
-            style={(state) => [
-              styles.tailorBtn,
-              tailorCv.isPending && styles.disabled,
-              state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
-            ]}
-          >
-            {tailorCv.isPending ? (
-              <ActivityIndicator size="small" color="#2F4F00" />
-            ) : (
-              <FileText size={14} color="#2F4F00" />
-            )}
-            <Label style={styles.tailorBtnText}>
-              {existingTailored
-                ? 'Refresh Tailored CV (25+ credits)'
-                : 'Tailor CV with AI (25+ credits)'}
-            </Label>
-          </Pressable>
+        {selectedDoc || baseSource ? (
+          <View style={styles.utilitySection}>
+            <View style={styles.utilityRow}>
+              {selectedDoc ? (
+                <Pressable
+                  onPress={() => void handlePreviewSelected()}
+                  accessibilityRole="button"
+                  style={(state) => [
+                    styles.utilityBtn,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                  ]}
+                >
+                  <Label style={styles.utilityBtnText}>
+                    {Platform.OS === 'web' ? 'Preview / Print' : 'Preview / Share'}
+                  </Label>
+                </Pressable>
+              ) : null}
+
+              {baseSource ? (
+                <Pressable
+                  onPress={handleTailorInline}
+                  disabled={tailorCv.isPending}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: tailorCv.isPending }}
+                  style={(state) => [
+                    styles.tailorBtn,
+                    tailorCv.isPending && styles.disabled,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                  ]}
+                >
+                  {tailorCv.isPending ? (
+                    <ActivityIndicator size="small" color="#2F4F00" />
+                  ) : (
+                    <FileText size={14} color="#2F4F00" />
+                  )}
+                  <Label style={styles.tailorBtnText}>
+                    {existingTailored ? 'Refresh Tailored' : 'Tailor CV'}
+                  </Label>
+                </Pressable>
+              ) : null}
+            </View>
+            {baseSource ? (
+              <Body style={styles.utilityCaption}>
+                AI tailoring bills actual usage (min 25 cr).
+              </Body>
+            ) : null}
+          </View>
         ) : null}
 
         <View style={styles.actions}>
@@ -395,8 +459,38 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#5A5D54',
   },
+  utilitySection: {
+    gap: 6,
+  },
+  utilityRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  utilityBtn: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  utilityBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  utilityCaption: {
+    fontSize: 11.5,
+    color: '#6B7065',
+    textAlign: 'center',
+  },
   tailorBtn: {
-    minHeight: 44,
+    flex: 1,
+    minHeight: 40,
     borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: '#2F4F00',
@@ -405,6 +499,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
+    paddingHorizontal: 12,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   tailorBtnText: {

@@ -19,6 +19,7 @@ export interface CvLibraryStripProps {
   onSetPrimary?: (id: string) => void;
   onArchive?: (id: string) => void;
   onUpgradePress?: () => void;
+  onRefreshTailored?: (doc: CvDocument) => void;
 }
 
 export function CvLibraryStrip({
@@ -34,6 +35,7 @@ export function CvLibraryStrip({
   onSetPrimary,
   onArchive,
   onUpgradePress,
+  onRefreshTailored,
 }: CvLibraryStripProps) {
   const baseDocs = documents.filter((d) => d.kind === 'base');
   const tailoredDocs = documents.filter((d) => d.kind === 'tailored');
@@ -51,11 +53,23 @@ export function CvLibraryStrip({
   const isConfirmingThisDoc =
     selectedDoc !== null && confirmingArchiveId === selectedDoc.id;
 
+  const sourceDoc =
+    selectedDoc?.kind === 'tailored' && selectedDoc.sourceCvId
+      ? documents.find((d) => d.id === selectedDoc.sourceCvId) ?? null
+      : null;
+  const isTailoredStale = Boolean(
+    selectedDoc?.kind === 'tailored' &&
+      selectedDoc.targetVacancyId &&
+      selectedDoc.isVacancyActive !== false &&
+      sourceDoc &&
+      (typeof selectedDoc.sourceCvVersion !== 'number' ||
+        sourceDoc.version > selectedDoc.sourceCvVersion)
+  );
   const showMetaNote =
     selectedDoc !== null &&
-    (selectedDoc.kind === 'tailored' ||
-      selectedDoc.isReadOnly ||
-      !selectedDoc.isPrimary);
+    (selectedDoc.kind === 'tailored'
+      ? isTailoredStale || selectedDoc.isReadOnly
+      : selectedDoc.isReadOnly || !selectedDoc.isPrimary);
 
   const kindTabsNode = (
     <View style={styles.kindTabs}>
@@ -305,14 +319,28 @@ export function CvLibraryStrip({
         <View style={styles.metaNoteRow}>
           <Body numberOfLines={1} style={styles.metaText}>
             {selectedDoc.kind === 'tailored'
-              ? `Tailored for ${selectedDoc.targetVacancyTitle || selectedDoc.title}${
-                  selectedDoc.targetCompany ? ` @ ${selectedDoc.targetCompany}` : ''
-                }`
+              ? isTailoredStale
+                ? 'Base CV updated since this copy was tailored.'
+                : 'Read-only tailored copy.'
               : selectedDoc.targetRole ||
                 (selectedDoc.includeInMatching
                   ? 'Active in matching'
                   : 'Not included in matching')}
           </Body>
+          {isTailoredStale && onRefreshTailored ? (
+            <Pressable
+              onPress={() => onRefreshTailored(selectedDoc)}
+              style={(state) => [
+                styles.readonlyPill,
+                state.pressed && styles.pressed,
+                Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Base CV updated, refresh tailored CV"
+            >
+              <Label style={styles.readonlyPillText}>Base CV updated · Refresh</Label>
+            </Pressable>
+          ) : null}
           {selectedDoc.isReadOnly ? (
             <Pressable
               onPress={onUpgradePress}
@@ -514,11 +542,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   readonlyPill: {
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: Radius.full,
     backgroundColor: '#EAEFE2',
   },

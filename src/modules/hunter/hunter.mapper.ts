@@ -39,12 +39,15 @@ export function mapApiFocusContext(raw: unknown): HunterFocusContext | null {
   const rawPipe = r.pipeline_item_id ?? r.pipelineItemId;
   const rawVac = r.vacancy_id ?? r.vacancyId;
   const rawCv = r.cv_document_id ?? r.cvDocumentId;
+  const rawAudit = r.audit_id ?? r.auditId;
   const pipelineItemId =
     rawPipe !== undefined && rawPipe !== null && Number(rawPipe) > 0 ? String(rawPipe) : undefined;
   const vacancyId =
     rawVac !== undefined && rawVac !== null && Number(rawVac) > 0 ? String(rawVac) : undefined;
   const cvDocumentId =
     rawCv !== undefined && rawCv !== null && Number(rawCv) > 0 ? String(rawCv) : undefined;
+  const auditId =
+    rawAudit !== undefined && rawAudit !== null && Number(rawAudit) > 0 ? String(rawAudit) : undefined;
   const cvLabelRaw = r.cv_label ?? r.cvLabel;
   const cvLabel =
     typeof cvLabelRaw === 'string' && cvLabelRaw.trim() ? cvLabelRaw.trim() : undefined;
@@ -63,7 +66,7 @@ export function mapApiFocusContext(raw: unknown): HunterFocusContext | null {
           : vacancyId
             ? 'vacancy'
             : undefined;
-  if (!kind && !pipelineItemId && !vacancyId && !cvDocumentId) return null;
+  if (!kind && !pipelineItemId && !vacancyId && !cvDocumentId && !auditId) return null;
 
   const label =
     (typeof r.label === 'string' ? r.label.trim() : '') ||
@@ -80,6 +83,7 @@ export function mapApiFocusContext(raw: unknown): HunterFocusContext | null {
     ...(pipelineItemId ? { pipelineItemId } : {}),
     ...(vacancyId ? { vacancyId } : {}),
     ...(cvDocumentId ? { cvDocumentId } : {}),
+    ...(auditId ? { auditId } : {}),
     ...(cvLabel ? { cvLabel } : {}),
     ...(roleLabel ? { roleLabel } : {}),
     label,
@@ -93,11 +97,12 @@ export function mapFocusContextToApiPayload(
   const pipeId = focus.pipelineItemId ? toNumericApiId(focus.pipelineItemId) : 0;
   const vacId = focus.vacancyId ? toNumericApiId(focus.vacancyId) : 0;
   const cvId = focus.cvDocumentId ? toNumericApiId(focus.cvDocumentId) : 0;
+  const auditId = focus.auditId ? toNumericApiId(focus.auditId) : 0;
   const hasRole = pipeId > 0 || vacId > 0;
   const kind =
     focus.kind ??
     (cvId > 0 && hasRole ? 'dual' : pipeId > 0 ? 'pipeline' : vacId > 0 ? 'vacancy' : 'cv');
-  if (pipeId <= 0 && vacId <= 0 && cvId <= 0 && kind !== 'cv') {
+  if (pipeId <= 0 && vacId <= 0 && cvId <= 0 && auditId <= 0 && kind !== 'cv') {
     return null;
   }
   return {
@@ -105,7 +110,9 @@ export function mapFocusContextToApiPayload(
     ...(pipeId > 0 ? { pipeline_item_id: pipeId } : {}),
     ...(vacId > 0 ? { vacancy_id: vacId } : {}),
     ...(cvId > 0 ? { cv_document_id: cvId } : {}),
+    ...(auditId > 0 ? { audit_id: auditId } : {}),
     ...(focus.cvLabel?.trim() ? { cv_label: focus.cvLabel.trim() } : {}),
+    ...(focus.roleLabel?.trim() ? { role_label: focus.roleLabel.trim() } : {}),
     ...(focus.label?.trim() ? { label: focus.label.trim() } : {}),
   };
 }
@@ -159,40 +166,58 @@ function mapApiHunterStep(raw: Record<string, unknown>): HunterStatusStep {
 
 export function extractCvUpdateFromSteps(steps?: HunterStatusStep[]): HunterCvUpdateMeta | null {
   if (!steps || steps.length === 0) return null;
-  for (let i = steps.length - 1; i >= 0; i--) {
-    const meta = steps[i]?.meta;
+  let found = false;
+  let mode: 'merge' | 'replace' = 'merge';
+  let fullName: string | undefined;
+  let headline: string | undefined;
+  let cvDocumentId: string | undefined;
+  const summaryItems: string[] = [];
+  const seen = new Set<string>();
+
+  for (const step of steps) {
+    const meta = step?.meta;
     if (!meta || meta.type !== 'cv_updated') continue;
+    found = true;
 
     const rawItems = Array.isArray(meta.summary_items)
       ? meta.summary_items
       : Array.isArray(meta.summaryItems)
         ? meta.summaryItems
         : [];
-    const summaryItems = rawItems.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
-    const fullName =
+    for (const item of rawItems) {
+      if (typeof item !== 'string') continue;
+      const trimmed = item.trim();
+      const key = trimmed.toLowerCase();
+      if (!trimmed || seen.has(key)) continue;
+      seen.add(key);
+      summaryItems.push(trimmed);
+    }
+
+    const nextFullName =
       typeof meta.full_name === 'string'
         ? meta.full_name
         : typeof meta.fullName === 'string'
           ? meta.fullName
           : undefined;
-    const headline = typeof meta.headline === 'string' ? meta.headline : undefined;
-    const mode = meta.mode === 'replace' ? 'replace' : 'merge';
-    const rawDocId = meta.cv_document_id ?? meta.cvDocumentId;
-    const cvDocumentId =
-      rawDocId !== undefined && rawDocId !== null && Number(rawDocId) > 0
-        ? String(rawDocId)
-        : undefined;
+    if (nextFullName) fullName = nextFullName;
+    if (typeof meta.headline === 'string') headline = meta.headline;
+    mode = meta.mode === 'replace' ? 'replace' : 'merge';
 
-    return {
-      type: 'cv_updated',
-      ...(cvDocumentId ? { cvDocumentId } : {}),
-      mode,
-      fullName,
-      headline,
-      summaryItems,
-    };
+    const rawDocId = meta.cv_document_id ?? meta.cvDocumentId;
+    if (rawDocId !== undefined && rawDocId !== null && Number(rawDocId) > 0) {
+      cvDocumentId = String(rawDocId);
+    }
   }
-  return null;
+
+  if (!found) return null;
+  return {
+    type: 'cv_updated',
+    ...(cvDocumentId ? { cvDocumentId } : {}),
+    mode,
+    fullName,
+    headline,
+    summaryItems,
+  };
 }
 
 export function extractCvTailoredUpdatesFromSteps(
@@ -426,6 +451,12 @@ export function mapSendPromptDtoToPayload(dto: SendPromptDto): Record<string, un
     const numCv = toNumericApiId(dto.cvDocumentId);
     if (numCv > 0) {
       payload.cv_document_id = numCv;
+    }
+  }
+  if (dto.auditId) {
+    const numAudit = toNumericApiId(dto.auditId);
+    if (numAudit > 0) {
+      payload.audit_id = numAudit;
     }
   }
   return payload;

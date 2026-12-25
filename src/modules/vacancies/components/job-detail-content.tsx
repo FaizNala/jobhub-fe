@@ -8,6 +8,7 @@ import {
   Bot,
   Check,
   ExternalLink,
+  FileText,
   MapPin,
   X,
 } from 'lucide-react-native';
@@ -20,6 +21,7 @@ import { BadgeChip } from '@/components/atoms/badge-chip';
 import { PillButton } from '@/components/atoms/pill-button';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { usePipeline } from '@/modules/pipeline';
+import { useCvDocuments } from '@/modules/cv-studio/cv-documents.hooks';
 import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { Job } from '../vacancies.types';
 import { StageStepCard } from './stage-step-card';
@@ -39,6 +41,10 @@ export function JobDetailContent({
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
   const { allItems, create, remove, updateStage } = usePipeline();
+  const { documents } = useCvDocuments(true);
+  const tailoredForJob = documents.find(
+    d => d.kind === 'tailored' && d.targetVacancyId === job.id,
+  );
 
   const existingItem = allItems.find(i => i.job.id === job.id);
   const isSaved = Boolean(existingItem);
@@ -266,6 +272,31 @@ export function JobDetailContent({
               </View>
 
               <View style={styles.embeddedActions}>
+                {tailoredForJob ? (
+                  <Pressable
+                    onPress={() => {
+                      onClose?.();
+                      router.push(
+                        `/cv?cvId=${encodeURIComponent(tailoredForJob.id)}&view=preview` as any,
+                      );
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open tailored CV for this role"
+                    style={state => [
+                      styles.embeddedSecondaryBtn,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webTintHover
+                        : null,
+                      state.pressed && styles.pressedFade,
+                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                        ? styles.webFocusRing
+                        : null,
+                    ]}>
+                    <FileText size={15} color="#121212" />
+                    <Label style={styles.askHunterNavText}>Tailored CV</Label>
+                  </Pressable>
+                ) : null}
+
                 <Pressable
                   onPress={handleAskHunter}
                   accessibilityRole="button"
@@ -447,23 +478,48 @@ export function JobDetailContent({
             <BadgeChip label={job.employmentType} variant="outline" />
           </View>
 
-          {job.rawUrl ? (
-            <Pressable
-              onPress={() => {
-                void WebBrowser.openBrowserAsync(job.rawUrl!);
-              }}
-              style={state => [
-                styles.sourceLinkButton,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
-              ]}
-              accessibilityRole="link"
-              accessibilityLabel="View original job listing">
-              <ExternalLink size={14} color="#121212" />
-              <Label style={styles.sourceLinkText}>View original listing</Label>
-            </Pressable>
+          {job.rawUrl || tailoredForJob ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
+              {tailoredForJob ? (
+                <Pressable
+                  onPress={() => {
+                    onClose?.();
+                    router.push(
+                      `/cv?cvId=${encodeURIComponent(tailoredForJob.id)}&view=preview` as any,
+                    );
+                  }}
+                  style={state => [
+                    styles.sourceLinkButton,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open tailored CV for this role">
+                  <FileText size={14} color="#121212" />
+                  <Label style={styles.sourceLinkText}>Open tailored CV</Label>
+                </Pressable>
+              ) : null}
+              {job.rawUrl ? (
+                <Pressable
+                  onPress={() => {
+                    void WebBrowser.openBrowserAsync(job.rawUrl!);
+                  }}
+                  style={state => [
+                    styles.sourceLinkButton,
+                    state.pressed && styles.pressedFade,
+                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                      ? styles.webFocusRing
+                      : null,
+                  ]}
+                  accessibilityRole="link"
+                  accessibilityLabel="View original job listing">
+                  <ExternalLink size={14} color="#121212" />
+                  <Label style={styles.sourceLinkText}>View original listing</Label>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </View>
 

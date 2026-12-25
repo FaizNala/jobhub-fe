@@ -83,6 +83,9 @@ export function useCheckout() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.billing.wallet() });
       qc.invalidateQueries({ queryKey: queryKeys.billing.ledger() });
+      qc.invalidateQueries({ queryKey: queryKeys.cv.documents() });
+      qc.invalidateQueries({ queryKey: queryKeys.cv.audits() });
+      qc.invalidateQueries({ queryKey: queryKeys.vacancies.all });
     },
   });
 

@@ -43,13 +43,21 @@ export const CvSectionIndex: React.FC<CvSectionIndexProps> = ({
       profile.headline?.trim() &&
       profile.contact?.email?.trim()
   );
-  const hasSummary = Boolean(profile.summary?.trim());
+  const summaryLen = profile.summary?.trim().length ?? 0;
+  const hasSummary = summaryLen >= 80;
 
   const rows: SectionRowDef[] = [
     {
       key: 'identity',
       label: 'Contact & Summary',
-      meta: hasIdentity && hasSummary ? 'Complete' : hasIdentity ? 'Add summary' : 'Incomplete',
+      meta:
+        hasIdentity && hasSummary
+          ? 'Complete'
+          : hasIdentity
+            ? summaryLen > 0
+              ? 'Short summary'
+              : 'Add summary'
+            : 'Incomplete',
       complete: hasIdentity && hasSummary,
       icon: UserRound,
     },

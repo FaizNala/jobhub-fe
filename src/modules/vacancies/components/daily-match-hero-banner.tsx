@@ -14,15 +14,17 @@ import { resolveDailyMatchHeroState } from '../vacancies.utils';
 interface DailyMatchHeroBannerProps {
   onOpenDeck: () => void;
   onInspectTopJob?: () => void;
-  onNavigateAction?: (route: '/setup-profile' | '/agent') => void;
+  onNavigateAction?: (route: '/setup-profile' | '/agent' | '/explore') => void;
   topJob?: Job;
   profile?: CandidateProfile | null;
   count?: number;
   topScore?: number;
+  scoreLabel?: 'FIT' | 'ATS';
+  quotaReached?: boolean;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-function HeroDarkScoreRing({ score }: { score: number }) {
+function HeroDarkScoreRing({ score, label = 'FIT' }: { score: number; label?: 'FIT' | 'ATS' }) {
   const size = 46;
   const strokeWidth = 3.5;
   const radius = (size - strokeWidth) / 2;
@@ -61,7 +63,7 @@ function HeroDarkScoreRing({ score }: { score: number }) {
           </View>
         </View>
       </View>
-      <Text style={styles.gaugeSublabel}>MATCH</Text>
+      <Text style={styles.gaugeSublabel}>{label}</Text>
     </View>
   );
 }
@@ -74,10 +76,12 @@ export function DailyMatchHeroBanner({
   profile,
   count = 0,
   topScore,
+  scoreLabel = 'FIT',
+  quotaReached = false,
   containerStyle,
 }: DailyMatchHeroBannerProps) {
   const { isTabletUp } = useResponsive();
-  const hero = resolveDailyMatchHeroState(topJob, profile, count);
+  const hero = resolveDailyMatchHeroState(topJob, profile, count, quotaReached);
   const companyName = topJob?.company || 'Verified Employer';
   const salaryLabel = hero.mode === 'curated' ? topJob?.salary : undefined;
 
@@ -118,7 +122,7 @@ export function DailyMatchHeroBanner({
             </View>
           </View>
 
-          {typeof topScore === 'number' ? <HeroDarkScoreRing score={topScore} /> : null}
+          {typeof topScore === 'number' ? <HeroDarkScoreRing score={topScore} label={scoreLabel} /> : null}
         </View>
 
         {/* Salary & Top Skill Tags */}

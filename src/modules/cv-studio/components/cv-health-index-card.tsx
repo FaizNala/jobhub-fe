@@ -3,64 +3,82 @@ import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'rea
 import * as Haptics from 'expo-haptics';
 import { ArrowRight, Bot } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
-import { Body, Display, Label, Text } from '@/components/atoms/typography';
+import { Body, Display, Label } from '@/components/atoms/typography';
 import { CvHealthMetrics } from '../cv.types';
 
 export interface CvHealthIndexCardProps {
   metrics: CvHealthMetrics | null;
+  latestAuditScore?: number | null;
+  latestAuditMode?: 'vacancy_match' | 'general_cv';
+  latestAuditOutdated?: boolean;
+  fallbackAtsScore?: number | null;
   onAuditPress: () => void;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-/** Compact neutral readiness card keeping focus on the CV document itself. */
+/** Uniform score card across Base and Tailored CVs: Deep Audit -> ATS Fit -> Not Audited. */
 export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
   metrics,
+  latestAuditScore,
+  latestAuditMode,
+  latestAuditOutdated,
+  fallbackAtsScore,
   onAuditPress,
   containerStyle,
 }) => {
   if (!metrics) return null;
 
-  const { score, level, completedSections, totalSections, auditItems } = metrics;
+  const { completedSections, totalSections } = metrics;
+  const hasAudit = typeof latestAuditScore === 'number';
+  const hasAtsFallback = !hasAudit && typeof fallbackAtsScore === 'number';
+  const checklistPct =
+    totalSections > 0 ? Math.round((completedSections / totalSections) * 100) : 0;
+  const barPct = hasAudit
+    ? Math.max(0, Math.min(100, latestAuditScore))
+    : hasAtsFallback
+      ? Math.max(0, Math.min(100, fallbackAtsScore))
+      : checklistPct;
+
+  const displayScore = hasAudit
+    ? String(latestAuditScore)
+    : hasAtsFallback
+      ? String(fallbackAtsScore)
+      : '--';
+
+  const badgeLabel = hasAudit
+    ? `${latestAuditMode === 'vacancy_match' ? 'Role Fit' : 'General CV'}${latestAuditOutdated ? ' · Outdated' : ''}`
+    : hasAtsFallback
+      ? 'ATS Fit'
+      : 'Not Audited';
+
+  const subLabel = hasAudit
+    ? 'Deep Audit'
+    : hasAtsFallback
+      ? 'Not audited yet'
+      : `${completedSections}/${totalSections} sections`;
 
   const handleAudit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     onAuditPress();
   };
 
-  const primaryTip =
-    auditItems.find((item) => item.type !== 'strength') ?? auditItems[0] ?? null;
-
   return (
     <View style={[styles.card, containerStyle]}>
       <View style={styles.topRow}>
         <View style={styles.scoreBlock}>
-          <Display style={styles.scoreNumber}>{score}</Display>
+          <Display style={styles.scoreNumber}>{displayScore}</Display>
           <Body style={styles.scoreDenom}>/ 100</Body>
         </View>
 
         <View style={styles.metaRight}>
-          <Label style={styles.levelBadgeText}>{level}</Label>
-          <Body style={styles.sectionCount}>
-            {completedSections}/{totalSections} complete
-          </Body>
+          <Label style={styles.levelBadgeText}>{badgeLabel}</Label>
+          <Body style={styles.sectionCount}>{subLabel}</Body>
         </View>
       </View>
 
       <View style={styles.progressTrack} accessibilityElementsHidden>
-        <View
-          style={[
-            styles.progressFill,
-            { width: `${Math.max(0, Math.min(100, score))}%` },
-          ]}
-        />
+        <View style={[styles.progressFill, { width: `${barPct}%` }]} />
       </View>
-
-      {primaryTip ? (
-        <Body style={styles.tipText} numberOfLines={2}>
-          <Text style={styles.tipStrong}>{primaryTip.section}:</Text>{' '}
-          {primaryTip.message}
-        </Body>
-      ) : null}
 
       <Pressable
         onPress={handleAudit}
@@ -76,11 +94,13 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}
         accessibilityRole="button"
-        accessibilityLabel="Audit CV with Hunter AI"
+        accessibilityLabel="Open Deep CV Audit"
       >
         <View style={styles.auditBtnLeft}>
           <Bot size={15} color="#121212" strokeWidth={2.2} />
-          <Label style={styles.auditBtnLabel}>Audit with Hunter</Label>
+          <Label style={styles.auditBtnLabel}>
+            {hasAudit ? 'Review Deep Audit' : 'Run Deep CV Audit'}
+          </Label>
         </View>
         <ArrowRight size={14} color="#121212" strokeWidth={2.3} />
       </Pressable>

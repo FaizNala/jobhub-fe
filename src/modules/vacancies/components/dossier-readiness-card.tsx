@@ -9,26 +9,30 @@ import { DisplayText, Text } from '@/components/atoms/typography';
 
 interface DossierReadinessCardProps {
   candidateName?: string;
-  atsScore?: number;
+  completedSections?: number;
+  totalSections?: number;
   summaryText?: string;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function DossierReadinessCard({
   candidateName,
-  atsScore,
+  completedSections,
+  totalSections,
   summaryText,
   containerStyle,
 }: DossierReadinessCardProps) {
   const { isTabletUp } = useResponsive();
   const handleOpenCv = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    router.push('/cv');
+    router.push('/cv?view=preview' as any);
   };
 
   const headline =
-    candidateName && typeof atsScore === 'number'
-      ? `${candidateName} · ${atsScore}% CV Readiness`
+    candidateName &&
+    typeof completedSections === 'number' &&
+    typeof totalSections === 'number'
+      ? `${candidateName} · ${completedSections}/${totalSections} Sections Ready`
       : candidateName
         ? `${candidateName} · Career Dossier`
         : 'Master Career Dossier';

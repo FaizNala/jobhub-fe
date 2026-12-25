@@ -2,26 +2,27 @@ import { describe, expect, it } from 'bun:test';
 import { createIdempotencyKey, formatNetworkError, isAbortError } from './api-utils';
 
 describe('formatNetworkError', () => {
-  it('includes active baseUrl when transport connection fails', () => {
+  it('returns calm user-safe copy when transport connection fails', () => {
     const formatted = formatNetworkError(new TypeError('Failed to connect to 100.65.214.20:8000'), {
       baseUrl: 'http://100.65.214.20:8000',
       timedOut: false,
     });
 
     expect(formatted.status).toBe(0);
-    expect(formatted.message.includes('http://100.65.214.20:8000')).toBe(true);
-    expect(formatted.message.includes('Failed to connect to 100.65.214.20:8000')).toBe(true);
+    expect(formatted.message.includes('Tailscale')).toBe(false);
+    expect(formatted.message.includes('jobhub-api')).toBe(false);
+    expect(formatted.message.toLowerCase().includes('connection')).toBe(true);
   });
 
-  it('includes active baseUrl in timeout errors', () => {
+  it('returns calm user-safe copy in timeout errors', () => {
     const formatted = formatNetworkError(new Error('Aborted'), {
       baseUrl: 'http://100.65.214.20:8000',
       timedOut: true,
     });
 
     expect(formatted.status).toBe(0);
-    expect(formatted.message.includes('timed out')).toBe(true);
-    expect(formatted.message.includes('http://100.65.214.20:8000')).toBe(true);
+    expect(formatted.message.toLowerCase().includes('timed out')).toBe(true);
+    expect(formatted.message.includes('jobhub-api')).toBe(false);
   });
 
   it('detects AbortError safely', () => {

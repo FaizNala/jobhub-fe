@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { calculateCvHealth } from './cv-health';
 import { renderCvHtml, resolveEffectiveContact } from './cv-templates';
-import { mapApiCvDocumentList, mapApiTailorOutcome } from './cv-documents.mapper';
+import { mapApiCvDocument, mapApiCvDocumentList, mapApiTailorOutcome } from './cv-documents.mapper';
 import type { CandidateProfile, CvDocument, CvTemplateId } from './cv.types';
 
 const baristaProfile: CandidateProfile = {
@@ -258,5 +258,85 @@ describe('cv-documents.mapper', () => {
     expect(out.atsAfter.score).toBe(78);
     expect(out.report.droppedUnknownIds).toEqual(['exp-999']);
     expect(out.costCredits).toBe(25);
+  });
+
+  it('maps tailored staleness and last_tailor_report only when present', () => {
+    const withReport = mapApiCvDocument({
+      id: 99,
+      kind: 'tailored',
+      title: 'Go Engineer @ Flip',
+      target_role: 'Go Engineer',
+      source_cv_id: 1,
+      source_cv_version: 5,
+      tailored_at: '2026-12-23T09:00:00Z',
+      last_tailor_report: {
+        verified: true,
+        ats_before_score: 54,
+        ats_after_score: 82,
+        model_used: 'combo-fast',
+        rationale: 'Aligned Go bullets.',
+      },
+      version: 2,
+    });
+
+    expect(withReport.sourceCvVersion).toBe(5);
+    expect(typeof withReport.tailoredAt === 'number' && withReport.tailoredAt > 0).toBe(true);
+    expect(withReport.lastTailorReport?.atsBeforeScore).toBe(54);
+    expect(withReport.lastTailorReport?.atsAfterScore).toBe(82);
+    expect(withReport.lastTailorReport?.modelUsed).toBe('combo-fast');
+
+    const legacy = mapApiCvDocument({
+      id: 100,
+      kind: 'base',
+      title: 'Base CV',
+      target_role: 'Engineer',
+      version: 1,
+    });
+    expect('sourceCvVersion' in legacy).toBe(false);
+    expect('tailoredAt' in legacy).toBe(false);
+    expect('lastTailorReport' in legacy).toBe(false);
+  });
+
+  it('preserves master phone and links on blank contact overrides and maps is_vacancy_active', () => {
+    const resolved = resolveEffectiveContact(
+      {
+        ...baristaProfile,
+        contact: {
+          email: 'raka@example.com',
+          phone: '+62 812 0000 1234',
+          location: 'Bandung',
+          linkedin: 'linkedin.com/in/raka',
+          github: 'github.com/raka',
+          portfolio: 'https://raka.example.com',
+        },
+      },
+      mapApiCvDocument({
+        id: 42,
+        kind: 'base',
+        title: 'Barista CV',
+        target_role: 'Barista',
+        version: 2,
+        contact_override: {
+          phone: '   ',
+          linkedin: '',
+          github: '',
+          portfolio: '',
+        },
+      })
+    );
+    expect(resolved.phone).toBe('+62 812 0000 1234');
+    expect(resolved.linkedin).toBe('linkedin.com/in/raka');
+    expect(resolved.github).toBe('github.com/raka');
+    expect(resolved.portfolio).toBe('https://raka.example.com');
+
+    const closedTailored = mapApiCvDocument({
+      id: 101,
+      kind: 'tailored',
+      title: 'Closed Role',
+      target_role: 'Engineer',
+      is_vacancy_active: false,
+      version: 1,
+    });
+    expect(closedTailored.isVacancyActive).toBe(false);
   });
 });

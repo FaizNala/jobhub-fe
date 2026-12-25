@@ -121,13 +121,24 @@ export type AuditTier = 'standard' | 'deep';
 
 export interface CvAuditRewrite {
   section: string;
+  targetType?: 'headline' | 'summary' | 'experience' | 'project' | string;
+  sourceId?: string;
+  bulletIndex?: number | null;
   original: string;
   suggested: string;
   reason: string;
+  verified?: boolean;
+  unverifiedClaims?: string[];
 }
 
 export interface CvAuditResult {
   overallScore: number;
+  baselineScore?: number;
+  scoreMode?: 'vacancy_match' | 'general_cv';
+  rubricVersion?: string;
+  deterministicScore?: number;
+  semanticScore?: number;
+  detectedIssues?: string[];
   summary: string;
   strengths: string[];
   gaps: string[];
@@ -138,6 +149,19 @@ export interface CvAuditResult {
 export interface CvAudit {
   id: string;
   vacancyId: string | null;
+  cvDocumentId?: string | null;
+  cvVersion?: number | null;
+  cvTitle?: string;
+  vacancyTitle?: string;
+  vacancyCompany?: string;
+  appliedIndices?: number[];
+  appliedCvVersion?: number | null;
+  currentCvVersion?: number | null;
+  cvKind?: CvDocumentKind;
+  sourceCvId?: string | null;
+  isStale?: boolean;
+  canApply?: boolean;
+  isVacancyActive?: boolean | null;
   tier: AuditTier;
   modelUsed: string;
   result: CvAuditResult;
@@ -146,6 +170,21 @@ export interface CvAudit {
   cachedTokens: number;
   costCredits: number;
   createdAt: number;
+}
+
+export interface ApplyAuditFixesDto {
+  rewriteIndices?: number[];
+  addKeywords?: string[];
+  expectedVersion?: number;
+}
+
+export interface ApplyAuditFixesResult {
+  auditId: string;
+  cvDocument: CvDocument;
+  appliedRewrites: number[];
+  skippedRewrites: { index: number; reason: string }[];
+  addedKeywords: string[];
+  version: number;
 }
 
 export interface CvAuditMeta {
@@ -175,13 +214,24 @@ export interface RunCvAuditDto {
 
 export interface ApiCvAuditRewrite {
   section?: string;
+  target_type?: string;
+  source_id?: string;
+  bullet_index?: number | null;
   original?: string;
   suggested?: string;
   reason?: string;
+  verified?: boolean;
+  unverified_claims?: string[] | null;
 }
 
 export interface ApiCvAuditResult {
   overall_score?: number;
+  baseline_score?: number;
+  score_mode?: string;
+  rubric_version?: string;
+  deterministic_score?: number;
+  semantic_score?: number;
+  detected_issues?: string[] | null;
   summary?: string;
   strengths?: string[] | null;
   gaps?: string[] | null;
@@ -192,6 +242,19 @@ export interface ApiCvAuditResult {
 export interface ApiCvAudit {
   id: number | string;
   vacancy_id?: number | string | null;
+  cv_document_id?: number | string | null;
+  cv_version?: number | null;
+  cv_title?: string | null;
+  vacancy_title?: string | null;
+  vacancy_company?: string | null;
+  applied_indices?: number[] | null;
+  applied_cv_version?: number | null;
+  current_cv_version?: number | null;
+  cv_kind?: string | null;
+  source_cv_id?: number | string | null;
+  is_stale?: boolean;
+  can_apply?: boolean;
+  is_vacancy_active?: boolean | null;
   tier?: string;
   model_used?: string;
   result?: ApiCvAuditResult | null;
@@ -239,6 +302,19 @@ export interface CvContactOverride {
   showPortfolio?: boolean;
 }
 
+export interface TailorReportSnapshot {
+  verified: boolean;
+  unverifiedClaims?: string[];
+  droppedUnknownIds?: string[];
+  suggestedSkillsToConfirm?: string[];
+  rationale?: string;
+  atsBeforeScore?: number;
+  atsAfterScore?: number;
+  modelUsed?: string;
+  vacancyId?: string;
+  sourceCvId?: string;
+}
+
 export interface CvDocument {
   id: string;
   kind: CvDocumentKind;
@@ -255,6 +331,9 @@ export interface CvDocument {
   targetVacancyTitle?: string;
   targetCompany?: string;
   sourceCvId?: string;
+  sourceCvVersion?: number;
+  tailoredAt?: number;
+  lastTailorReport?: TailorReportSnapshot;
   version: number;
   headline: string;
   summary: string;
@@ -267,6 +346,7 @@ export interface CvDocument {
   education: Education[];
   certifications: CertificationItem[];
   isReadOnly: boolean;
+  isVacancyActive?: boolean;
   updatedAt: number;
 }
 
@@ -355,6 +435,7 @@ export type UpdateCvDocumentDto = Partial<CreateBaseCvDto> & {
 export interface TailorCvDto {
   vacancyId: string;
   sourceCvId?: string;
+  auditId?: string;
   customInstructions?: string;
   idempotencyKey?: string;
 }

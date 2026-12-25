@@ -13,6 +13,7 @@ export interface HunterFocusContext {
   pipelineItemId?: string;
   vacancyId?: string;
   cvDocumentId?: string;
+  auditId?: string;
   cvLabel?: string;
   roleLabel?: string;
   label: string;
@@ -111,6 +112,7 @@ export interface SendPromptDto {
   pipelineItemId?: string;
   vacancyId?: string;
   cvDocumentId?: string;
+  auditId?: string;
   file?: HunterAttachment;
   filters?: {
     location?: string;

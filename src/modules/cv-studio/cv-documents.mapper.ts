@@ -89,6 +89,27 @@ export function mapApiCvDocument(raw: Record<string, unknown>): CvDocument {
       data.sourceCvId !== undefined && data.sourceCvId !== null
         ? String(data.sourceCvId)
         : undefined,
+    ...(typeof data.sourceCvVersion === 'number' ? { sourceCvVersion: data.sourceCvVersion } : {}),
+    ...(raw.tailored_at ? { tailoredAt: parseApiTimestamp(raw.tailored_at as string | number | null) } : {}),
+    ...(raw.last_tailor_report && typeof raw.last_tailor_report === 'object'
+      ? {
+          lastTailorReport: (() => {
+            const rep = raw.last_tailor_report as Record<string, any>;
+            return {
+              verified: Boolean(rep.verified ?? true),
+              ...(Array.isArray(rep.unverified_claims) ? { unverifiedClaims: rep.unverified_claims } : {}),
+              ...(Array.isArray(rep.dropped_unknown_ids) ? { droppedUnknownIds: rep.dropped_unknown_ids } : {}),
+              ...(Array.isArray(rep.suggested_skills_to_confirm)
+                ? { suggestedSkillsToConfirm: rep.suggested_skills_to_confirm }
+                : {}),
+              ...(typeof rep.rationale === 'string' && rep.rationale ? { rationale: rep.rationale } : {}),
+              ...(typeof rep.ats_before_score === 'number' ? { atsBeforeScore: rep.ats_before_score } : {}),
+              ...(typeof rep.ats_after_score === 'number' ? { atsAfterScore: rep.ats_after_score } : {}),
+              ...(typeof rep.model_used === 'string' && rep.model_used ? { modelUsed: rep.model_used } : {}),
+            };
+          })(),
+        }
+      : {}),
     version: typeof data.version === 'number' && data.version > 0 ? data.version : 1,
     headline: String(data.headline ?? ''),
     summary: String(data.summary ?? ''),
@@ -124,6 +145,9 @@ export function mapApiCvDocument(raw: Record<string, unknown>): CvDocument {
       'cert'
     ),
     isReadOnly: Boolean(data.isReadOnly),
+    ...(typeof raw.is_vacancy_active === 'boolean'
+      ? { isVacancyActive: raw.is_vacancy_active }
+      : {}),
     updatedAt: parseApiTimestamp((raw.updated_at ?? raw.created_at) as string | number | null),
   };
 }
@@ -243,6 +267,10 @@ export function mapTailorDtoToPayload(dto: TailorCvDto): Record<string, unknown>
   };
   if (dto.sourceCvId) {
     payload.source_cv_id = toNumericApiId(dto.sourceCvId);
+  }
+  if (dto.auditId) {
+    const auditId = toNumericApiId(dto.auditId);
+    if (auditId > 0) payload.audit_id = auditId;
   }
   if (dto.customInstructions?.trim()) {
     payload.custom_instructions = dto.customInstructions.trim();

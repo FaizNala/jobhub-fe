@@ -242,4 +242,104 @@ describe('cv.mapper', () => {
     expect(new Set(ids).size).toBe(4);
     expect(ids.every((id) => id.length > 0)).toBe(true);
   });
+
+  it('preserves audit scoping, staleness, snapshot labels, and rewrite grounding fields', () => {
+    const dashboard = mapApiAuditDashboard({
+      audits: [
+        {
+          id: 99,
+          vacancy_id: 12,
+          cv_document_id: 5,
+          cv_version: 2,
+          cv_title: 'Barista CV',
+          vacancy_title: 'Head Barista',
+          vacancy_company: 'Kopi Pagi',
+          current_cv_version: 3,
+          cv_kind: 'base',
+          is_stale: true,
+          can_apply: true,
+          is_vacancy_active: false,
+          tier: 'standard',
+          result: {
+            overall_score: 74,
+            summary: 'Needs stronger calibration notes.',
+            bullet_rewrites: [
+              {
+                section: 'Experience',
+                target_type: 'experience',
+                source_id: 'exp-1',
+                bullet_index: 0,
+                original: 'Made coffee.',
+                suggested: 'Prepared 120 espresso orders daily.',
+                reason: 'Adds clarity.',
+                verified: false,
+                unverified_claims: ['120'],
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const a = dashboard.audits[0];
+    expect(a.cvDocumentId).toBe('5');
+    expect(a.cvVersion).toBe(2);
+    expect(a.currentCvVersion).toBe(3);
+    expect(a.cvTitle).toBe('Barista CV');
+    expect(a.vacancyTitle).toBe('Head Barista');
+    expect(a.vacancyCompany).toBe('Kopi Pagi');
+    expect(a.isStale).toBe(true);
+    expect(a.canApply).toBe(true);
+    expect(a.isVacancyActive).toBe(false);
+    expect(a.result.bulletRewrites[0].sourceId).toBe('exp-1');
+    expect(a.result.bulletRewrites[0].bulletIndex).toBe(0);
+    expect(a.result.bulletRewrites[0].unverifiedClaims).toEqual(['120']);
+  });
+
+  it('maps Fase C / Tahap 3 audit rubric and smart-staleness fields only when present', () => {
+    const dashboard = mapApiAuditDashboard({
+      audits: [
+        {
+          id: 21,
+          applied_indices: [0, 2],
+          applied_cv_version: 4,
+          tier: 'standard',
+          result: {
+            overall_score: 84,
+            baseline_score: 79,
+            score_mode: 'vacancy_match',
+            rubric_version: 'cv_audit_v1',
+            deterministic_score: 82,
+            semantic_score: 86,
+            detected_issues: ['short_summary: Summary is shorter than 40 characters.'],
+            summary: 'Solid match.',
+          },
+        },
+        {
+          id: 22,
+          tier: 'standard',
+          result: {
+            overall_score: 70,
+            summary: 'Legacy audit.',
+          },
+        },
+      ],
+    });
+
+    const modern = dashboard.audits[0];
+    expect(modern.appliedIndices).toEqual([0, 2]);
+    expect(modern.appliedCvVersion).toBe(4);
+    expect(modern.result.baselineScore).toBe(79);
+    expect(modern.result.scoreMode).toBe('vacancy_match');
+    expect(modern.result.rubricVersion).toBe('cv_audit_v1');
+    expect(modern.result.deterministicScore).toBe(82);
+    expect(modern.result.semanticScore).toBe(86);
+    expect(modern.result.detectedIssues).toEqual(['short_summary: Summary is shorter than 40 characters.']);
+
+    const legacy = dashboard.audits[1];
+    expect('appliedIndices' in legacy).toBe(false);
+    expect('appliedCvVersion' in legacy).toBe(false);
+    expect('rubricVersion' in legacy.result).toBe(false);
+    expect('deterministicScore' in legacy.result).toBe(false);
+  });
 });
