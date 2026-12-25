@@ -15,6 +15,7 @@ interface MatchDeckEmptyProps {
   quotaReached?: boolean;
   quotaLimit?: number;
   onSelectJob: (job: Job) => void;
+  onOpenTracker?: () => void;
   onUndoLast?: () => void;
   onResetDeck: () => void;
 }
@@ -26,11 +27,16 @@ export function MatchDeckEmpty({
   quotaReached = false,
   quotaLimit,
   onSelectJob,
+  onOpenTracker,
   onUndoLast,
   onResetDeck,
 }: MatchDeckEmptyProps) {
   const handleOpenTracker = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    if (onOpenTracker) {
+      onOpenTracker();
+      return;
+    }
     router.replace('/jobs');
   };
 

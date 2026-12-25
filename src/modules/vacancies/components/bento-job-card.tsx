@@ -15,6 +15,7 @@ interface BentoJobCardProps {
   onPress: (job: Job) => void;
   variant?: 'card' | 'row';
   selected?: boolean;
+  trackedStage?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -23,6 +24,7 @@ export function BentoJobCard({
   onPress,
   variant = 'card',
   selected = false,
+  trackedStage,
   style,
 }: BentoJobCardProps) {
   const { isTabletUp } = useResponsive();
@@ -176,6 +178,17 @@ export function BentoJobCard({
               style={isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
             />
           ) : null}
+          {trackedStage ? (
+            <BadgeChip
+              label={trackedStage}
+              variant={isDarkHero ? 'dark' : 'outline'}
+              style={
+                isDarkHero
+                  ? { backgroundColor: 'rgba(184,242,62,0.18)', borderColor: '#B8F23E' }
+                  : styles.trackedChip
+              }
+            />
+          ) : null}
         </View>
       </Pressable>
     </Animated.View>
@@ -299,6 +312,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
     alignItems: 'center',
+  },
+  trackedChip: {
+    backgroundColor: '#EFFCD3',
+    borderColor: '#98DA18',
   },
   textWhite: {
     color: '#FFFFFF',

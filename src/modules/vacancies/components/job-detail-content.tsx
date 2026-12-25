@@ -1,14 +1,21 @@
 import React, { ComponentRef, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
   ArrowLeft,
   Bookmark,
-  Bot,
+  BookmarkPlus,
+  Briefcase,
   Check,
   ExternalLink,
-  FileText,
   MapPin,
   X,
 } from 'lucide-react-native';
@@ -18,40 +25,43 @@ import { Colors, Radius } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
 import { Body, Display, Heading, Label } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
-import { PillButton } from '@/components/atoms/pill-button';
 import { CompanyLogo } from '@/components/atoms/company-logo';
+import { extractApiErrorMessage } from '@/services/api/api-client';
 import { usePipeline } from '@/modules/pipeline';
-import { useCvDocuments } from '@/modules/cv-studio/cv-documents.hooks';
-import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { Job } from '../vacancies.types';
 import { StageStepCard } from './stage-step-card';
-import { ApplyConfirmModal } from './apply-confirm-modal';
 
 interface JobDetailContentProps {
   job: Job;
   mode?: 'modal' | 'embedded';
   onClose?: () => void;
+  onOpenTracker?: (pipelineItemId: string) => void;
 }
+
+const STAGE_PILL_LABELS: Record<string, string> = {
+  scouted: 'SCOUTED',
+  shortlisted: 'SHORTLIST',
+  applied: 'APPLIED',
+  interviewing: 'INTERVIEW',
+  offered: 'OFFER',
+  rejected: 'CLOSED',
+};
 
 export function JobDetailContent({
   job,
   mode = 'modal',
   onClose,
+  onOpenTracker,
 }: JobDetailContentProps) {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
-  const { allItems, create, remove, updateStage } = usePipeline();
-  const { documents } = useCvDocuments(true);
-  const tailoredForJob = documents.find(
-    d => d.kind === 'tailored' && d.targetVacancyId === job.id,
-  );
+  const { allItems, create, remove } = usePipeline();
 
   const existingItem = allItems.find(i => i.job.id === job.id);
-  const isSaved = Boolean(existingItem);
-  const canApply =
-    !existingItem ||
-    existingItem.stage === 'scouted' ||
-    existingItem.stage === 'shortlisted';
+  const canUnsave = Boolean(
+    existingItem &&
+      (existingItem.stage === 'scouted' || existingItem.stage === 'shortlisted'),
+  );
   const interviewStages = job.interviewStages ?? [];
   const hasDisclosedSalary = /\d/.test(job.salary);
   const matchBadgeLabel =
@@ -62,7 +72,13 @@ export function JobDetailContent({
       : null;
   const isEmbedded = mode === 'embedded';
   const embeddedScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [isApplyModalVisible, setIsApplyModalVisible] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [lastJobId, setLastJobId] = useState<string>(job.id);
+  if (job.id !== lastJobId) {
+    setLastJobId(job.id);
+    setSaveError(null);
+  }
 
   useEffect(() => {
     if (isEmbedded) {
@@ -70,58 +86,43 @@ export function JobDetailContent({
     }
   }, [job.id, isEmbedded]);
 
-  const handleApply = () => {
-    Haptics.selectionAsync().catch(() => {});
-    setIsApplyModalVisible(true);
-  };
-
-  const handleConfirmApply = async (cvDocumentId?: string) => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    if (job.rawUrl) {
-      void WebBrowser.openBrowserAsync(job.rawUrl);
-    }
-    if (existingItem) {
-      await updateStage(existingItem.id, 'applied', cvDocumentId);
-    } else {
-      await create({ job, stage: 'applied', cvDocumentId });
-    }
-  };
-
-  const handleViewListingOnly = () => {
-    if (job.rawUrl) {
-      void WebBrowser.openBrowserAsync(job.rawUrl);
-    }
-  };
-
-  const handleToggleSave = async () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    if (existingItem) {
-      await remove(existingItem.id);
-    } else {
+  const handleSaveToTracker = async () => {
+    if (isSaving || existingItem) return;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
       await create({ job, stage: 'shortlisted' });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (err) {
+      setSaveError(extractApiErrorMessage(err, 'Could not save role to Tracker.'));
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const handleAskHunter = () => {
+  const handleRemoveFromTracker = async () => {
+    if (isSaving || !existingItem || !canUnsave) return;
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await remove(existingItem.id);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    } catch (err) {
+      setSaveError(extractApiErrorMessage(err, 'Could not remove role from Tracker.'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleOpenTracker = () => {
+    if (!existingItem) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    const contextLabel = `${job.title} @ ${job.company}`;
-    useHunterLaunchStore.getState().queueLaunch({
-      title: contextLabel,
-      focus: existingItem
-        ? {
-            kind: 'pipeline',
-            pipelineItemId: existingItem.id,
-            vacancyId: job.id,
-            label: contextLabel,
-          }
-        : {
-            kind: 'vacancy',
-            vacancyId: job.id,
-            label: contextLabel,
-          },
-    });
+    if (onOpenTracker) {
+      onOpenTracker(existingItem.id);
+      return;
+    }
     onClose?.();
-    router.push('/agent' as any);
+    router.push(`/jobs?itemId=${encodeURIComponent(existingItem.id)}` as any);
   };
 
   const normalizedDescription = (job.description ?? '')
@@ -130,7 +131,7 @@ export function JobDetailContent({
     .replace(/\s+/g, ' ')
     .trim();
 
-  const uniqueRequirements = (job.requirements ?? []).filter((req) => {
+  const uniqueRequirements = (job.requirements ?? []).filter(req => {
     const cleanReq = req
       .toLowerCase()
       .replace(/^[\s•\-*]+/, '')
@@ -178,7 +179,9 @@ export function JobDetailContent({
           </View>
           <View style={embedded ? styles.embeddedCard : styles.emptyStagesCard}>
             <Body style={[styles.emptyStagesText, embedded && styles.textLeft]}>
-              Full description and requirements were not provided by the source board. Use View original listing above for the complete posting.
+              {job.rawUrl
+                ? 'Full description and requirements were not provided by the source board. Use Original listing for the complete posting.'
+                : 'Full description and requirements were not provided by the source board.'}
             </Body>
           </View>
         </View>
@@ -272,112 +275,97 @@ export function JobDetailContent({
               </View>
 
               <View style={styles.embeddedActions}>
-                {tailoredForJob ? (
+                {existingItem ? (
+                  <>
+                    {canUnsave ? (
+                      <Pressable
+                        onPress={() => {
+                          void handleRemoveFromTracker();
+                        }}
+                        disabled={isSaving}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: isSaving }}
+                        accessibilityLabel="Remove from Tracker"
+                        style={state => [
+                          styles.embeddedIconBtn,
+                          styles.savedActive,
+                          isSaving && styles.disabledBtn,
+                          state.pressed && !isSaving && styles.pressedFade,
+                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                            ? styles.webFocusRing
+                            : null,
+                        ]}>
+                        <Bookmark size={17} color="#121212" fill="#B8F23E" />
+                      </Pressable>
+                    ) : (
+                      <View style={styles.stageStatusPill}>
+                        <Check size={13} color="#2F4F00" strokeWidth={2.5} />
+                        <Label style={styles.stageStatusPillText}>
+                          {STAGE_PILL_LABELS[existingItem.stage] ?? existingItem.stage.toUpperCase()}
+                        </Label>
+                      </View>
+                    )}
+
+                    <Pressable
+                      onPress={handleOpenTracker}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${job.title} in Tracker`}
+                      style={state => [
+                        styles.embeddedOpenTrackerBtn,
+                        process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                          ? styles.webLimeHover
+                          : null,
+                        state.pressed && styles.pressedFade,
+                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                          ? styles.webFocusRing
+                          : null,
+                      ]}>
+                      <Briefcase size={15} color="#121212" strokeWidth={2.2} />
+                      <Label style={styles.embeddedOpenTrackerText}>Open in Tracker</Label>
+                    </Pressable>
+                  </>
+                ) : (
                   <Pressable
                     onPress={() => {
-                      onClose?.();
-                      router.push(
-                        `/cv?cvId=${encodeURIComponent(tailoredForJob.id)}&view=preview` as any,
-                      );
+                      void handleSaveToTracker();
                     }}
+                    disabled={isSaving}
                     accessibilityRole="button"
-                    accessibilityLabel="Open tailored CV for this role"
+                    accessibilityState={{ disabled: isSaving }}
+                    accessibilityLabel={`Save ${job.title} to Tracker`}
                     style={state => [
-                      styles.embeddedSecondaryBtn,
-                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                        ? styles.webTintHover
-                        : null,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}>
-                    <FileText size={15} color="#121212" />
-                    <Label style={styles.askHunterNavText}>Tailored CV</Label>
-                  </Pressable>
-                ) : null}
-
-                <Pressable
-                  onPress={handleAskHunter}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Ask Hunter AI about ${job.title} at ${job.company}`}
-                  style={state => [
-                    styles.embeddedSecondaryBtn,
-                    process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                      ? styles.webTintHover
-                      : null,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                  ]}>
-                  <Bot size={15} color="#121212" />
-                  <Label style={styles.askHunterNavText}>Ask Hunter</Label>
-                </Pressable>
-
-                <Pressable
-                  onPress={handleToggleSave}
-                  accessibilityRole="button"
-                  accessibilityLabel={isSaved ? 'Remove from shortlist' : 'Save to shortlist'}
-                  style={state => [
-                    styles.embeddedIconBtn,
-                    isSaved && styles.savedActive,
-                    process.env.EXPO_OS === 'web' &&
-                    !isSaved &&
-                    (state as { hovered?: boolean }).hovered
-                      ? styles.webSurfaceHover
-                      : null,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                  ]}>
-                  <Bookmark
-                    size={17}
-                    color={isSaved ? '#121212' : '#5A5D54'}
-                    fill={isSaved ? '#B8F23E' : 'transparent'}
-                  />
-                </Pressable>
-
-                {canApply ? (
-                  <Pressable
-                    onPress={handleApply}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Apply for ${job.title}`}
-                    style={state => [
-                      styles.embeddedApplyBtn,
-                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                      styles.embeddedSaveBtn,
+                      isSaving && styles.disabledBtn,
+                      process.env.EXPO_OS === 'web' && !isSaving && (state as { hovered?: boolean }).hovered
                         ? styles.webDarkHover
                         : null,
-                      state.pressed && styles.pressedFade,
+                      state.pressed && !isSaving && styles.pressedFade,
                       Platform.OS === 'web' && (state as { focused?: boolean }).focused
                         ? styles.webFocusRing
                         : null,
                     ]}>
-                    <Label style={styles.embeddedApplyText}>Apply Now</Label>
+                    {isSaving ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <BookmarkPlus size={15} color="#FFFFFF" strokeWidth={2.2} />
+                        <Label style={styles.embeddedSaveText}>Save to Tracker</Label>
+                      </>
+                    )}
                   </Pressable>
-                ) : (
-                  <View style={styles.appliedPill}>
-                    <Check size={14} color="#2F4F00" strokeWidth={2.5} />
-                    <Label style={styles.appliedPillText}>
-                      {existingItem?.stage ? existingItem.stage.toUpperCase() : 'TRACKED'}
-                    </Label>
-                  </View>
                 )}
               </View>
             </View>
+
+            {saveError ? (
+              <View style={styles.errorBanner} accessibilityLiveRegion="polite">
+                <Body style={styles.errorBannerText}>{saveError}</Body>
+              </View>
+            ) : null}
           </View>
 
           <View style={styles.embeddedBody}>{renderDetailsSections(true)}</View>
         </ScrollView>
-
-        <ApplyConfirmModal
-          visible={isApplyModalVisible}
-          job={job}
-          onClose={() => setIsApplyModalVisible(false)}
-          onConfirmApply={handleConfirmApply}
-          onViewOnly={handleViewListingOnly}
-        />
       </View>
     );
   }
@@ -406,44 +394,35 @@ export function JobDetailContent({
           <Label style={styles.navText}>{isDesktop ? 'Close' : 'Back'}</Label>
         </Pressable>
 
-        {/* Hunter + Bookmark Actions */}
-        <View style={styles.navActions}>
+        {canUnsave ? (
           <Pressable
-            onPress={handleAskHunter}
-            hitSlop={4}
-            accessibilityRole="button"
-            accessibilityLabel={`Ask Hunter AI about ${job.title} at ${job.company}`}
-            style={state => [
-              styles.askHunterNavBtn,
-              state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
-            ]}>
-            <Bot size={15} color="#121212" />
-            <Label style={styles.askHunterNavText}>Ask Hunter</Label>
-          </Pressable>
-
-          <Pressable
-            onPress={handleToggleSave}
+            onPress={() => {
+              void handleRemoveFromTracker();
+            }}
+            disabled={isSaving}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel={isSaved ? 'Remove from shortlist' : 'Save to shortlist'}
+            accessibilityState={{ disabled: isSaving }}
+            accessibilityLabel="Remove from Tracker"
             style={state => [
               styles.saveButton,
-              isSaved && styles.savedActive,
-              state.pressed && styles.pressedFade,
+              styles.savedActive,
+              isSaving && styles.disabledBtn,
+              state.pressed && !isSaving && styles.pressedFade,
               Platform.OS === 'web' && (state as { focused?: boolean }).focused
                 ? styles.webFocusRing
                 : null,
             ]}>
-            <Bookmark
-              size={18}
-              color={isSaved ? '#121212' : '#5A5D54'}
-              fill={isSaved ? '#B8F23E' : 'transparent'}
-            />
+            <Bookmark size={18} color="#121212" fill="#B8F23E" />
           </Pressable>
-        </View>
+        ) : existingItem ? (
+          <View style={styles.stageStatusPill}>
+            <Check size={13} color="#2F4F00" strokeWidth={2.5} />
+            <Label style={styles.stageStatusPillText}>
+              {STAGE_PILL_LABELS[existingItem.stage] ?? existingItem.stage.toUpperCase()}
+            </Label>
+          </View>
+        ) : null}
       </View>
 
       <ScrollView
@@ -478,77 +457,90 @@ export function JobDetailContent({
             <BadgeChip label={job.employmentType} variant="outline" />
           </View>
 
-          {job.rawUrl || tailoredForJob ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }}>
-              {tailoredForJob ? (
-                <Pressable
-                  onPress={() => {
-                    onClose?.();
-                    router.push(
-                      `/cv?cvId=${encodeURIComponent(tailoredForJob.id)}&view=preview` as any,
-                    );
-                  }}
-                  style={state => [
-                    styles.sourceLinkButton,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open tailored CV for this role">
-                  <FileText size={14} color="#121212" />
-                  <Label style={styles.sourceLinkText}>Open tailored CV</Label>
-                </Pressable>
-              ) : null}
-              {job.rawUrl ? (
-                <Pressable
-                  onPress={() => {
-                    void WebBrowser.openBrowserAsync(job.rawUrl!);
-                  }}
-                  style={state => [
-                    styles.sourceLinkButton,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                  ]}
-                  accessibilityRole="link"
-                  accessibilityLabel="View original job listing">
-                  <ExternalLink size={14} color="#121212" />
-                  <Label style={styles.sourceLinkText}>View original listing</Label>
-                </Pressable>
-              ) : null}
-            </View>
+          {job.rawUrl ? (
+            <Pressable
+              onPress={() => {
+                void WebBrowser.openBrowserAsync(job.rawUrl!);
+              }}
+              style={state => [
+                styles.sourceLinkButton,
+                state.pressed && styles.pressedFade,
+                Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                  ? styles.webFocusRing
+                  : null,
+              ]}
+              accessibilityRole="link"
+              accessibilityLabel="View original job listing">
+              <ExternalLink size={14} color="#121212" />
+              <Label style={styles.sourceLinkText}>View original listing</Label>
+            </Pressable>
           ) : null}
         </View>
 
         {renderDetailsSections(false)}
       </ScrollView>
 
-      {/* Bottom CTA Bar: Visible when role is unapplied, scouted, or shortlisted */}
-      {canApply ? (
-        <View
-          style={[
-            styles.bottomBar,
-            { paddingBottom: isDesktop ? 16 : Math.max(insets.bottom + 12, 16) },
-          ]}>
-          <PillButton
-            label="APPLY FOR THIS ROLE"
-            variant="dark"
-            onPress={handleApply}
-            style={{ width: '100%' }}
-          />
-        </View>
-      ) : null}
+      {/* Bottom Discovery Action Bar */}
+      <View
+        style={[
+          styles.bottomBar,
+          { paddingBottom: isDesktop ? 16 : Math.max(insets.bottom + 12, 16) },
+        ]}>
+        {saveError ? (
+          <View style={[styles.errorBanner, styles.bottomErrorBanner]} accessibilityLiveRegion="polite">
+            <Body style={styles.errorBannerText}>{saveError}</Body>
+          </View>
+        ) : null}
 
-      <ApplyConfirmModal
-        visible={isApplyModalVisible}
-        job={job}
-        onClose={() => setIsApplyModalVisible(false)}
-        onConfirmApply={handleConfirmApply}
-        onViewOnly={handleViewListingOnly}
-      />
+        {existingItem ? (
+          <Pressable
+            onPress={handleOpenTracker}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${job.title} in Tracker`}
+            style={state => [
+              styles.bottomOpenTrackerBtn,
+              process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                ? styles.webLimeHover
+                : null,
+              state.pressed && styles.pressedFade,
+              Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                ? styles.webFocusRing
+                : null,
+            ]}>
+            <Briefcase size={16} color="#121212" strokeWidth={2.3} />
+            <Label style={styles.bottomOpenTrackerText}>OPEN IN TRACKER</Label>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={() => {
+              void handleSaveToTracker();
+            }}
+            disabled={isSaving}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isSaving }}
+            accessibilityLabel={`Save ${job.title} to Tracker`}
+            style={state => [
+              styles.bottomSaveBtn,
+              isSaving && styles.disabledBtn,
+              process.env.EXPO_OS === 'web' && !isSaving && (state as { hovered?: boolean }).hovered
+                ? styles.webDarkHover
+                : null,
+              state.pressed && !isSaving && styles.pressedFade,
+              Platform.OS === 'web' && (state as { focused?: boolean }).focused
+                ? styles.webFocusRing
+                : null,
+            ]}>
+            {isSaving ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <BookmarkPlus size={16} color="#FFFFFF" strokeWidth={2.3} />
+                <Label style={styles.bottomSaveText}>SAVE TO TRACKER</Label>
+              </>
+            )}
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -620,21 +612,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     flexWrap: 'wrap',
   },
-  embeddedSecondaryBtn: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    backgroundColor: '#EFF3E8',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
   embeddedIconBtn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: Radius.full,
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
@@ -643,34 +623,53 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  embeddedApplyBtn: {
-    minHeight: 40,
+  embeddedSaveBtn: {
+    minHeight: 44,
     paddingHorizontal: 18,
     borderRadius: Radius.full,
     backgroundColor: Colors.light.darkAnchor,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 7,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  embeddedApplyText: {
+  embeddedSaveText: {
     fontSize: 12.5,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.2,
   },
-  appliedPill: {
-    minHeight: 40,
-    paddingHorizontal: 14,
+  embeddedOpenTrackerBtn: {
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.light.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  embeddedOpenTrackerText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#121212',
+    letterSpacing: 0.2,
+  },
+  stageStatusPill: {
+    minHeight: 36,
+    paddingHorizontal: 12,
     borderRadius: Radius.full,
     backgroundColor: '#EFFCD3',
     borderWidth: 1,
-    borderColor: '#B8F23E',
+    borderColor: '#98DA18',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
-  appliedPillText: {
-    fontSize: 11.5,
+  stageStatusPillText: {
+    fontSize: 11,
     fontWeight: '800',
     color: '#2F4F00',
     letterSpacing: 0.4,
@@ -686,11 +685,11 @@ const styles = StyleSheet.create({
   embeddedSourceLink: {
     alignSelf: 'flex-start',
     flexShrink: 0,
-    minHeight: 36,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: Radius.full,
     borderWidth: 1,
-    borderColor: Colors.light.border,
+    borderColor: Colors.light.borderStrong,
     backgroundColor: Colors.light.background,
     flexDirection: 'row',
     alignItems: 'center',
@@ -766,28 +765,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#121212',
   },
-  navActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  askHunterNavBtn: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    backgroundColor: '#EFF3E8',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  askHunterNavText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#121212',
-  },
   saveButton: {
     width: 44,
     height: 44,
@@ -801,7 +778,7 @@ const styles = StyleSheet.create({
   },
   savedActive: {
     backgroundColor: '#EFF3E8',
-    borderColor: '#B8F23E',
+    borderColor: '#98DA18',
   },
   scrollContent: {
     paddingBottom: 40,
@@ -940,17 +917,68 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: Colors.light.border,
   },
+  bottomSaveBtn: {
+    width: '100%',
+    minHeight: 48,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.light.darkAnchor,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  bottomSaveText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: 0.6,
+  },
+  bottomOpenTrackerBtn: {
+    width: '100%',
+    minHeight: 48,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.light.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  bottomOpenTrackerText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#121212',
+    letterSpacing: 0.6,
+  },
+  errorBanner: {
+    backgroundColor: '#FEE2E2',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  bottomErrorBanner: {
+    marginBottom: 10,
+  },
+  errorBannerText: {
+    fontSize: 12,
+    color: '#991B1B',
+  },
+  disabledBtn: {
+    opacity: 0.6,
+    ...(Platform.OS === 'web' ? ({ cursor: 'not-allowed' } as any) : null),
+  },
   pressedFade: {
     opacity: 0.78,
   },
   webSurfaceHover: {
     backgroundColor: '#F4F6F0',
   },
-  webTintHover: {
-    backgroundColor: '#E4EAD9',
-  },
   webDarkHover: {
     backgroundColor: '#252622',
+  },
+  webLimeHover: {
+    backgroundColor: '#C5F65D',
   },
   webFocusRing: {
     outlineWidth: 2,

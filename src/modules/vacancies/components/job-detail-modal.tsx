@@ -12,12 +12,14 @@ interface JobDetailModalProps {
   job: Job | null;
   visible: boolean;
   onClose: () => void;
+  onOpenTracker?: (pipelineItemId: string) => void;
 }
 
 export function JobDetailModal({
   job,
   visible,
   onClose,
+  onOpenTracker,
 }: JobDetailModalProps) {
   const reducedMotion = useReducedMotion();
   const { isDesktop } = useResponsive();
@@ -45,7 +47,12 @@ export function JobDetailModal({
         maxWidth={600}
         accessibilityLabel="Close job details"
         contentStyle={styles.desktopDrawerSurface}>
-        <JobDetailContent job={job} mode="modal" onClose={onClose} />
+        <JobDetailContent
+          job={job}
+          mode="modal"
+          onClose={onClose}
+          onOpenTracker={onOpenTracker}
+        />
       </AdaptiveModal>
     );
   }
@@ -57,7 +64,12 @@ export function JobDetailModal({
       presentationStyle="pageSheet"
       onRequestClose={onClose}>
       <SafeAreaView style={styles.modalContainer} edges={['top', 'left', 'right']}>
-        <JobDetailContent job={job} mode="modal" onClose={onClose} />
+        <JobDetailContent
+          job={job}
+          mode="modal"
+          onClose={onClose}
+          onOpenTracker={onOpenTracker}
+        />
       </SafeAreaView>
     </Modal>
   );

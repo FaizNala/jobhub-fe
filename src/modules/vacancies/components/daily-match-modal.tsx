@@ -18,6 +18,7 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
+import { router } from 'expo-router';
 import { CheckCircle2, X } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
 import { useQueryClient } from '@tanstack/react-query';
@@ -560,6 +561,10 @@ export function DailyMatchModal({
                   quotaReached={Boolean(liveQuota && liveQuota.remainingToday <= 0)}
                   quotaLimit={liveQuota?.limit}
                   onSelectJob={j => setActiveJobDetail(j)}
+                  onOpenTracker={() => {
+                    onClose();
+                    router.replace('/jobs' as any);
+                  }}
                   onUndoLast={history.length > 0 ? handleUndo : undefined}
                   onResetDeck={handleResetDeck}
                 />
@@ -591,6 +596,11 @@ export function DailyMatchModal({
           <JobDetailModal
             job={activeJobDetail}
             visible={Boolean(activeJobDetail)}
+            onOpenTracker={pipelineItemId => {
+              setActiveJobDetail(null);
+              onClose();
+              router.replace(`/jobs?itemId=${encodeURIComponent(pipelineItemId)}` as any);
+            }}
             onClose={() => {
               if (
                 activeJobDetail &&

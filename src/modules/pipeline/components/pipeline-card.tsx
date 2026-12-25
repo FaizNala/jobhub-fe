@@ -4,7 +4,8 @@ import * as Haptics from 'expo-haptics';
 import { MapPin, Calendar, FileText } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { PipelineItem, PipelineStage } from '../pipeline.types';
-import { Job } from '@/modules/vacancies/vacancies.types';
+import type { TrackerWorkspaceTab } from './pipeline-stage-modal';
+import type { CvDocument } from '@/modules/cv-studio/cv.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
@@ -110,28 +111,40 @@ function CircularScoreRing({ score, size = 36 }: CircularScoreRingProps) {
 
 interface PipelineCardProps {
   item: PipelineItem;
-  onViewDetail: (job: Job) => void;
-  onManageStage: (item: PipelineItem) => void;
+  tailoredCv?: CvDocument | null;
+  onOpenWorkspace: (item: PipelineItem, initialTab?: TrackerWorkspaceTab) => void;
 }
 
 export function PipelineCard({
   item,
-  onViewDetail,
-  onManageStage,
+  tailoredCv,
+  onOpenWorkspace,
 }: PipelineCardProps) {
   const { isTabletUp } = useResponsive();
   const { job, stage } = item;
+  const isPreApply =
+    !item.appliedCvSnapshotId && (stage === 'scouted' || stage === 'shortlisted');
+  const tailoredAtsScore = tailoredCv?.lastTailorReport?.atsAfterScore;
+  const displayScore =
+    item.appliedAtsScore ??
+    (typeof tailoredAtsScore === 'number' ? tailoredAtsScore : item.atsScore);
 
   const handleCardPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    onViewDetail(job);
+    onOpenWorkspace(item);
   };
 
-  const handleStageAction = (e: any) => {
+  const handleActionPress = (e: any) => {
     e.stopPropagation?.();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-    onManageStage(item);
+    onOpenWorkspace(item, isPreApply ? 'cv' : 'progress');
   };
+
+  const footerActionLabel = isPreApply
+    ? tailoredCv
+      ? 'Review & Apply'
+      : 'Tailor & Apply'
+    : 'Update Stage';
 
   const getStageMeta = (s: PipelineStage) => {
     switch (s) {
@@ -170,7 +183,7 @@ export function PipelineCard({
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}
         accessibilityRole="button"
-        accessibilityLabel={`View full details for ${job.title} at ${job.company}`}>
+        accessibilityLabel={`Open workspace for ${job.title} at ${job.company}`}>
         {/* Top Header: Brand Logo + Titles + Stage Badge */}
         <View style={styles.topRow}>
           <View style={styles.headerLeft}>
@@ -206,7 +219,16 @@ export function PipelineCard({
         </View>
 
         {/* Contextual Milestones (Only shown when relevant) */}
-        {item.nextInterviewDate ? (
+        {isPreApply && tailoredCv ? (
+          <View style={[styles.milestoneRow, isTabletUp && styles.milestoneRowWide]}>
+            <FileText size={13} color="#2F4F00" />
+            <Body style={styles.milestoneText} numberOfLines={1}>
+              {typeof tailoredAtsScore === 'number'
+                ? `Tailored CV ready · ATS ${tailoredAtsScore}%`
+                : 'Tailored CV ready'}
+            </Body>
+          </View>
+        ) : item.nextInterviewDate ? (
           <View style={[styles.milestoneRow, isTabletUp && styles.milestoneRowWide]}>
             <Calendar size={13} color="#2F4F00" />
             <Body style={styles.milestoneText} numberOfLines={1}>
@@ -233,19 +255,21 @@ export function PipelineCard({
         ) : null}
       </Pressable>
 
-      {/* Card Action Footer: Circular Match Score Wheel & Stage Action Button */}
+      {/* Card Action Footer: Circular Match Score Wheel & Stage-Aware CTA */}
       <View style={styles.cardFooter}>
-        {typeof item.atsScore === 'number' ? (
+        {typeof displayScore === 'number' ? (
           <View style={styles.matchScoreWheelGroup}>
-            <CircularScoreRing score={item.atsScore} size={36} />
+            <CircularScoreRing score={displayScore} size={36} />
             <View style={styles.scoreTextGroup}>
-              <Label style={styles.scoreLabelText}>CV MATCH</Label>
+              <Label style={styles.scoreLabelText}>
+                {isPreApply && tailoredCv ? 'ATS SCORE' : 'CV MATCH'}
+              </Label>
               <Text
                 style={[
                   styles.scoreSublabelText,
-                  { color: getScoreColorMeta(item.atsScore).statusColor },
+                  { color: getScoreColorMeta(displayScore).statusColor },
                 ]}>
-                {getScoreColorMeta(item.atsScore).statusText}
+                {getScoreColorMeta(displayScore).statusText}
               </Text>
             </View>
           </View>
@@ -254,7 +278,7 @@ export function PipelineCard({
         )}
 
         <Pressable
-          onPress={handleStageAction}
+          onPress={handleActionPress}
           style={state => [
             styles.advanceButton,
             isTabletUp && styles.advanceButtonWide,
@@ -268,8 +292,8 @@ export function PipelineCard({
             Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
           ]}
           accessibilityRole="button"
-          accessibilityLabel={`Update progress for ${job.title}`}>
-          <Label style={styles.advanceButtonText}>UPDATE STAGE</Label>
+          accessibilityLabel={`${footerActionLabel} for ${job.title}`}>
+          <Label style={styles.advanceButtonText}>{footerActionLabel}</Label>
         </Pressable>
       </View>
     </View>
@@ -453,9 +477,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#F4F6F0",
   },
   advanceButtonText: {
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 0.6,
+    fontSize: 11.5,
+    fontWeight: "700",
+    letterSpacing: 0.2,
     color: "#121212",
   },
   webFocusRing: {

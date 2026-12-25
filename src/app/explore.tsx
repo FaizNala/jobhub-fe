@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -19,6 +19,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { Body, Heading, Label, TextInput } from '@/components/atoms/typography';
 import { useAuth } from '@/modules/auth';
 import { useCvDocuments } from '@/modules/cv-studio';
+import { usePipeline } from '@/modules/pipeline';
 import {
   BentoJobCard,
   FilterPillBar,
@@ -28,11 +29,28 @@ import {
   type Job,
 } from '@/modules/vacancies';
 
+const TRACKED_STAGE_LABELS: Record<string, string> = {
+  scouted: 'Scouted',
+  shortlisted: 'Shortlist',
+  applied: 'Applied',
+  interviewing: 'Interview',
+  offered: 'Offer',
+  rejected: 'Closed',
+};
+
 export default function ExploreJobsScreen() {
   const { isDesktop, isTablet, showSidebar, gutter, contentWidth } = useResponsive();
   const masterWidth = contentWidth >= 1160 ? 416 : 356;
   const dockClearance = useDockClearance(undefined, 28);
   const { isAuthenticated } = useAuth();
+  const { allItems: pipelineItems } = usePipeline();
+  const trackedStageByJobId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of pipelineItems) {
+      map.set(item.job.id, TRACKED_STAGE_LABELS[item.stage] ?? 'In Tracker');
+    }
+    return map;
+  }, [pipelineItems]);
   const { documents, entitlements } = useCvDocuments(isAuthenticated);
   const baseCvs = documents.filter(
     d => d.kind === 'base' && !d.isReadOnly && (entitlements.multiCvMatching || d.isPrimary),
@@ -320,6 +338,7 @@ export default function ExploreJobsScreen() {
                       job={job}
                       variant="row"
                       selected={selectedJob?.id === job.id}
+                      trackedStage={trackedStageByJobId.get(job.id)}
                       onPress={pressedJob => setSelectedJobId(pressedJob.id)}
                     />
                   ))}
@@ -403,7 +422,12 @@ export default function ExploreJobsScreen() {
                         : styles.gridItem
                       : undefined
                   }>
-                  <BentoJobCard job={job} variant="card" onPress={setActiveJob} />
+                  <BentoJobCard
+                    job={job}
+                    variant="card"
+                    trackedStage={trackedStageByJobId.get(job.id)}
+                    onPress={setActiveJob}
+                  />
                 </View>
               ))}
             </View>
