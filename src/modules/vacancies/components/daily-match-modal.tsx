@@ -203,7 +203,7 @@ export function DailyMatchModal({
         createPipelineItem({
           job: currentJob,
           stage: 'shortlisted',
-          notes: ['Saved from Daily Match Deck'],
+          notes: [],
         }).catch(() => {});
         vacanciesService
           .recordDeckAction(currentJob.id, 'save')
@@ -408,11 +408,18 @@ export function DailyMatchModal({
                   })}
                 </View>
                 <Text style={styles.progressLabel}>
-                  {liveQuota
-                    ? `${liveQuota.remainingToday}/${liveQuota.limit} left`
-                    : currentJob
-                    ? `${currentIndex + 1} / ${totalCount}`
-                    : `${totalCount} / ${totalCount} reviewed`}
+                  {(() => {
+                    const deckProgress = currentJob
+                      ? `${currentIndex + 1} / ${totalCount}`
+                      : `${totalCount} / ${totalCount}`;
+                    const showQuota =
+                      Boolean(liveQuota) &&
+                      (liveQuota!.remainingToday < liveQuota!.limit ||
+                        liveQuota!.remainingToday <= 10);
+                    return showQuota
+                      ? `${deckProgress} · ${liveQuota!.remainingToday} left today`
+                      : deckProgress;
+                  })()}
                 </Text>
               </View>
 
@@ -420,10 +427,10 @@ export function DailyMatchModal({
                 onPress={handleClose}
                 style={state => [
                   styles.closeBtn,
-                  state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
+                  process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                    ? styles.closeBtnHover
                     : null,
+                  state.pressed && styles.pressedFade,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Close Match Deck">
@@ -447,9 +454,6 @@ export function DailyMatchModal({
                       styles.cvPill,
                       !selectedCvId && styles.cvPillActive,
                       state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
                     ]}>
                     <Label style={[styles.cvPillText, !selectedCvId && styles.cvPillTextActive]}>
                       All CVs
@@ -470,9 +474,6 @@ export function DailyMatchModal({
                           styles.cvPill,
                           active && styles.cvPillActive,
                           state.pressed && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
                         ]}>
                         <Label
                           numberOfLines={1}
@@ -497,7 +498,7 @@ export function DailyMatchModal({
 
           {/* Stacked Deck Stage or Session Recap Card */}
           <View style={styles.deckContent}>
-            <View style={styles.deckStage}>
+            <View style={[styles.deckStage, isDesktopFrame && styles.deckStageDesktop]}>
               {isFilteringDeck ? (
                 <View style={styles.filteringStateBox} accessibilityLiveRegion="polite">
                   <ActivityIndicator size="small" color="#121212" />
@@ -586,7 +587,7 @@ export function DailyMatchModal({
               </View>
               {isDesktopFrame ? (
                 <Text style={styles.keyboardHintText}>
-                  ArrowLeft Pass · ArrowRight Save · Enter Details · Z Undo · Esc Close
+                  ← Pass · → Track · Enter Details · Z Undo · Esc Close
                 </Text>
               ) : null}
             </View>
@@ -644,8 +645,8 @@ const styles = StyleSheet.create({
   },
   desktopFrame: {
     width: '100%',
-    maxWidth: 600,
-    maxHeight: 740,
+    maxWidth: 520,
+    maxHeight: 650,
     borderRadius: Radius.xl,
     borderCurve: 'continuous',
     borderWidth: 1,
@@ -736,7 +737,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   showAllCvsBtn: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: Radius.full,
     backgroundColor: '#121212',
@@ -751,8 +752,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   cvPill: {
-    minHeight: 36,
-    paddingHorizontal: 13,
+    minHeight: 44,
+    paddingHorizontal: 14,
     borderRadius: Radius.full,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -784,6 +785,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
+  closeBtnHover: {
+    backgroundColor: '#F4F6F0',
+    borderColor: Colors.light.borderStrong,
+  },
   toastBanner: {
     position: 'absolute',
     top: 66,
@@ -807,16 +812,19 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 6,
+    paddingBottom: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deckStage: {
     flex: 1,
     width: '100%',
-    maxWidth: 440,
-    maxHeight: 620,
+    maxWidth: 448,
+    maxHeight: 540,
     position: 'relative',
+  },
+  deckStageDesktop: {
+    maxHeight: 460,
   },
   cardLayer: {
     position: 'absolute',
@@ -845,10 +853,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

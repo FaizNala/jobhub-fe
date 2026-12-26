@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -82,7 +83,7 @@ function CreateCvModalBody({
 }: CreateCvModalProps) {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
-  const [mode, setMode] = useState<'tailor' | 'base'>(initialMode ?? 'tailor');
+  const [mode, setMode] = useState<'tailor' | 'base'>(initialMode ?? 'base');
   const { jobs, isLoading: isLoadingJobs } = useJobs('all', {
     ignoreFilters: true,
     enabled: visible,
@@ -335,9 +336,6 @@ function CreateCvModalBody({
               style={(state) => [
                 styles.closeBtn,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="button"
               accessibilityLabel="Close modal"
@@ -349,31 +347,6 @@ function CreateCvModalBody({
           <View style={styles.modeTabs}>
             <Pressable
               onPress={() => {
-                setMode('tailor');
-                setErrorText(null);
-              }}
-              style={(state) => [
-                styles.modeTab,
-                mode === 'tailor' && styles.modeTabActive,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
-              ]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: mode === 'tailor' }}
-            >
-              <Label
-                style={[
-                  styles.modeTabText,
-                  mode === 'tailor' && styles.modeTabTextActive,
-                ]}
-              >
-                Tailor with AI
-              </Label>
-            </Pressable>
-            <Pressable
-              onPress={() => {
                 setMode('base');
                 setErrorText(null);
               }}
@@ -381,9 +354,6 @@ function CreateCvModalBody({
                 styles.modeTab,
                 mode === 'base' && styles.modeTabActive,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="tab"
               accessibilityState={{ selected: mode === 'base' }}
@@ -395,6 +365,28 @@ function CreateCvModalBody({
                 ]}
               >
                 New Role CV
+              </Label>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setMode('tailor');
+                setErrorText(null);
+              }}
+              style={(state) => [
+                styles.modeTab,
+                mode === 'tailor' && styles.modeTabActive,
+                state.pressed && styles.pressedFade,
+              ]}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: mode === 'tailor' }}
+            >
+              <Label
+                style={[
+                  styles.modeTabText,
+                  mode === 'tailor' && styles.modeTabTextActive,
+                ]}
+              >
+                Tailor with AI
               </Label>
             </Pressable>
           </View>
@@ -451,36 +443,37 @@ function CreateCvModalBody({
                     Creates a verified copy grounded in your base CV. Requires at least 25 AI credits; bills actual usage only.
                   </Body>
 
-                  <Label style={styles.fieldLabel}>Source Role CV</Label>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.chipRow}
-                  >
-                    {baseCvs.map((cv) => {
-                      const active = (sourceCvId || baseCvs[0]?.id) === cv.id;
-                      return (
-                        <Pressable
-                          key={cv.id}
-                          onPress={() => setSourceCvId(cv.id)}
-                          style={(state) => [
-                            styles.chip,
-                            active && styles.chipActive,
-                            state.pressed && styles.pressedFade,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                        >
-                          <Label style={[styles.chipText, active && styles.chipTextActive]}>
-                            {cv.title}
-                          </Label>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
+                  {baseCvs.length > 1 ? (
+                    <>
+                      <Label style={styles.fieldLabel}>Source Role CV</Label>
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.chipRow}
+                      >
+                        {baseCvs.map((cv) => {
+                          const active = (sourceCvId || baseCvs[0]?.id) === cv.id;
+                          return (
+                            <Pressable
+                              key={cv.id}
+                              onPress={() => setSourceCvId(cv.id)}
+                              style={(state) => [
+                                styles.chip,
+                                active && styles.chipActive,
+                                state.pressed && styles.pressedFade,
+                              ]}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: active }}
+                            >
+                              <Label style={[styles.chipText, active && styles.chipTextActive]}>
+                                {cv.title}
+                              </Label>
+                            </Pressable>
+                          );
+                        })}
+                      </ScrollView>
+                    </>
+                  ) : null}
 
                   <Label style={styles.fieldLabel}>Target Vacancy</Label>
                   <View style={styles.searchBox}>
@@ -538,10 +531,6 @@ function CreateCvModalBody({
                                     styles.vacancyRow,
                                     active && styles.vacancyRowActive,
                                     state.pressed && styles.pressedFade,
-                                    Platform.OS === 'web' &&
-                                    (state as { focused?: boolean }).focused
-                                      ? styles.webFocusRing
-                                      : null,
                                   ]}
                                   accessibilityRole="button"
                                   accessibilityState={{ selected: active }}
@@ -597,10 +586,6 @@ function CreateCvModalBody({
                                     styles.vacancyRow,
                                     active && styles.vacancyRowActive,
                                     state.pressed && styles.pressedFade,
-                                    Platform.OS === 'web' &&
-                                    (state as { focused?: boolean }).focused
-                                      ? styles.webFocusRing
-                                      : null,
                                   ]}
                                   accessibilityRole="button"
                                   accessibilityState={{ selected: active }}
@@ -683,9 +668,6 @@ function CreateCvModalBody({
                           styles.chip,
                           cloneSourceId === '' && styles.chipActive,
                           state.pressed && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
                         ]}
                         accessibilityRole="button"
                         accessibilityState={{ selected: cloneSourceId === '' }}
@@ -709,9 +691,6 @@ function CreateCvModalBody({
                               styles.chip,
                               active && styles.chipActive,
                               state.pressed && styles.pressedFade,
-                              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                                ? styles.webFocusRing
-                                : null,
                             ]}
                             accessibilityRole="button"
                             accessibilityState={{ selected: active }}
@@ -738,9 +717,6 @@ function CreateCvModalBody({
                           styles.chip,
                           active && styles.chipActive,
                           state.pressed && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
                         ]}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
@@ -764,23 +740,16 @@ function CreateCvModalBody({
                 />
 
                 {entitlements.multiCvMatching ? (
-                  <Pressable
-                    onPress={() => setIncludeInMatching((v) => !v)}
-                    style={(state) => [
-                      styles.toggleRow,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: includeInMatching }}
-                  >
+                  <View style={styles.toggleRow}>
                     <Body style={styles.toggleLabel}>Include in Match Deck & Explore</Body>
-                    <Label style={styles.toggleState}>
-                      {includeInMatching ? 'ON' : 'OFF'}
-                    </Label>
-                  </Pressable>
+                    <Switch
+                      value={includeInMatching}
+                      onValueChange={setIncludeInMatching}
+                      trackColor={{ false: '#D5DACD', true: '#2E6F00' }}
+                      thumbColor="#FFFFFF"
+                      accessibilityLabel="Include in Match Deck and Explore"
+                    />
+                  </View>
                 ) : null}
               </>
             )}
@@ -802,9 +771,6 @@ function CreateCvModalBody({
                   style={(state) => [
                     styles.primaryBtn,
                     state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
                   ]}
                   accessibilityRole="button"
                 >
@@ -819,9 +785,6 @@ function CreateCvModalBody({
                     (tailorCv.isPending || baseCvs.length === 0 || !effectiveVacancyId) &&
                       styles.disabled,
                     state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
                   ]}
                   accessibilityRole="button"
                   accessibilityState={{
@@ -844,9 +807,6 @@ function CreateCvModalBody({
                 style={(state) => [
                   styles.primaryBtn,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
               >
@@ -860,9 +820,6 @@ function CreateCvModalBody({
                   styles.primaryBtn,
                   createBase.isPending && styles.disabled,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: createBase.isPending }}
@@ -883,7 +840,7 @@ function CreateCvModalBody({
 
 const styles = StyleSheet.create({
   modalSurfaceDesktop: {
-    height: 680,
+    height: 660,
     maxHeight: '88%',
   },
   modalSurfaceMobile: {
@@ -934,7 +891,7 @@ const styles = StyleSheet.create({
   },
   modeTab: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.full,
@@ -1019,9 +976,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null),
   },
   clearBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 44,
+    height: 44,
+    marginRight: -8,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
@@ -1037,9 +995,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chip: {
-    minHeight: 38,
-    paddingHorizontal: 13,
-    borderRadius: Radius.full,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
     backgroundColor: '#FFFFFF',
@@ -1139,10 +1097,11 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
   },
   toggleRow: {
-    minHeight: 44,
+    minHeight: 50,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: Radius.sm,
@@ -1150,17 +1109,12 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.borderStrong,
     backgroundColor: '#F5F7F1',
     marginTop: 4,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   toggleLabel: {
+    flex: 1,
     fontSize: 12.5,
     fontWeight: '600',
     color: '#121212',
-  },
-  toggleState: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#2F4F00',
   },
   primaryBtn: {
     minHeight: 46,
@@ -1204,10 +1158,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

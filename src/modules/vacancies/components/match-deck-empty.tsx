@@ -104,9 +104,6 @@ export function MatchDeckEmpty({
                   style={state => [
                     styles.savedRow,
                     state.pressed && styles.pressedRow,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Inspect ${job.title} at ${job.company}`}>
@@ -140,14 +137,14 @@ export function MatchDeckEmpty({
           onPress={handleOpenTracker}
           style={state => [
             styles.trackerBtn,
-            state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
+            process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+              ? styles.trackerBtnHover
               : null,
+            state.pressed && styles.pressedFade,
           ]}
           accessibilityRole="button"
           accessibilityLabel="Open Job Tracker">
-          <Text style={styles.trackerBtnText}>OPEN JOB TRACKER ({trackedCount})</Text>
+          <Text style={styles.trackerBtnText}>{`Open Tracker (${trackedCount})`}</Text>
         </Pressable>
 
         <View style={styles.secondaryRow}>
@@ -156,10 +153,10 @@ export function MatchDeckEmpty({
               onPress={handleUndo}
               style={state => [
                 styles.secondaryBtn,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
+                process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                  ? styles.secondaryBtnHover
                   : null,
+                state.pressed && styles.pressedFade,
               ]}
               accessibilityRole="button"
               accessibilityLabel="Undo last decision">
@@ -176,31 +173,31 @@ export function MatchDeckEmpty({
               }}
               style={state => [
                 styles.secondaryBtn,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
+                process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                  ? styles.secondaryBtnHover
                   : null,
+                state.pressed && styles.pressedFade,
               ]}
               accessibilityRole="button"
               accessibilityLabel="Upgrade plan for more daily matches">
               <Text style={styles.secondaryBtnText}>Upgrade Plan</Text>
             </Pressable>
-          ) : (
+          ) : passedCount > 0 ? (
             <Pressable
               onPress={handleReset}
               style={state => [
                 styles.secondaryBtn,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
+                process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                  ? styles.secondaryBtnHover
                   : null,
+                state.pressed && styles.pressedFade,
               ]}
               accessibilityRole="button"
               accessibilityLabel="Review matches again">
               <RotateCcw size={14} color="#5A5D54" strokeWidth={2.1} />
               <Text style={styles.secondaryBtnText}>Review Deck Again</Text>
             </Pressable>
-          )}
+          ) : null}
         </View>
       </View>
     </View>
@@ -358,11 +355,14 @@ const styles = StyleSheet.create({
     gap: 8,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
+  trackerBtnHover: {
+    backgroundColor: '#262922',
+  },
   trackerBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.6,
+    letterSpacing: 0.1,
   },
   secondaryRow: {
     flexDirection: 'row',
@@ -380,6 +380,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
+  secondaryBtnHover: {
+    backgroundColor: '#F4F6F0',
+  },
   secondaryBtnText: {
     fontSize: 12.5,
     fontWeight: '700',
@@ -388,10 +391,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

@@ -19,9 +19,11 @@ import {
   useCvHealth,
   useSetPrimaryCv,
   useUpdateCvDocument,
+  type CvDocument,
   type CvDocumentKind,
   type CvTemplateId,
 } from "@/modules/cv-studio";
+import { usePipeline } from "@/modules/pipeline";
 import { exportResumePdf, shareResumePdf } from "@/modules/cv-studio/cv-pdf.service";
 import { CvTemplatePicker } from "@/modules/cv-studio/components/cv-document-preview";
 import { CvSectionIndex } from "@/modules/cv-studio/components/cv-section-index";
@@ -69,6 +71,7 @@ export default function CvStudioScreen() {
   const updateCvDoc = useUpdateCvDocument();
   const setPrimaryCv = useSetPrimaryCv();
   const archiveCv = useArchiveCvDocument();
+  const { allItems: pipelineItems } = usePipeline();
 
   const params = useLocalSearchParams<{
     cvId?: string | string[];
@@ -259,6 +262,18 @@ export default function CvStudioScreen() {
     }
   };
 
+  const handleOpenInTracker = (doc: CvDocument) => {
+    Haptics.selectionAsync().catch(() => {});
+    const matched = doc.targetVacancyId
+      ? pipelineItems.find((item) => item.job.id === doc.targetVacancyId) ?? null
+      : null;
+    if (matched) {
+      router.push(`/jobs?itemId=${encodeURIComponent(matched.id)}&tab=cv` as any);
+      return;
+    }
+    router.push("/jobs" as any);
+  };
+
   const desktopHeaderActions = profile ? (
     <View style={styles.toolbarActions}>
       {!isSelectedReadOnly && selectedDocument ? (
@@ -271,9 +286,6 @@ export default function CvStudioScreen() {
               ? styles.controlHovered
               : null,
             state.pressed && styles.pressedFade,
-            Platform.OS === "web" && (state as { focused?: boolean }).focused
-              ? styles.focusRing
-              : null,
             Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
           ]}
           accessibilityRole="button"
@@ -291,9 +303,6 @@ export default function CvStudioScreen() {
             ? styles.controlHovered
             : null,
           state.pressed && styles.pressedFade,
-          Platform.OS === "web" && (state as { focused?: boolean }).focused
-            ? styles.focusRing
-            : null,
           Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
         ]}
         accessibilityRole="button"
@@ -334,9 +343,6 @@ export default function CvStudioScreen() {
               ? styles.primaryHovered
               : null,
             state.pressed && styles.pressedFade,
-            Platform.OS === "web" && (state as { focused?: boolean }).focused
-              ? styles.focusRing
-              : null,
             Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
           ]}
           accessibilityRole="button"
@@ -349,26 +355,41 @@ export default function CvStudioScreen() {
     </View>
   ) : undefined;
 
-  const mobileHeaderAction =
-    profile && !isSelectedReadOnly ? (
-      <Pressable
-        onPress={() => openEditorAtStep("identity")}
-        style={(state) => [
-          styles.primaryToolbarBtn,
-          styles.primaryToolbarBtnCompact,
-          state.pressed && styles.pressedFade,
-          Platform.OS === "web" && (state as { focused?: boolean }).focused
-            ? styles.focusRing
-            : null,
-          Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
-        ]}
-        accessibilityRole="button"
-        accessibilityLabel="Edit active CV"
-      >
-        <Pencil size={13} color="#FFFFFF" strokeWidth={2.2} />
-        <Label style={styles.primaryToolbarText}>Edit CV</Label>
-      </Pressable>
-    ) : undefined;
+  const mobileHeaderAction = profile ? (
+    <View style={styles.toolbarActions}>
+      {!isSelectedReadOnly && selectedDocument ? (
+        <Pressable
+          onPress={() => setIsSettingsModalVisible(true)}
+          disabled={isMutatingCv}
+          style={(state) => [
+            styles.iconToolbarBtn,
+            state.pressed && styles.pressedFade,
+            Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="CV settings"
+        >
+          <SlidersHorizontal size={16} color="#121212" />
+        </Pressable>
+      ) : null}
+      {!isSelectedReadOnly ? (
+        <Pressable
+          onPress={() => openEditorAtStep("identity")}
+          style={(state) => [
+            styles.primaryToolbarBtn,
+            styles.primaryToolbarBtnCompact,
+            state.pressed && styles.pressedFade,
+            Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Edit active CV"
+        >
+          <Pencil size={13} color="#FFFFFF" strokeWidth={2.2} />
+          <Label style={styles.primaryToolbarText}>Edit CV</Label>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : undefined;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -388,7 +409,6 @@ export default function CvStudioScreen() {
           {/* Slim Top Header */}
           <View style={styles.header}>
             <WorkspaceHeader
-              eyebrow={isSplitDesktop ? undefined : "Career Dossier"}
               title="CV Studio"
               rightAccessory={
                 isSplitDesktop ? desktopHeaderActions : mobileHeaderAction
@@ -420,14 +440,11 @@ export default function CvStudioScreen() {
                   if (doc) setActiveKind(doc.kind);
                 }}
                 onCreatePress={() => setIsCreateModalVisible(true)}
-                onSettingsPress={() => setIsSettingsModalVisible(true)}
                 onSetPrimary={(id) => {
                   void handleSetPrimary(id);
                 }}
-                onArchive={(id) => {
-                  void handleArchiveCv(id);
-                }}
                 onUpgradePress={() => router.push("/billing" as any)}
+                onOpenInTracker={handleOpenInTracker}
                 onRefreshTailored={(doc) => {
                   if (!doc.targetVacancyId) return;
                   setTailorSeed({
@@ -454,9 +471,6 @@ export default function CvStudioScreen() {
                   styles.togglePill,
                   viewMode === "overview" && styles.togglePillActive,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === "web" && (state as { focused?: boolean }).focused
-                    ? styles.focusRing
-                    : null,
                   Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
                 ]}
                 accessibilityRole="tab"
@@ -484,9 +498,6 @@ export default function CvStudioScreen() {
                   styles.togglePill,
                   viewMode === "preview" && styles.togglePillActive,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === "web" && (state as { focused?: boolean }).focused
-                    ? styles.focusRing
-                    : null,
                   Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
                 ]}
                 accessibilityRole="tab"
@@ -789,7 +800,9 @@ export default function CvStudioScreen() {
         baseCvs={documents.filter((d) => d.kind === "base" && !d.isReadOnly)}
         entitlements={entitlements}
         activeBaseCount={activeBaseCount}
-        initialMode={tailorSeed ? "tailor" : undefined}
+        initialMode={
+          tailorSeed ? "tailor" : activeKind === "tailored" ? "tailor" : "base"
+        }
         initialSourceCvId={tailorSeed?.sourceCvId}
         initialVacancyId={tailorSeed?.vacancyId}
         initialVacancyLabel={tailorSeed?.vacancyLabel}
@@ -836,9 +849,9 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   iconToolbarBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
@@ -846,13 +859,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   secondaryToolbarBtn: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
     paddingHorizontal: 14,
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
+    borderCurve: "continuous",
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
@@ -863,7 +877,7 @@ const styles = StyleSheet.create({
     color: "#121212",
   },
   primaryToolbarBtn: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -873,7 +887,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#121212",
   },
   primaryToolbarBtnCompact: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 14,
   },
   primaryToolbarText: {
@@ -897,7 +911,7 @@ const styles = StyleSheet.create({
   },
   togglePill: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -999,7 +1013,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.82,
   },
-  focusRing: {
-    boxShadow: "0 0 0 2px rgba(18, 18, 18, 0.25)",
-  } as any,
 });

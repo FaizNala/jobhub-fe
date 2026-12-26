@@ -6,6 +6,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -172,9 +173,6 @@ function CvSettingsModalBody({
               style={(state) => [
                 styles.closeBtn,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="button"
               accessibilityLabel="Close CV settings"
@@ -217,6 +215,9 @@ function CvSettingsModalBody({
                 />
 
                 <Label style={styles.fieldLabel}>Preferred Workplace Override</Label>
+                <Body style={styles.helperText}>
+                  Leave unselected to use your Profile preference.
+                </Body>
                 <View style={styles.chipRow}>
                   {WORK_MODELS.map((wm) => {
                     const active = workplaces.includes(wm);
@@ -230,9 +231,6 @@ function CvSettingsModalBody({
                           styles.chip,
                           active && styles.chipActive,
                           state.pressed && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
                         ]}
                       >
                         <Label style={[styles.chipText, active && styles.chipTextActive]}>
@@ -248,30 +246,23 @@ function CvSettingsModalBody({
                   value={salaryFloor}
                   onChangeText={setSalaryFloor}
                   keyboardType="numeric"
-                  placeholder="Leave blank to inherit master profile"
+                  placeholder="Use Profile default"
                   placeholderTextColor="#5A5D54"
                   style={styles.input}
                   accessibilityLabel="Minimum salary override"
                 />
 
                 {entitlements.multiCvMatching ? (
-                  <Pressable
-                    onPress={() => setIncludeInMatching((v) => !v)}
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: includeInMatching }}
-                    style={(state) => [
-                      styles.toggleRow,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                  >
+                  <View style={styles.toggleRow}>
                     <Body style={styles.toggleLabel}>Include in Match Deck & Explore</Body>
-                    <Label style={styles.toggleState}>
-                      {includeInMatching ? 'ON' : 'OFF'}
-                    </Label>
-                  </Pressable>
+                    <Switch
+                      value={includeInMatching}
+                      onValueChange={setIncludeInMatching}
+                      trackColor={{ false: '#D5DACD', true: '#2E6F00' }}
+                      thumbColor="#FFFFFF"
+                      accessibilityLabel="Include in Match Deck and Explore"
+                    />
+                  </View>
                 ) : null}
               </>
             ) : null}
@@ -279,40 +270,30 @@ function CvSettingsModalBody({
             <View style={styles.sectionDivider} />
             <Heading style={styles.sectionHeading}>Contact Visibility & Overrides</Heading>
             <Body style={styles.helperText}>
-              Hide links irrelevant to this role, or leave inputs blank to inherit your master profile.
+              Hide links irrelevant to this role, or leave inputs blank to use Profile defaults.
             </Body>
 
-            <Pressable
-              onPress={() => setShowGitHub((v) => !v)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: showGitHub }}
-              style={(state) => [
-                styles.toggleRow,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
-              ]}
-            >
+            <View style={styles.toggleRow}>
               <Body style={styles.toggleLabel}>Show GitHub on this CV</Body>
-              <Label style={styles.toggleState}>{showGitHub ? 'ON' : 'OFF'}</Label>
-            </Pressable>
+              <Switch
+                value={showGitHub}
+                onValueChange={setShowGitHub}
+                trackColor={{ false: '#D5DACD', true: '#2E6F00' }}
+                thumbColor="#FFFFFF"
+                accessibilityLabel="Show GitHub on this CV"
+              />
+            </View>
 
-            <Pressable
-              onPress={() => setShowPortfolio((v) => !v)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: showPortfolio }}
-              style={(state) => [
-                styles.toggleRow,
-                state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
-              ]}
-            >
+            <View style={styles.toggleRow}>
               <Body style={styles.toggleLabel}>Show Portfolio on this CV</Body>
-              <Label style={styles.toggleState}>{showPortfolio ? 'ON' : 'OFF'}</Label>
-            </Pressable>
+              <Switch
+                value={showPortfolio}
+                onValueChange={setShowPortfolio}
+                trackColor={{ false: '#D5DACD', true: '#2E6F00' }}
+                thumbColor="#FFFFFF"
+                accessibilityLabel="Show Portfolio on this CV"
+              />
+            </View>
 
             <Label style={styles.fieldLabel}>Email Override (optional)</Label>
             <TextInput
@@ -320,7 +301,7 @@ function CvSettingsModalBody({
               onChangeText={setEmailOverride}
               keyboardType="email-address"
               autoCapitalize="none"
-              placeholder="Inherit master email"
+              placeholder="Use Profile default"
               placeholderTextColor="#5A5D54"
               style={styles.input}
             />
@@ -330,7 +311,7 @@ function CvSettingsModalBody({
               value={phoneOverride}
               onChangeText={setPhoneOverride}
               keyboardType="phone-pad"
-              placeholder="Inherit master phone"
+              placeholder="Use Profile default"
               placeholderTextColor="#5A5D54"
               style={styles.input}
             />
@@ -339,7 +320,7 @@ function CvSettingsModalBody({
             <TextInput
               value={locationOverride}
               onChangeText={setLocationOverride}
-              placeholder="Inherit master location"
+              placeholder="Use Profile default"
               placeholderTextColor="#5A5D54"
               style={styles.input}
             />
@@ -360,9 +341,6 @@ function CvSettingsModalBody({
                 styles.primaryBtn,
                 updateCvDoc.isPending && styles.disabled,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
             >
               {updateCvDoc.isPending ? (
@@ -383,9 +361,6 @@ function CvSettingsModalBody({
                   styles.archiveBtn,
                   confirmingArchive && styles.archiveBtnConfirm,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
               >
                 <Trash2 size={14} color="#991B1B" />
@@ -492,9 +467,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chip: {
-    minHeight: 38,
-    paddingHorizontal: 13,
-    borderRadius: Radius.full,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: Radius.md,
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
     backgroundColor: '#FFFFFF',
@@ -515,27 +490,23 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   toggleRow: {
-    minHeight: 44,
+    minHeight: 50,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: Radius.sm,
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
     backgroundColor: '#F5F7F1',
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   toggleLabel: {
+    flex: 1,
     fontSize: 12.5,
     fontWeight: '600',
     color: '#121212',
-  },
-  toggleState: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#2F4F00',
   },
   footer: {
     paddingHorizontal: 20,
@@ -559,8 +530,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   archiveBtn: {
-    minHeight: 40,
-    borderRadius: Radius.full,
+    minHeight: 44,
+    borderRadius: Radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -592,10 +563,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

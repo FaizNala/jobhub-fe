@@ -89,10 +89,13 @@ export default function RegisterScreen() {
               setName(text);
               if (errorMessage) setErrorMessage(null);
             }}
-            placeholder="Alex Vance"
+            placeholder="Your full name"
             placeholderTextColor="#5A5D54"
+            autoComplete="name"
+            textContentType="name"
             autoCapitalize="words"
             returnKeyType="next"
+            accessibilityLabel="Full name"
             onSubmitEditing={() => emailInputRef.current?.focus()}
           />
         </View>
@@ -110,9 +113,12 @@ export default function RegisterScreen() {
             placeholder="you@example.com"
             placeholderTextColor="#5A5D54"
             keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="next"
+            accessibilityLabel="Email address"
             onSubmitEditing={() => passwordInputRef.current?.focus()}
           />
         </View>
@@ -128,12 +134,15 @@ export default function RegisterScreen() {
                 setPassword(text);
                 if (errorMessage) setErrorMessage(null);
               }}
-              placeholder="Create password"
+              placeholder="Minimum 8 characters"
               placeholderTextColor="#5A5D54"
               secureTextEntry={!showPassword}
+              autoComplete="new-password"
+              textContentType="newPassword"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="go"
+              accessibilityLabel="Password"
               onSubmitEditing={handleSubmit}
             />
             <Pressable
@@ -141,9 +150,6 @@ export default function RegisterScreen() {
               style={state => [
                 styles.eyeButton,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="button"
               accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
@@ -154,6 +160,7 @@ export default function RegisterScreen() {
               )}
             </Pressable>
           </View>
+          <Text style={styles.helperText}>Use at least 8 characters.</Text>
         </View>
 
         <Pressable
@@ -163,9 +170,6 @@ export default function RegisterScreen() {
             styles.submitButton,
             isLoading && styles.disabledButton,
             state.pressed && !isLoading && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}
           accessibilityRole="button"
           accessibilityState={{ busy: isLoading, disabled: isLoading }}
@@ -193,6 +197,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: Colors.light.text,
+  },
+  helperText: {
+    fontSize: 12,
+    color: Colors.light.textSecondary,
   },
   input: {
     minHeight: 46,
@@ -253,10 +261,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildCvProfileUpdateFromOnboarding,
+  getSuggestedSkillsForRoles,
   mapOnboardingWorkMode,
 } from './onboarding-sync';
-import type { CandidateProfile as OnboardingProfile } from './onboarding.store';
+import {
+  DEFAULT_CANDIDATE_PROFILE,
+  useOnboardingStore,
+  type CandidateProfile as OnboardingProfile,
+} from './onboarding.store';
 import type { CandidateProfile as CvProfile } from '../cv-studio/cv.types';
 
 describe('mapOnboardingWorkMode', () => {
@@ -70,5 +75,84 @@ describe('buildCvProfileUpdateFromOnboarding', () => {
       targetLocations: ['Jakarta'],
     });
     expect(dto.hardSkills).toEqual(['React / Mobile Tech']);
+  });
+
+  it('supports multi-select roles, workModes, and targetLocations with deduplication', () => {
+    const multi: OnboardingProfile = {
+      role: 'Fullstack Engineer',
+      roles: ['Fullstack Engineer', 'Backend Engineer', 'Fullstack Engineer'],
+      seniority: 'Mid-level (3-5 yrs)',
+      techStack: ['Golang', 'TypeScript'],
+      workMode: 'remote',
+      workModes: ['remote', 'hybrid', 'remote'],
+      targetLocation: 'Remote / Worldwide',
+      targetLocations: ['Remote / Worldwide', 'Bandung', 'Jakarta'],
+    };
+
+    const dto = buildCvProfileUpdateFromOnboarding(multi, null);
+
+    expect(dto.location).toBe('Bandung');
+    expect(dto.preferences).toEqual({
+      targetRoles: ['Fullstack Engineer', 'Backend Engineer'],
+      minCompensation: '',
+      workModels: ['Remote', 'Hybrid'],
+      targetLocations: ['Remote / Worldwide', 'Bandung', 'Jakarta'],
+    });
+    expect(dto.hardSkills).toEqual(['Golang', 'TypeScript']);
+  });
+});
+
+describe('getSuggestedSkillsForRoles', () => {
+  it('returns role-relevant suggestions and a general fallback for unknown roles', () => {
+    expect(getSuggestedSkillsForRoles(['Fullstack Engineer']).includes('TypeScript')).toBe(true);
+    expect(getSuggestedSkillsForRoles(['UI/UX Designer']).includes('Figma')).toBe(true);
+    expect(getSuggestedSkillsForRoles(['Digital Marketing']).includes('SEO / SEM')).toBe(true);
+    expect(getSuggestedSkillsForRoles(['Finance & Accounting']).includes('Financial Modeling')).toBe(true);
+    expect(getSuggestedSkillsForRoles(['Custom Niche Role']).includes('Communication')).toBe(true);
+    expect(getSuggestedSkillsForRoles([]).includes('Communication')).toBe(true);
+  });
+});
+
+describe('onboarding store draft reset', () => {
+  it('preserves hasCompletedWalkthrough while clearing candidate draft and pending setup user id', () => {
+    const memory = new Map<string, string>();
+    const prevWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (k: string) => memory.get(k) ?? null,
+        setItem: (k: string, v: string) => {
+          memory.set(k, v);
+        },
+        removeItem: (k: string) => {
+          memory.delete(k);
+        },
+      },
+    };
+    try {
+      useOnboardingStore.getState().resetOnboarding();
+      expect(useOnboardingStore.getState().candidateProfile).toEqual(DEFAULT_CANDIDATE_PROFILE);
+      expect(DEFAULT_CANDIDATE_PROFILE.role).toBe('');
+      expect(DEFAULT_CANDIDATE_PROFILE.seniority).toBe('');
+      expect(DEFAULT_CANDIDATE_PROFILE.techStack).toEqual([]);
+
+      useOnboardingStore.getState().completeWalkthrough();
+      useOnboardingStore.getState().markProfileSetupPending('user-42');
+      useOnboardingStore.getState().saveProfileSetup({ role: 'Data Analyst', techStack: ['SQL'] });
+      useOnboardingStore.getState().markProfileSetupPending('user-99');
+
+      useOnboardingStore.getState().resetCandidateDraft();
+
+      const state = useOnboardingStore.getState();
+      expect(state.hasCompletedWalkthrough).toBe(true);
+      expect(state.hasCompletedProfileSetup).toBe(false);
+      expect(state.pendingProfileSetupUserId).toBe(null);
+      expect(state.candidateProfile).toEqual(DEFAULT_CANDIDATE_PROFILE);
+    } finally {
+      if (prevWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        (globalThis as { window?: unknown }).window = prevWindow;
+      }
+    }
   });
 });

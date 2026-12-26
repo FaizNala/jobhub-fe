@@ -42,9 +42,6 @@ export const CvTemplatePicker: React.FC<CvTemplatePickerProps> = ({
             ? styles.templatePillHovered
             : null,
           state.pressed && styles.pressedFade,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.webFocusRing
-            : null,
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}
         accessibilityRole="tab"
@@ -205,13 +202,10 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
           <Pressable
             onPress={handleExport}
             style={(state) => [
-              styles.btnPrimary,
-              !isTemplateAllowed && styles.btnLocked,
-              (state as { hovered?: boolean }).hovered && styles.btnPrimaryHovered,
+              styles.btnSecondaryExport,
+              !isTemplateAllowed && styles.btnLockedOutline,
+              (state as { hovered?: boolean }).hovered && styles.templatePillHovered,
               state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
             ]}
             accessibilityRole="button"
@@ -224,15 +218,15 @@ export const CvDocumentPreview: React.FC<CvDocumentPreviewProps> = ({
             }
           >
             {!isTemplateAllowed ? (
-              <Lock size={13} color="#FFFFFF" strokeWidth={2.2} />
+              <Lock size={13} color="#121212" strokeWidth={2.2} />
             ) : exported ? (
-              <Check size={14} color="#B8F23E" strokeWidth={2.5} />
+              <Check size={14} color="#2E6F00" strokeWidth={2.5} />
             ) : Platform.OS === 'web' ? (
-              <Printer size={14} color="#FFFFFF" strokeWidth={2.2} />
+              <Printer size={14} color="#121212" strokeWidth={2.1} />
             ) : (
-              <Share2 size={14} color="#FFFFFF" strokeWidth={2.2} />
+              <Share2 size={14} color="#121212" strokeWidth={2.1} />
             )}
-            <Label style={styles.btnPrimaryText}>
+            <Label style={styles.btnSecondaryExportText}>
               {!isTemplateAllowed
                 ? 'Pro Template'
                 : exported
@@ -611,14 +605,15 @@ const styles = StyleSheet.create({
   templateGridItem: {
     width: '48%' as any,
     flexGrow: 1,
-    minHeight: 38,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: Radius.md,
+    borderRadius: Radius.sm,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
     backgroundColor: '#FFFFFF',
@@ -628,13 +623,14 @@ const styles = StyleSheet.create({
     paddingBottom: 2,
   },
   templatePill: {
-    minHeight: 36,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingHorizontal: 13,
     paddingVertical: 7,
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
     backgroundColor: '#FFFFFF',
@@ -655,26 +651,26 @@ const styles = StyleSheet.create({
     color: '#121212',
     fontWeight: '700',
   },
-  btnPrimary: {
-    minHeight: 40,
+  btnSecondaryExport: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#121212',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
     paddingHorizontal: 14,
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
   },
-  btnLocked: {
-    backgroundColor: '#3A3F35',
+  btnLockedOutline: {
+    backgroundColor: '#F4F6F0',
   },
-  btnPrimaryHovered: {
-    opacity: 0.9,
-  },
-  btnPrimaryText: {
-    fontSize: 12,
+  btnSecondaryExportText: {
+    fontSize: 12.5,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: '#121212',
   },
   errorBanner: {
     backgroundColor: '#FEE2E2',
@@ -872,7 +868,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.82,
   },
-  webFocusRing: {
-    boxShadow: '0 0 0 2px rgba(18, 18, 18, 0.25)',
-  } as any,
 });

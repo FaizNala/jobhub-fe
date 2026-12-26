@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowUpRight, Bookmark, Check, MapPin } from 'lucide-react-native';
+import { Bookmark, Check, ChevronRight, MapPin } from 'lucide-react-native';
 import { Job } from '@/modules/vacancies/vacancies.types';
 import { usePipeline } from '@/modules/pipeline';
 import { Body, Heading, Label, Text } from '@/components/atoms/typography';
@@ -19,10 +20,10 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const isSavedInPipeline = allItems.some(item => item.job.id === job.id);
+  const savedItem = allItems.find(item => item.job.id === job.id) ?? null;
 
   const handleSaveToPipeline = async () => {
-    if (isSavedInPipeline || isSaving) return;
+    if (savedItem || isSaving) return;
 
     setSaveError(null);
     setIsSaving(true);
@@ -30,10 +31,16 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
       await create({ job, stage: 'shortlisted' });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } catch (err: any) {
-      setSaveError(err?.message || 'Unable to save role to pipeline. Please retry.');
+      setSaveError(err?.message || 'Unable to save role to Tracker. Please retry.');
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleOpenInTracker = () => {
+    if (!savedItem) return;
+    Haptics.selectionAsync().catch(() => {});
+    router.push(`/jobs?itemId=${encodeURIComponent(savedItem.id)}&tab=cv` as any);
   };
 
   const handleCardPress = () => {
@@ -71,7 +78,7 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
         </View>
 
         <View style={styles.viewDetailIcon} accessibilityElementsHidden>
-          <ArrowUpRight size={16} color="#121212" />
+          <ChevronRight size={16} color="#5A5D54" />
         </View>
       </Pressable>
 
@@ -94,13 +101,21 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
         </View>
       ) : null}
 
-      {/* 1-Tap Action Footer: Save to Application Tracker */}
+      {/* 1-Tap Action Footer: Save or Open in Tracker */}
       <View style={styles.footerRow}>
-        {isSavedInPipeline ? (
-          <View style={styles.savedIndicator}>
+        {savedItem ? (
+          <Pressable
+            onPress={handleOpenInTracker}
+            style={state => [
+              styles.savedIndicator,
+              (state as { hovered?: boolean }).hovered && styles.savedIndicatorHovered,
+              state.pressed && styles.pressedFade,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${job.title} in Tracker`}>
             <Check size={14} color="#2F4F00" strokeWidth={2.5} />
-            <Label style={styles.savedText}>TRACKED IN PIPELINE</Label>
-          </View>
+            <Label style={styles.savedText}>Open in Tracker</Label>
+          </Pressable>
         ) : (
           <Pressable
             onPress={handleSaveToPipeline}
@@ -112,10 +127,10 @@ export function InChatJobCard({ job, onViewDetail }: InChatJobCardProps) {
             ]}
             accessibilityRole="button"
             accessibilityState={{ busy: isSaving, disabled: isSaving }}
-            accessibilityLabel={`Save ${job.title} to pipeline`}>
+            accessibilityLabel={`Save ${job.title} to Tracker`}>
             <Bookmark size={14} color="#FFFFFF" />
             <Label style={styles.saveButtonText}>
-              {isSaving ? 'SAVING...' : 'SAVE TO PIPELINE'}
+              {isSaving ? 'Saving...' : 'Save to Tracker'}
             </Label>
           </Pressable>
         )}
@@ -234,7 +249,8 @@ const styles = StyleSheet.create({
   saveButton: {
     minHeight: 44,
     backgroundColor: '#121212',
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -243,28 +259,33 @@ const styles = StyleSheet.create({
   },
   disabledBtn: {
     opacity: 0.65,
+    ...(Platform.OS === 'web' ? ({ cursor: 'not-allowed' } as any) : null),
   },
   saveButtonText: {
-    fontSize: 11.5,
-    fontWeight: '800',
-    letterSpacing: 0.7,
+    fontSize: 12.5,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   savedIndicator: {
     minHeight: 44,
     backgroundColor: '#EFF3E8',
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     borderWidth: 1,
     borderColor: Colors.light.border,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  savedIndicatorHovered: {
+    backgroundColor: '#E5ECDA',
+    borderColor: Colors.light.borderStrong,
   },
   savedText: {
-    fontSize: 11.5,
+    fontSize: 12.5,
     fontWeight: '700',
-    letterSpacing: 0.7,
     color: '#2F4F00',
   },
   pressedFade: {

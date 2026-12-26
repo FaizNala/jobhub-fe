@@ -1,27 +1,147 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  View,
-  StyleSheet,
+  Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
+  View,
   useWindowDimensions,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { Check, ArrowRight, ArrowLeft, Globe, Building2, MapPin } from 'lucide-react-native';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Check,
+  Globe,
+  MapPin,
+  Plus,
+  X,
+} from 'lucide-react-native';
 import { Colors, ControlPresets, Radius } from '@/constants/theme';
-import { DisplayText, Text } from '@/components/atoms/typography';
+import { DisplayText, Text, TextInput } from '@/components/atoms/typography';
 import {
   buildCvProfileUpdateFromOnboarding,
   CandidateProfile,
+  getSuggestedSkillsForRoles,
   useOnboardingStore,
 } from '@/modules/onboarding';
 import { useAuthStore } from '@/modules/auth';
-import { cvService } from '@/modules/cv-studio';
+import { cvDocumentsService, cvService } from '@/modules/cv-studio';
 import { queryClient, queryKeys } from '@/services/api/query-client';
+
+type WorkModeId = 'remote' | 'hybrid' | 'onsite';
+type CurrencyCode = 'IDR' | 'USD' | 'SGD' | 'EUR';
+
+const QUICK_ROLES = [
+  'Software Engineer',
+  'Fullstack Engineer',
+  'Product Manager',
+  'UI/UX Designer',
+  'Data Analyst',
+  'Digital Marketing',
+  'Finance & Accounting',
+  'Operations & HR',
+];
+
+const SENIORITIES = [
+  'Junior (0-2 yrs)',
+  'Mid-level (3-5 yrs)',
+  'Senior (5-8 yrs)',
+  'Lead / Staff (8+ yrs)',
+];
+
+const WORK_MODES: {
+  id: WorkModeId;
+  label: string;
+  desc: string;
+  icon: typeof Globe;
+}[] = [
+  { id: 'remote', label: 'Full Remote', desc: 'Work from anywhere in your timezone', icon: Globe },
+  { id: 'hybrid', label: 'Hybrid', desc: 'Mix of remote and office days', icon: Building2 },
+  { id: 'onsite', label: 'On-site', desc: 'Dedicated office environment', icon: MapPin },
+];
+
+const BASE_LOCATION_OPTIONS = [
+  'Indonesia',
+  'Jakarta',
+  'Bandung',
+  'Surabaya',
+  'Singapore',
+];
+
+const REMOTE_LOCATION_OPTION = 'Remote / Worldwide';
+
+const CURRENCY_PRESETS: Record<
+  CurrencyCode,
+  {
+    periodLabel: string;
+    period: 'monthly' | 'yearly';
+    options: { label: string; min?: number }[];
+  }
+> = {
+  IDR: {
+    period: 'monthly',
+    periodLabel: 'TARGET MONTHLY BASE (IDR) · OPTIONAL',
+    options: [
+      { label: 'Rp 5jt - 8jt / mo', min: 5_000_000 },
+      { label: 'Rp 8jt - 15jt / mo', min: 8_000_000 },
+      { label: 'Rp 15jt - 25jt / mo', min: 15_000_000 },
+      { label: 'Rp 25jt+ / mo', min: 25_000_000 },
+      { label: 'Open / Flexible' },
+    ],
+  },
+  USD: {
+    period: 'yearly',
+    periodLabel: 'TARGET ANNUAL BASE (USD) · OPTIONAL',
+    options: [
+      { label: '$60k - $90k / yr', min: 60_000 },
+      { label: '$90k - $130k / yr', min: 90_000 },
+      { label: '$130k - $175k / yr', min: 130_000 },
+      { label: '$175k+ / yr', min: 175_000 },
+      { label: 'Open / Flexible' },
+    ],
+  },
+  SGD: {
+    period: 'monthly',
+    periodLabel: 'TARGET MONTHLY BASE (SGD) · OPTIONAL',
+    options: [
+      { label: 'S$4k - S$6k / mo', min: 4_000 },
+      { label: 'S$6k - S$9k / mo', min: 6_000 },
+      { label: 'S$9k - S$13k / mo', min: 9_000 },
+      { label: 'S$13k+ / mo', min: 13_000 },
+      { label: 'Open / Flexible' },
+    ],
+  },
+  EUR: {
+    period: 'yearly',
+    periodLabel: 'TARGET ANNUAL BASE (EUR) · OPTIONAL',
+    options: [
+      { label: '€50k - €75k / yr', min: 50_000 },
+      { label: '€75k - €105k / yr', min: 75_000 },
+      { label: '€105k+ / yr', min: 105_000 },
+      { label: 'Open / Flexible' },
+    ],
+  },
+};
+
+function dedupeCaseInsensitive(values: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of values) {
+    const trimmed = item.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(trimmed);
+  }
+  return result;
+}
 
 interface ChipOptionProps {
   label: string;
@@ -40,26 +160,25 @@ function ChipOption({
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed, focused }: any) => [
+      style={({ pressed }) => [
         styles.chip,
         selected
           ? isMulti
             ? styles.chipMultiSelected
             : styles.chipSelected
           : styles.chipUnselected,
-        Platform.OS === 'web' && focused && styles.webFocusRing,
         pressed && styles.pressedSoft,
       ]}
       accessibilityRole={isMulti ? 'checkbox' : 'radio'}
       accessibilityLabel={label}
       accessibilityState={{ checked: selected }}>
-      {selected && (
+      {selected ? (
         <Check
           size={14}
           color={isMulti ? '#2F4F00' : '#B8F23E'}
           strokeWidth={2.6}
         />
-      )}
+      ) : null}
       <Text
         style={[
           styles.chipText,
@@ -79,205 +198,269 @@ export default function SetupProfileScreen() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 768;
 
-  const [currentStep, setCurrentStep] = useState(1);
-  const [skillLimitHint, setSkillLimitHint] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
   const saveProfileSetup = useOnboardingStore((state) => state.saveProfileSetup);
   const existingProfile = useOnboardingStore((state) => state.candidateProfile);
 
-  // Form selections
-  const [selectedRole, setSelectedRole] = useState(existingProfile.role || 'Product & Project Management');
-  const [selectedSeniority, setSelectedSeniority] = useState(existingProfile.seniority || 'Senior (5-8 yrs)');
-  const [selectedStack, setSelectedStack] = useState<string[]>(
-    existingProfile.techStack.length > 0
-      ? existingProfile.techStack
-      : ['Project Management', 'Product Strategy', 'Data Analysis']
+  const [currentStep, setCurrentStep] = useState(1);
+  const [stepHint, setStepHint] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Step 1: roles & optional seniority (empty by default, no assumed profile)
+  const [selectedRoles, setSelectedRoles] = useState<string[]>(() =>
+    dedupeCaseInsensitive([
+      ...(existingProfile.roles ?? []),
+      existingProfile.role || '',
+    ])
   );
-  const [selectedWorkMode, setSelectedWorkMode] = useState<'remote' | 'hybrid' | 'onsite'>(
-    existingProfile.workMode || 'remote'
+  const [roleInput, setRoleInput] = useState('');
+  const [selectedSeniority, setSelectedSeniority] = useState<string>(
+    existingProfile.seniority || ''
   );
-  const [selectedLocation, setSelectedLocation] = useState<string>(
-    existingProfile.targetLocation || 'Indonesia'
+
+  // Step 2: core skills
+  const [selectedSkills, setSelectedSkills] = useState<string[]>(() =>
+    dedupeCaseInsensitive(existingProfile.techStack ?? [])
   );
-  const [selectedCurrency, setSelectedCurrency] = useState<'IDR' | 'USD' | 'SGD' | 'EUR'>(
+  const [skillInput, setSkillInput] = useState('');
+
+  // Step 3: work setup, locations, optional salary
+  const [selectedWorkModes, setSelectedWorkModes] = useState<WorkModeId[]>(() =>
+    existingProfile.workModes && existingProfile.workModes.length > 0
+      ? existingProfile.workModes
+      : []
+  );
+  const [selectedLocations, setSelectedLocations] = useState<string[]>(() =>
+    dedupeCaseInsensitive([
+      ...(existingProfile.targetLocations ?? []),
+      existingProfile.targetLocation || '',
+    ])
+  );
+  const [locationInput, setLocationInput] = useState('');
+  const [selectedCurrency, setSelectedCurrency] = useState<CurrencyCode>(
     existingProfile.salaryCurrency || 'IDR'
   );
   const [selectedSalary, setSelectedSalary] = useState(existingProfile.targetSalary || '');
 
-  const roles = [
-    'Product & Project Management',
-    'Marketing, Brand & Growth',
-    'UI/UX & Creative Design',
-    'Sales & Business Development',
-    'Finance, Accounting & Legal',
-    'Human Resources & Operations',
-    'Software & Technology',
-    'Content & Communications',
-  ];
+  const suggestedSkills = useMemo(
+    () => getSuggestedSkillsForRoles(selectedRoles),
+    [selectedRoles]
+  );
 
-  const seniorities = [
-    'Junior (1-2 yrs)',
-    'Mid-level (3-5 yrs)',
-    'Senior (5-8 yrs)',
-    'Lead / Staff (8+ yrs)',
-  ];
+  const customRoles = useMemo(
+    () =>
+      selectedRoles.filter(
+        (role) => !QUICK_ROLES.some((q) => q.toLowerCase() === role.toLowerCase())
+      ),
+    [selectedRoles]
+  );
 
-  const skillOptions = [
-    'Project Management',
-    'Product Strategy',
-    'Digital Marketing',
-    'Data Analysis',
-    'UI/UX Design',
-    'Financial Modeling',
-    'CRM & Sales Pipeline',
-    'Brand & Creative Strategy',
-    'Content Strategy',
-    'People Operations & HR',
-    'SEO & Growth Analytics',
-    'Leadership & Strategy',
-    'Business Development',
-    'Python / SQL Data',
-    'React / Mobile Tech',
-  ];
+  const customSkills = useMemo(
+    () =>
+      selectedSkills.filter(
+        (skill) => !suggestedSkills.some((s) => s.toLowerCase() === skill.toLowerCase())
+      ),
+    [selectedSkills, suggestedSkills]
+  );
 
-  const workModes = [
-    { id: 'remote', label: 'Full Remote', icon: Globe, desc: 'Anywhere in your timezone' },
-    { id: 'hybrid', label: 'Hybrid Office', icon: Building2, desc: '1-3 days in office' },
-    { id: 'onsite', label: 'On-site Office', icon: MapPin, desc: 'Dedicated HQ environment' },
-  ];
+  const allowsRemoteLocation =
+    selectedWorkModes.length === 0 ||
+    selectedWorkModes.includes('remote') ||
+    selectedWorkModes.includes('hybrid');
 
-  const locationOptions = [
-    'Indonesia',
-    'Jakarta',
-    'Bandung',
-    'Surabaya',
-    'Singapore',
-    'Remote / Worldwide',
-  ];
+  const locationSuggestions = useMemo(
+    () =>
+      allowsRemoteLocation
+        ? [...BASE_LOCATION_OPTIONS, REMOTE_LOCATION_OPTION]
+        : BASE_LOCATION_OPTIONS,
+    [allowsRemoteLocation]
+  );
 
-  const currencyPresets: Record<
-    'IDR' | 'USD' | 'SGD' | 'EUR',
-    {
-      periodLabel: string;
-      period: 'monthly' | 'yearly';
-      options: { label: string; min?: number }[];
+  const customLocations = useMemo(
+    () =>
+      selectedLocations.filter(
+        (loc) =>
+          !locationSuggestions.some((s) => s.toLowerCase() === loc.toLowerCase()) &&
+          loc.toLowerCase() !== REMOTE_LOCATION_OPTION.toLowerCase()
+      ),
+    [selectedLocations, locationSuggestions]
+  );
+
+  const activeCurrencyConfig = CURRENCY_PRESETS[selectedCurrency];
+
+  const toggleItem = (
+    list: string[],
+    setter: (next: string[]) => void,
+    item: string
+  ) => {
+    Haptics.selectionAsync().catch(() => {});
+    setStepHint(null);
+    setSaveError(null);
+    const exists = list.some((entry) => entry.toLowerCase() === item.toLowerCase());
+    if (exists) {
+      setter(list.filter((entry) => entry.toLowerCase() !== item.toLowerCase()));
+    } else {
+      setter([...list, item]);
     }
-  > = {
-    IDR: {
-      period: 'monthly',
-      periodLabel: 'TARGET MONTHLY BASE (IDR)',
-      options: [
-        { label: 'Rp 5jt - 8jt / mo', min: 5_000_000 },
-        { label: 'Rp 8jt - 15jt / mo', min: 8_000_000 },
-        { label: 'Rp 15jt - 25jt / mo', min: 15_000_000 },
-        { label: 'Rp 25jt+ / mo', min: 25_000_000 },
-        { label: 'Open / Flexible' },
-      ],
-    },
-    USD: {
-      period: 'yearly',
-      periodLabel: 'TARGET ANNUAL BASE (USD)',
-      options: [
-        { label: '$60k - $90k / yr', min: 60_000 },
-        { label: '$90k - $130k / yr', min: 90_000 },
-        { label: '$130k - $175k / yr', min: 130_000 },
-        { label: '$175k+ / yr', min: 175_000 },
-        { label: 'Open / Flexible' },
-      ],
-    },
-    SGD: {
-      period: 'monthly',
-      periodLabel: 'TARGET MONTHLY BASE (SGD)',
-      options: [
-        { label: 'S$4k - S$6k / mo', min: 4_000 },
-        { label: 'S$6k - S$9k / mo', min: 6_000 },
-        { label: 'S$9k - S$13k / mo', min: 9_000 },
-        { label: 'S$13k+ / mo', min: 13_000 },
-        { label: 'Open / Flexible' },
-      ],
-    },
-    EUR: {
-      period: 'yearly',
-      periodLabel: 'TARGET ANNUAL BASE (EUR)',
-      options: [
-        { label: '€50k - €75k / yr', min: 50_000 },
-        { label: '€75k - €105k / yr', min: 75_000 },
-        { label: '€105k+ / yr', min: 105_000 },
-        { label: 'Open / Flexible' },
-      ],
-    },
   };
 
-  const activeCurrencyConfig = currencyPresets[selectedCurrency];
-
-  const toggleStack = (tech: string) => {
+  const addCustomItem = (
+    rawValue: string,
+    list: string[],
+    setter: (next: string[]) => void,
+    clearInput: () => void
+  ) => {
+    const trimmed = rawValue.trim();
+    if (!trimmed) return;
     Haptics.selectionAsync().catch(() => {});
-    if (selectedStack.includes(tech)) {
-      if (selectedStack.length <= 1) {
-        setSkillLimitHint('Select at least 1 core skill so Hunter can tailor job matches.');
-        return;
-      }
-      setSkillLimitHint(null);
-      setSelectedStack(selectedStack.filter((t) => t !== tech));
-    } else {
-      setSkillLimitHint(null);
-      setSelectedStack([...selectedStack, tech]);
+    setStepHint(null);
+    setSaveError(null);
+    setter(dedupeCaseInsensitive([...list, trimmed]));
+    clearInput();
+  };
+
+  const toggleWorkMode = (mode: WorkModeId) => {
+    Haptics.selectionAsync().catch(() => {});
+    setStepHint(null);
+    setSaveError(null);
+    const nextModes = selectedWorkModes.includes(mode)
+      ? selectedWorkModes.filter((m) => m !== mode)
+      : [...selectedWorkModes, mode];
+    setSelectedWorkModes(nextModes);
+
+    const onlyOnsite =
+      nextModes.length > 0 &&
+      !nextModes.includes('remote') &&
+      !nextModes.includes('hybrid');
+    if (onlyOnsite) {
+      setSelectedLocations((prev) =>
+        prev.filter((loc) => loc.toLowerCase() !== REMOTE_LOCATION_OPTION.toLowerCase())
+      );
     }
   };
 
   const handleNext = async () => {
     if (isSaving) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    if (currentStep < 3) {
-      setCurrentStep((prev) => prev + 1);
+    setSaveError(null);
+
+    if (currentStep === 1) {
+      const nextRoles = dedupeCaseInsensitive([...selectedRoles, roleInput]);
+      if (roleInput.trim()) {
+        setSelectedRoles(nextRoles);
+        setRoleInput('');
+      }
+      if (nextRoles.length === 0) {
+        setStepHint('Add or select at least 1 target role to continue.');
+        return;
+      }
+      setStepHint(null);
+      setCurrentStep(2);
       return;
     }
 
+    if (currentStep === 2) {
+      const nextSkills = dedupeCaseInsensitive([...selectedSkills, skillInput]);
+      if (skillInput.trim()) {
+        setSelectedSkills(nextSkills);
+        setSkillInput('');
+      }
+      if (nextSkills.length === 0) {
+        setStepHint('Add or select at least 1 core skill to continue.');
+        return;
+      }
+      setStepHint(null);
+      setCurrentStep(3);
+      return;
+    }
+
+    if (selectedWorkModes.length === 0) {
+      setStepHint('Select at least 1 work arrangement.');
+      return;
+    }
+
+    const nextRoles = dedupeCaseInsensitive([...selectedRoles, roleInput]);
+    const nextSkills = dedupeCaseInsensitive([...selectedSkills, skillInput]);
+    const rawLocations = dedupeCaseInsensitive([...selectedLocations, locationInput]);
+    const nextLocations = allowsRemoteLocation
+      ? rawLocations
+      : rawLocations.filter(
+          (loc) => loc.toLowerCase() !== REMOTE_LOCATION_OPTION.toLowerCase()
+        );
+    if (locationInput.trim()) {
+      setSelectedLocations(nextLocations);
+      setLocationInput('');
+    }
+
+    setStepHint(null);
     setIsSaving(true);
-    const matchedSalaryOpt = activeCurrencyConfig.options.find((opt) => opt.label === selectedSalary);
+
+    const matchedSalaryOpt = activeCurrencyConfig.options.find(
+      (opt) => opt.label === selectedSalary
+    );
     const isFlexibleSalary = !selectedSalary || selectedSalary === 'Open / Flexible';
     const profileData: Partial<CandidateProfile> = {
-      role: selectedRole,
+      role: nextRoles[0] || '',
+      roles: nextRoles,
       seniority: selectedSeniority,
-      techStack: selectedStack,
-      workMode: selectedWorkMode,
-      targetLocation: selectedLocation,
+      techStack: nextSkills,
+      skills: nextSkills,
+      workMode: selectedWorkModes[0],
+      workModes: selectedWorkModes,
+      targetLocation: nextLocations[0] || '',
+      targetLocations: nextLocations,
       targetSalary: isFlexibleSalary ? '' : selectedSalary,
       salaryCurrency: isFlexibleSalary ? undefined : selectedCurrency,
-      salaryMin: matchedSalaryOpt?.min,
+      salaryMin: isFlexibleSalary ? undefined : matchedSalaryOpt?.min,
       salaryPeriod: isFlexibleSalary ? undefined : activeCurrencyConfig.period,
     };
 
     try {
-      saveProfileSetup(profileData);
       const mergedProfile: CandidateProfile = {
         ...existingProfile,
         ...profileData,
       };
       const existingCvRes = await cvService.getProfile();
-      const dto = buildCvProfileUpdateFromOnboarding(
-        mergedProfile,
-        existingCvRes.data
-      );
+      const dto = buildCvProfileUpdateFromOnboarding(mergedProfile, existingCvRes.data);
       const updatedRes = await cvService.updateProfile(dto);
+
+      // Best-effort sync of primary role & seniority onto the user's base CV document
+      try {
+        const docsRes = await cvDocumentsService.list();
+        const primaryDoc =
+          docsRes.data.documents.find((d) => d.kind === 'base' && d.isPrimary) ??
+          docsRes.data.documents.find((d) => d.kind === 'base');
+        if (primaryDoc && (nextRoles[0] || selectedSeniority)) {
+          await cvDocumentsService.update(primaryDoc.id, {
+            version: primaryDoc.version,
+            ...(nextRoles[0] ? { targetRole: nextRoles[0] } : {}),
+            ...(selectedSeniority ? { seniority: selectedSeniority } : {}),
+          });
+        }
+      } catch {
+        // Non-blocking: profile preferences already saved
+      }
+
+      saveProfileSetup(profileData);
       queryClient.setQueryData(queryKeys.cv.profile(), updatedRes.data);
       queryClient.invalidateQueries({ queryKey: queryKeys.cv.documents() });
       queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
-    } catch {
-      // Local onboarding store already persisted; avoid blocking workspace entry when offline
-    } finally {
       useAuthStore.getState().clearProfileSetupNeeded();
-      setIsSaving(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/');
+    } catch {
+      setSaveError("Couldn't save your preferences right now. Try again or skip for now.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
   const handleBack = () => {
     if (isSaving) return;
     Haptics.selectionAsync().catch(() => {});
-    setSkillLimitHint(null);
+    setStepHint(null);
+    setSaveError(null);
     if (currentStep > 1) {
       setCurrentStep((prev) => prev - 1);
     }
@@ -293,7 +476,6 @@ export default function SetupProfileScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={[styles.page, isDesktop && styles.pageDesktop]}>
-        {/* Stepper Header (Fixed 44px back slot keeps progress bar stable across steps) */}
         <View style={[styles.header, styles.contentColumn]}>
           <View style={styles.headerTopRow}>
             <View style={styles.backSlot}>
@@ -301,9 +483,8 @@ export default function SetupProfileScreen() {
                 <Pressable
                   onPress={handleBack}
                   disabled={isSaving}
-                  style={({ pressed, focused }: any) => [
+                  style={({ pressed }) => [
                     styles.backButton,
-                    Platform.OS === 'web' && focused && styles.webFocusRing,
                     pressed && styles.pressedSoft,
                   ]}
                   accessibilityRole="button"
@@ -340,9 +521,8 @@ export default function SetupProfileScreen() {
             <Pressable
               onPress={handleSkipSetup}
               disabled={isSaving}
-              style={({ pressed, focused }: any) => [
+              style={({ pressed }) => [
                 styles.skipButton,
-                Platform.OS === 'web' && focused && styles.webFocusRing,
                 pressed && styles.pressedSoft,
               ]}
               accessibilityRole="button"
@@ -352,121 +532,254 @@ export default function SetupProfileScreen() {
           </View>
         </View>
 
-        {/* Form Content Area */}
         <ScrollView
           style={styles.scrollArea}
           contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           <View style={styles.contentColumn}>
-            {/* STEP 1: Target Role & Level */}
-            {currentStep === 1 && (
+            {/* STEP 1: Target Roles & Optional Experience Level */}
+            {currentStep === 1 ? (
               <View style={styles.stepSection}>
-                <DisplayText style={styles.stepTitle}>What role are you targeting?</DisplayText>
+                <DisplayText style={styles.stepTitle}>What roles are you targeting?</DisplayText>
                 <Text style={styles.stepSubtitle}>
-                  This calibrates your daily match radar and AI Hunter alerts.
+                  Add your specific job titles so Daily Match and Hunter AI score openings accurately.
                 </Text>
 
-                <Text style={styles.groupLabel}>PRIMARY FOCUS</Text>
-                <View style={styles.chipGrid} accessibilityRole="radiogroup">
-                  {roles.map((role) => (
+                <View style={styles.groupHeaderRow}>
+                  <Text style={styles.groupLabelInline}>TARGET ROLES</Text>
+                  <Text style={styles.selectionCounter}>
+                    {selectedRoles.length} selected · Min. 1
+                  </Text>
+                </View>
+
+                <View style={styles.inputRow}>
+                  <TextInput
+                    style={styles.textInput}
+                    value={roleInput}
+                    onChangeText={(text) => {
+                      setRoleInput(text);
+                      if (stepHint) setStepHint(null);
+                    }}
+                    placeholder="Add a role (e.g. Fullstack Engineer, Accountant)"
+                    placeholderTextColor="#5A5D54"
+                    returnKeyType="done"
+                    accessibilityLabel="Custom target role"
+                    onSubmitEditing={() =>
+                      addCustomItem(roleInput, selectedRoles, setSelectedRoles, () =>
+                        setRoleInput('')
+                      )
+                    }
+                  />
+                  <Pressable
+                    onPress={() =>
+                      addCustomItem(roleInput, selectedRoles, setSelectedRoles, () =>
+                        setRoleInput('')
+                      )
+                    }
+                    style={({ pressed }) => [styles.addButton, pressed && styles.pressedSoft]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add target role">
+                    <Plus size={16} color="#121212" strokeWidth={2.4} />
+                    <Text style={styles.addButtonText}>Add</Text>
+                  </Pressable>
+                </View>
+
+                {stepHint ? (
+                  <Text style={styles.inlineHint} accessibilityLiveRegion="polite">
+                    {stepHint}
+                  </Text>
+                ) : null}
+
+                {customRoles.length > 0 ? (
+                  <View style={styles.customChipsRow}>
+                    {customRoles.map((role) => (
+                      <View key={role} style={styles.customChip}>
+                        <Text style={styles.customChipText}>{role}</Text>
+                        <Pressable
+                          onPress={() =>
+                            toggleItem(selectedRoles, setSelectedRoles, role)
+                          }
+                          style={({ pressed }) => [
+                            styles.customChipClose,
+                            pressed && styles.pressedSoft,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove role ${role}`}>
+                          <X size={13} color="#FFFFFF" />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                <View style={styles.chipGrid}>
+                  {QUICK_ROLES.map((role) => (
                     <ChipOption
                       key={role}
                       label={role}
-                      selected={selectedRole === role}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        setSelectedRole(role);
-                      }}
+                      variant="multi"
+                      selected={selectedRoles.some(
+                        (r) => r.toLowerCase() === role.toLowerCase()
+                      )}
+                      onPress={() => toggleItem(selectedRoles, setSelectedRoles, role)}
                     />
                   ))}
                 </View>
 
-                <Text style={[styles.groupLabel, { marginTop: 20 }]}>SENIORITY LEVEL</Text>
+                <Text style={[styles.groupLabel, { marginTop: 24 }]}>
+                  EXPERIENCE LEVEL (OPTIONAL)
+                </Text>
                 <View style={styles.chipGrid} accessibilityRole="radiogroup">
-                  {seniorities.map((level) => (
-                    <ChipOption
-                      key={level}
-                      label={level}
-                      selected={selectedSeniority === level}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        setSelectedSeniority(level);
-                      }}
-                    />
-                  ))}
+                  {SENIORITIES.map((level) => {
+                    const isSelected = selectedSeniority === level;
+                    return (
+                      <ChipOption
+                        key={level}
+                        label={level}
+                        selected={isSelected}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => {});
+                          setSelectedSeniority(isSelected ? '' : level);
+                        }}
+                      />
+                    );
+                  })}
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {/* STEP 2: Core Expertise & Skills */}
-            {currentStep === 2 && (
+            {/* STEP 2: Core Skills (Role-aware + custom input) */}
+            {currentStep === 2 ? (
               <View style={styles.stepSection}>
-                <DisplayText style={styles.stepTitle}>Select your core expertise & skills</DisplayText>
+                <DisplayText style={styles.stepTitle}>Add your core skills</DisplayText>
                 <Text style={styles.stepSubtitle}>
-                  Tap the key competencies and tools you want your next opportunity to prioritize.
+                  These power your job match score and initial CV profile.
                 </Text>
 
                 <View style={styles.groupHeaderRow}>
                   <Text style={styles.groupLabelInline}>CORE SKILLS</Text>
                   <Text style={styles.selectionCounter}>
-                    {selectedStack.length} selected · Min. 1
+                    {selectedSkills.length} selected · Min. 1
                   </Text>
                 </View>
 
-                {skillLimitHint ? (
-                  <Text style={styles.skillLimitHint} accessibilityLiveRegion="polite">
-                    {skillLimitHint}
+                <View style={styles.inputRow}>
+                  <TextInput
+                    style={styles.textInput}
+                    value={skillInput}
+                    onChangeText={(text) => {
+                      setSkillInput(text);
+                      if (stepHint) setStepHint(null);
+                    }}
+                    placeholder="Add a skill (e.g. Golang, Figma, Excel)"
+                    placeholderTextColor="#5A5D54"
+                    returnKeyType="done"
+                    accessibilityLabel="Custom skill"
+                    onSubmitEditing={() =>
+                      addCustomItem(skillInput, selectedSkills, setSelectedSkills, () =>
+                        setSkillInput('')
+                      )
+                    }
+                  />
+                  <Pressable
+                    onPress={() =>
+                      addCustomItem(skillInput, selectedSkills, setSelectedSkills, () =>
+                        setSkillInput('')
+                      )
+                    }
+                    style={({ pressed }) => [styles.addButton, pressed && styles.pressedSoft]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add skill">
+                    <Plus size={16} color="#121212" strokeWidth={2.4} />
+                    <Text style={styles.addButtonText}>Add</Text>
+                  </Pressable>
+                </View>
+
+                {stepHint ? (
+                  <Text style={styles.inlineHint} accessibilityLiveRegion="polite">
+                    {stepHint}
                   </Text>
                 ) : null}
 
+                {customSkills.length > 0 ? (
+                  <View style={styles.customChipsRow}>
+                    {customSkills.map((skill) => (
+                      <View key={skill} style={styles.customChipMulti}>
+                        <Text style={styles.customChipMultiText}>{skill}</Text>
+                        <Pressable
+                          onPress={() =>
+                            toggleItem(selectedSkills, setSelectedSkills, skill)
+                          }
+                          style={({ pressed }) => [
+                            styles.customChipClose,
+                            pressed && styles.pressedSoft,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove skill ${skill}`}>
+                          <X size={13} color="#2F4F00" />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
                 <View style={styles.chipGrid}>
-                  {skillOptions.map((skill) => (
+                  {suggestedSkills.map((skill) => (
                     <ChipOption
                       key={skill}
                       label={skill}
                       variant="multi"
-                      selected={selectedStack.includes(skill)}
-                      onPress={() => toggleStack(skill)}
+                      selected={selectedSkills.some(
+                        (s) => s.toLowerCase() === skill.toLowerCase()
+                      )}
+                      onPress={() => toggleItem(selectedSkills, setSelectedSkills, skill)}
                     />
                   ))}
                 </View>
               </View>
-            )}
+            ) : null}
 
-            {/* STEP 3: Work Preferences & Compensation */}
-            {currentStep === 3 && (
+            {/* STEP 3: Multi-Select Work Setup, Locations & Optional Compensation */}
+            {currentStep === 3 ? (
               <View style={styles.stepSection}>
-                <DisplayText style={styles.stepTitle}>How do you prefer to work?</DisplayText>
+                <DisplayText style={styles.stepTitle}>
+                  Where and how do you want to work?
+                </DisplayText>
                 <Text style={styles.stepSubtitle}>
-                  JobHub automatically filters out positions that don&apos;t match your policy.
+                  Pick one or more arrangements. You can change these anytime in Profile.
                 </Text>
 
-                <Text style={styles.groupLabel}>WORK ARRANGEMENT</Text>
-                <View style={styles.cardOptionGroup} accessibilityRole="radiogroup">
-                  {workModes.map((mode) => {
-                    const isSelected = selectedWorkMode === mode.id;
+                <View style={styles.groupHeaderRow}>
+                  <Text style={styles.groupLabelInline}>WORK ARRANGEMENT</Text>
+                  <Text style={styles.selectionCounter}>
+                    {selectedWorkModes.length} selected · Min. 1
+                  </Text>
+                </View>
+
+                <View style={styles.cardOptionGroup}>
+                  {WORK_MODES.map((mode) => {
+                    const isSelected = selectedWorkModes.includes(mode.id);
                     const IconComp = mode.icon;
                     return (
                       <Pressable
                         key={mode.id}
-                        onPress={() => {
-                          Haptics.selectionAsync().catch(() => {});
-                          setSelectedWorkMode(mode.id as any);
-                        }}
-                        style={({ pressed, focused }: any) => [
+                        onPress={() => toggleWorkMode(mode.id)}
+                        style={({ pressed }) => [
                           styles.modeCard,
                           isSelected ? styles.modeCardSelected : styles.modeCardUnselected,
-                          Platform.OS === 'web' && focused && styles.webFocusRing,
                           pressed && styles.pressedSoft,
                         ]}
-                        accessibilityRole="radio"
+                        accessibilityRole="checkbox"
                         accessibilityLabel={mode.label}
                         accessibilityState={{ checked: isSelected }}>
                         <View style={styles.modeCardLeft}>
                           <View
                             style={[
                               styles.modeIconWrap,
-                              isSelected ? styles.modeIconWrapSelected : styles.modeIconWrapUnselected,
+                              isSelected
+                                ? styles.modeIconWrapSelected
+                                : styles.modeIconWrapUnselected,
                             ]}>
                             <IconComp
                               size={18}
@@ -491,32 +804,102 @@ export default function SetupProfileScreen() {
                             </Text>
                           </View>
                         </View>
-                        {isSelected && (
+                        {isSelected ? (
                           <View style={styles.checkCircle}>
                             <Check size={14} color="#121212" strokeWidth={2.6} />
                           </View>
-                        )}
+                        ) : null}
                       </Pressable>
                     );
                   })}
                 </View>
 
-                <Text style={[styles.groupLabel, { marginTop: 20 }]}>PREFERRED LOCATION</Text>
-                <View style={styles.chipGrid} accessibilityRole="radiogroup">
-                  {locationOptions.map((loc) => (
+                {stepHint ? (
+                  <Text
+                    style={[styles.inlineHint, { marginTop: 10 }]}
+                    accessibilityLiveRegion="polite">
+                    {stepHint}
+                  </Text>
+                ) : null}
+
+                <Text style={[styles.groupLabel, { marginTop: 22 }]}>
+                  PREFERRED LOCATIONS (OPTIONAL)
+                </Text>
+
+                <View style={styles.inputRow}>
+                  <TextInput
+                    style={styles.textInput}
+                    value={locationInput}
+                    onChangeText={setLocationInput}
+                    placeholder="Add city or country (e.g. Yogyakarta, Singapore)"
+                    placeholderTextColor="#5A5D54"
+                    returnKeyType="done"
+                    accessibilityLabel="Custom preferred location"
+                    onSubmitEditing={() =>
+                      addCustomItem(
+                        locationInput,
+                        selectedLocations,
+                        setSelectedLocations,
+                        () => setLocationInput('')
+                      )
+                    }
+                  />
+                  <Pressable
+                    onPress={() =>
+                      addCustomItem(
+                        locationInput,
+                        selectedLocations,
+                        setSelectedLocations,
+                        () => setLocationInput('')
+                      )
+                    }
+                    style={({ pressed }) => [styles.addButton, pressed && styles.pressedSoft]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add location">
+                    <Plus size={16} color="#121212" strokeWidth={2.4} />
+                    <Text style={styles.addButtonText}>Add</Text>
+                  </Pressable>
+                </View>
+
+                {customLocations.length > 0 ? (
+                  <View style={styles.customChipsRow}>
+                    {customLocations.map((loc) => (
+                      <View key={loc} style={styles.customChipMulti}>
+                        <Text style={styles.customChipMultiText}>{loc}</Text>
+                        <Pressable
+                          onPress={() =>
+                            toggleItem(selectedLocations, setSelectedLocations, loc)
+                          }
+                          style={({ pressed }) => [
+                            styles.customChipClose,
+                            pressed && styles.pressedSoft,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Remove location ${loc}`}>
+                          <X size={13} color="#2F4F00" />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                <View style={styles.chipGrid}>
+                  {locationSuggestions.map((loc) => (
                     <ChipOption
                       key={loc}
                       label={loc}
-                      selected={selectedLocation === loc}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        setSelectedLocation(loc);
-                      }}
+                      variant="multi"
+                      selected={selectedLocations.some(
+                        (entry) => entry.toLowerCase() === loc.toLowerCase()
+                      )}
+                      onPress={() =>
+                        toggleItem(selectedLocations, setSelectedLocations, loc)
+                      }
                     />
                   ))}
                 </View>
 
-                <View style={[styles.groupHeaderRow, { marginTop: 20 }]}>
+                <View style={[styles.groupHeaderRow, { marginTop: 22 }]}>
                   <Text style={styles.groupLabelInline}>{activeCurrencyConfig.periodLabel}</Text>
                   <View style={styles.currencyRow} accessibilityRole="radiogroup">
                     {(['IDR', 'USD', 'SGD', 'EUR'] as const).map((cur) => {
@@ -524,16 +907,14 @@ export default function SetupProfileScreen() {
                       return (
                         <Pressable
                           key={cur}
-                          hitSlop={4}
                           onPress={() => {
                             Haptics.selectionAsync().catch(() => {});
                             setSelectedCurrency(cur);
                             setSelectedSalary('');
                           }}
-                          style={({ pressed, focused }: any) => [
+                          style={({ pressed }) => [
                             styles.currencyChip,
                             active && styles.currencyChipActive,
-                            Platform.OS === 'web' && focused && styles.webFocusRing,
                             pressed && styles.pressedSoft,
                           ]}
                           accessibilityRole="radio"
@@ -570,32 +951,37 @@ export default function SetupProfileScreen() {
                   ))}
                 </View>
               </View>
-            )}
+            ) : null}
           </View>
         </ScrollView>
 
-        {/* Bottom Action Footer */}
         <View style={[styles.footer, styles.contentColumn]}>
+          {saveError ? (
+            <View style={styles.errorBanner} accessibilityLiveRegion="polite">
+              <AlertCircle size={15} color="#991B1B" />
+              <Text style={styles.errorBannerText}>{saveError}</Text>
+            </View>
+          ) : null}
+
           <Pressable
             onPress={handleNext}
             disabled={isSaving}
-            style={({ pressed, focused }: any) => [
+            style={({ pressed }) => [
               styles.primaryButton,
               isSaving && styles.primaryButtonDisabled,
-              Platform.OS === 'web' && focused && styles.webFocusRing,
               pressed && !isSaving && styles.primaryButtonPressed,
             ]}
             accessibilityRole="button"
             accessibilityState={{ busy: isSaving, disabled: isSaving }}
             accessibilityLabel={
-              currentStep === 3 ? 'Finish and launch career gateway' : 'Continue to next step'
+              currentStep === 3 ? 'Save preferences and open workspace' : 'Continue to next step'
             }>
             {isSaving ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <>
                 <Text style={styles.primaryButtonText}>
-                  {currentStep === 3 ? 'Launch my career gateway' : 'Next step'}
+                  {currentStep === 3 ? 'Save & open workspace' : 'Next step'}
                 </Text>
                 <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.4} />
               </>
@@ -616,8 +1002,8 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     backgroundColor: Colors.light.card,
-    paddingHorizontal: 24,
-    paddingTop: 16,
+    paddingHorizontal: 20,
+    paddingTop: 14,
     paddingBottom: 12,
     justifyContent: 'space-between',
   },
@@ -632,7 +1018,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
 
-  /* Header */
   header: {
     paddingBottom: 10,
   },
@@ -702,14 +1087,13 @@ const styles = StyleSheet.create({
     color: Colors.light.textMuted,
   },
 
-  /* Scrollable Form Content */
   scrollArea: {
     flex: 1,
     minHeight: 0,
   },
   scrollContent: {
     paddingTop: 8,
-    paddingBottom: 20,
+    paddingBottom: 24,
   },
   stepSection: {
     paddingVertical: 8,
@@ -732,7 +1116,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     color: '#5A5D54',
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
     marginBottom: 10,
   },
   groupHeaderRow: {
@@ -747,21 +1131,104 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
     color: '#5A5D54',
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
   },
   selectionCounter: {
     fontSize: 12,
     fontWeight: '700',
     color: '#5A5D54',
   },
-  skillLimitHint: {
-    fontSize: 12,
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  textInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    backgroundColor: '#F9FAF7',
+    borderWidth: 1.5,
+    borderColor: Colors.light.borderStrong,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: '#121212',
+  },
+  addButton: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    flexShrink: 0,
+    ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
+  },
+  addButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  inlineHint: {
+    fontSize: 12.5,
     fontWeight: '600',
     color: '#991B1B',
+    marginBottom: 12,
+  },
+  customChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 10,
   },
+  customChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 44,
+    paddingLeft: 14,
+    paddingRight: 2,
+    borderRadius: Radius.full,
+    backgroundColor: '#121212',
+  },
+  customChipText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  customChipMulti: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 44,
+    paddingLeft: 14,
+    paddingRight: 2,
+    borderRadius: Radius.full,
+    backgroundColor: '#EFFCD3',
+    borderWidth: 1,
+    borderColor: '#4D7C0F',
+  },
+  customChipMultiText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  customChipClose: {
+    width: 40,
+    height: 40,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({ web: { cursor: 'pointer' } as any, default: {} }),
+  },
 
-  /* Chips */
   chipGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -820,7 +1287,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.borderStrong,
   },
   chipText: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   chipTextSelected: {
@@ -833,7 +1300,6 @@ const styles = StyleSheet.create({
     color: '#121212',
   },
 
-  /* Mode Cards */
   cardOptionGroup: {
     gap: 10,
   },
@@ -902,13 +1368,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  /* Footer */
   footer: {
-    paddingTop: 14,
+    paddingTop: 12,
     paddingBottom: 6,
+    gap: 10,
     borderTopWidth: 1,
     borderTopColor: Colors.light.border,
     backgroundColor: Colors.light.card,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEE2E2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#991B1B',
   },
   primaryButtonDisabled: {
     opacity: 0.65,
@@ -931,18 +1414,9 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   primaryButtonText: {
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '800',
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
-  webFocusRing: Platform.select({
-    web: {
-      outlineWidth: 2,
-      outlineColor: '#121212',
-      outlineStyle: 'solid',
-      outlineOffset: 2,
-    } as any,
-    default: {},
-  }),
 });

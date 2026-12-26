@@ -77,7 +77,7 @@ export function IdentityTab({
             style={styles.input}
             value={headline}
             onChangeText={setHeadline}
-            placeholder="e.g. Senior Mobile Systems Architect"
+            placeholder="e.g. Product Designer | UX Research & Design Systems"
             placeholderTextColor="#5A5D54"
           />
         </View>
@@ -235,7 +235,7 @@ export function SkillsTab({
                 style={[styles.input, styles.rowFlexInput]}
                 value={newHardSkill}
                 onChangeText={setNewHardSkill}
-                placeholder="e.g. Swift, Docker, GraphQL, Redis"
+                placeholder="e.g. SQL, Figma, Financial Modeling, Project Management"
                 placeholderTextColor="#5A5D54"
                 onSubmitEditing={onAddHardSkill}
               />
@@ -249,7 +249,11 @@ export function SkillsTab({
             {hardSkills.map((s, idx) => (
               <View key={`${s}-${idx}`} style={styles.tagChip}>
                 <Text style={styles.tagText}>{s}</Text>
-                <Pressable onPress={() => onRemoveHardSkill(s)} accessibilityLabel={`Remove ${s}`}>
+                <Pressable
+                  onPress={() => onRemoveHardSkill(s)}
+                  hitSlop={8}
+                  style={{ minWidth: 28, minHeight: 28, alignItems: 'center', justifyContent: 'center' }}
+                  accessibilityLabel={`Remove ${s}`}>
                   <X size={12} color="#2F4F00" />
                 </Pressable>
               </View>
@@ -279,7 +283,11 @@ export function SkillsTab({
             {softSkills.map((s, idx) => (
               <View key={`${s}-${idx}`} style={[styles.tagChip, styles.softTagChip]}>
                 <Text style={[styles.tagText, styles.softTagText]}>{s}</Text>
-                <Pressable onPress={() => onRemoveSoftSkill(s)} accessibilityLabel={`Remove ${s}`}>
+                <Pressable
+                  onPress={() => onRemoveSoftSkill(s)}
+                  hitSlop={8}
+                  style={{ minWidth: 28, minHeight: 28, alignItems: 'center', justifyContent: 'center' }}
+                  accessibilityLabel={`Remove ${s}`}>
                   <X size={12} color="#5A5D54" />
                 </Pressable>
               </View>

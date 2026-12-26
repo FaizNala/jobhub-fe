@@ -1,13 +1,15 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { Award, ChevronLeft, GraduationCap, Pencil, Plus, Trash2, Users2, X } from 'lucide-react-native';
+import { Award, GraduationCap, Pencil, Plus, Trash2, Users2, X } from 'lucide-react-native';
 import { Body, Heading, Label, Text, TextInput } from '@/components/atoms/typography';
+import { useResponsive } from '@/hooks/use-responsive';
 import type { CertificationItem, Education, OrganizationItem } from '../cv.types';
 import { cvBuilderStyles as styles } from './cv-builder-modal.styles';
 
 interface EducationTabProps {
   isEditing: boolean;
   editingId?: string;
+  isTailored?: boolean;
   education: Education[];
   eduDegree: string;
   setEduDegree: (value: string) => void;
@@ -22,7 +24,6 @@ interface EducationTabProps {
   eduBullets: string[];
   newEduBulletText: string;
   setNewEduBulletText: (value: string) => void;
-  onCancelEditor: () => void;
   onStartAdd: () => void;
   onStartEdit: (item: Education) => void;
   onRemove: (id: string) => void;
@@ -33,6 +34,7 @@ interface EducationTabProps {
 export function EducationTab({
   isEditing,
   editingId,
+  isTailored = false,
   education,
   eduDegree,
   setEduDegree,
@@ -47,13 +49,13 @@ export function EducationTab({
   eduBullets,
   newEduBulletText,
   setNewEduBulletText,
-  onCancelEditor,
   onStartAdd,
   onStartEdit,
   onRemove,
   onAddBullet,
   onRemoveBullet,
 }: EducationTabProps) {
+  const { isMobile } = useResponsive();
   return (
     <View style={styles.tabContent}>
       {isEditing ? (
@@ -62,14 +64,6 @@ export function EducationTab({
             <Heading style={styles.editorTitle}>
               {editingId ? 'Edit Education' : 'Add Education'}
             </Heading>
-            <Pressable
-              onPress={onCancelEditor}
-              style={styles.cancelEditorBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Back to list">
-              <ChevronLeft size={14} color="#121212" />
-              <Text style={styles.cancelEditorBtnText}>List</Text>
-            </Pressable>
           </View>
 
           <View style={styles.inputGroup}>
@@ -105,8 +99,8 @@ export function EducationTab({
             />
           </View>
 
-          <View style={styles.rowInputs}>
-            <View style={[styles.inputGroup, styles.flexInput]}>
+          <View style={isMobile ? styles.stackInputs : styles.rowInputs}>
+            <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
               <Label style={styles.inputLabel} numberOfLines={1}>
                 GRADUATION YEAR
               </Label>
@@ -118,7 +112,7 @@ export function EducationTab({
                 placeholderTextColor="#5A5D54"
               />
             </View>
-            <View style={[styles.inputGroup, styles.flexInput]}>
+            <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
               <Label style={styles.inputLabel} numberOfLines={1}>
                 GPA / HONORS
               </Label>
@@ -179,14 +173,16 @@ export function EducationTab({
                 {education.length} academic degrees documented
               </Body>
             </View>
-            <Pressable
-              onPress={onStartAdd}
-              style={styles.addTagBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Add Formal Education">
-              <Plus size={14} color="#121212" />
-              <Text style={styles.addTagBtnText}>Add</Text>
-            </Pressable>
+            {!isTailored ? (
+              <Pressable
+                onPress={onStartAdd}
+                style={styles.addTagBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Add Education">
+                <Plus size={14} color="#121212" />
+                <Text style={styles.addTagBtnText}>Add</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {education.length === 0 ? (
@@ -194,12 +190,16 @@ export function EducationTab({
               <GraduationCap size={28} color="#5A5D54" />
               <Heading style={styles.emptyStateTitle}>No education listed yet</Heading>
               <Body style={styles.emptyStateText}>
-                Add your university degrees, coursework, or academic credentials.
+                {isTailored
+                  ? 'Add new entries to your Role CV first, then refresh this tailored copy.'
+                  : 'Add your university degrees, coursework, or academic credentials.'}
               </Body>
-              <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
-                <Plus size={14} color="#FFFFFF" />
-                <Text style={styles.emptyStateBtnText}>Add First Degree</Text>
-              </Pressable>
+              {!isTailored ? (
+                <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
+                  <Plus size={14} color="#FFFFFF" />
+                  <Text style={styles.emptyStateBtnText}>Add First Degree</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             education.map((ed, idx) => (
@@ -261,6 +261,7 @@ export function EducationTab({
 interface OrganizationsTabProps {
   isEditing: boolean;
   editingId?: string;
+  isTailored?: boolean;
   organizations: OrganizationItem[];
   orgName: string;
   setOrgName: (value: string) => void;
@@ -273,7 +274,6 @@ interface OrganizationsTabProps {
   orgBullets: string[];
   newOrgBulletText: string;
   setNewOrgBulletText: (value: string) => void;
-  onCancelEditor: () => void;
   onStartAdd: () => void;
   onStartEdit: (item: OrganizationItem) => void;
   onRemove: (id: string) => void;
@@ -284,6 +284,7 @@ interface OrganizationsTabProps {
 export function OrganizationsTab({
   isEditing,
   editingId,
+  isTailored = false,
   organizations,
   orgName,
   setOrgName,
@@ -296,7 +297,6 @@ export function OrganizationsTab({
   orgBullets,
   newOrgBulletText,
   setNewOrgBulletText,
-  onCancelEditor,
   onStartAdd,
   onStartEdit,
   onRemove,
@@ -311,14 +311,6 @@ export function OrganizationsTab({
             <Heading style={styles.editorTitle}>
               {editingId ? 'Edit Leadership & Org' : 'Add Leadership & Org'}
             </Heading>
-            <Pressable
-              onPress={onCancelEditor}
-              style={styles.cancelEditorBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Back to list">
-              <ChevronLeft size={14} color="#121212" />
-              <Text style={styles.cancelEditorBtnText}>List</Text>
-            </Pressable>
           </View>
 
           <View style={styles.inputGroup}>
@@ -327,7 +319,7 @@ export function OrganizationsTab({
               style={styles.input}
               value={orgName}
               onChangeText={setOrgName}
-              placeholder="e.g. React Native Indonesia Community"
+              placeholder="e.g. Jakarta Product Community"
               placeholderTextColor="#5A5D54"
             />
           </View>
@@ -338,7 +330,7 @@ export function OrganizationsTab({
               style={styles.input}
               value={orgRole}
               onChangeText={setOrgRole}
-              placeholder="e.g. Chapter Lead & Conference Speaker"
+              placeholder="e.g. Chapter Lead & Event Organizer"
               placeholderTextColor="#5A5D54"
             />
           </View>
@@ -381,7 +373,7 @@ export function OrganizationsTab({
                 style={[styles.input, { minHeight: 60 }]}
                 value={newOrgBulletText}
                 onChangeText={setNewOrgBulletText}
-                placeholder="e.g. Hosted 6 technical panel sessions on React Native Architecture with 400+ mobile devs..."
+                placeholder="e.g. Organized 6 community workshops with 300+ attendees on career and craft topics..."
                 placeholderTextColor="#5A5D54"
                 multiline
               />
@@ -412,14 +404,16 @@ export function OrganizationsTab({
                 {organizations.length} activities documented
               </Body>
             </View>
-            <Pressable
-              onPress={onStartAdd}
-              style={styles.addTagBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Add Leadership & Community">
-              <Plus size={14} color="#121212" />
-              <Text style={styles.addTagBtnText}>Add</Text>
-            </Pressable>
+            {!isTailored ? (
+              <Pressable
+                onPress={onStartAdd}
+                style={styles.addTagBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Add Leadership & Community">
+                <Plus size={14} color="#121212" />
+                <Text style={styles.addTagBtnText}>Add</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {organizations.length === 0 ? (
@@ -427,12 +421,16 @@ export function OrganizationsTab({
               <Users2 size={28} color="#5A5D54" />
               <Heading style={styles.emptyStateTitle}>No community leadership added</Heading>
               <Body style={styles.emptyStateText}>
-                Document open source leadership, meetup coordination, or tech advisory roles.
+                {isTailored
+                  ? 'Add new entries to your Role CV first, then refresh this tailored copy.'
+                  : 'Document community leadership, volunteering, or advisory roles.'}
               </Body>
-              <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
-                <Plus size={14} color="#FFFFFF" />
-                <Text style={styles.emptyStateBtnText}>Add Leadership Role</Text>
-              </Pressable>
+              {!isTailored ? (
+                <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
+                  <Plus size={14} color="#FFFFFF" />
+                  <Text style={styles.emptyStateBtnText}>Add Leadership Role</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             organizations.map((o, idx) => (
@@ -488,6 +486,7 @@ export function OrganizationsTab({
 interface CertificationsTabProps {
   isEditing: boolean;
   editingId?: string;
+  isTailored?: boolean;
   certifications: CertificationItem[];
   certName: string;
   setCertName: (value: string) => void;
@@ -497,7 +496,6 @@ interface CertificationsTabProps {
   setCertDate: (value: string) => void;
   certUrl: string;
   setCertUrl: (value: string) => void;
-  onCancelEditor: () => void;
   onStartAdd: () => void;
   onStartEdit: (item: CertificationItem) => void;
   onRemove: (id: string) => void;
@@ -506,6 +504,7 @@ interface CertificationsTabProps {
 export function CertificationsTab({
   isEditing,
   editingId,
+  isTailored = false,
   certifications,
   certName,
   setCertName,
@@ -515,11 +514,11 @@ export function CertificationsTab({
   setCertDate,
   certUrl,
   setCertUrl,
-  onCancelEditor,
   onStartAdd,
   onStartEdit,
   onRemove,
 }: CertificationsTabProps) {
+  const { isMobile } = useResponsive();
   return (
     <View style={styles.tabContent}>
       {isEditing ? (
@@ -528,14 +527,6 @@ export function CertificationsTab({
             <Heading style={styles.editorTitle}>
               {editingId ? 'Edit Certification' : 'Add Certification'}
             </Heading>
-            <Pressable
-              onPress={onCancelEditor}
-              style={styles.cancelEditorBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Back to list">
-              <ChevronLeft size={14} color="#121212" />
-              <Text style={styles.cancelEditorBtnText}>List</Text>
-            </Pressable>
           </View>
 
           <View style={styles.inputGroup}>
@@ -560,8 +551,8 @@ export function CertificationsTab({
             />
           </View>
 
-          <View style={styles.rowInputs}>
-            <View style={[styles.inputGroup, styles.flexInput]}>
+          <View style={isMobile ? styles.stackInputs : styles.rowInputs}>
+            <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
               <Label style={styles.inputLabel} numberOfLines={1}>
                 ISSUE YEAR / DATE
               </Label>
@@ -573,7 +564,7 @@ export function CertificationsTab({
                 placeholderTextColor="#5A5D54"
               />
             </View>
-            <View style={[styles.inputGroup, styles.flexInput]}>
+            <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
               <Label style={styles.inputLabel} numberOfLines={1}>
                 CREDENTIAL URL
               </Label>
@@ -597,14 +588,16 @@ export function CertificationsTab({
                 {certifications.length} verified credentials
               </Body>
             </View>
-            <Pressable
-              onPress={onStartAdd}
-              style={styles.addTagBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Add Certification">
-              <Plus size={14} color="#121212" />
-              <Text style={styles.addTagBtnText}>Add</Text>
-            </Pressable>
+            {!isTailored ? (
+              <Pressable
+                onPress={onStartAdd}
+                style={styles.addTagBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Add Certification">
+                <Plus size={14} color="#121212" />
+                <Text style={styles.addTagBtnText}>Add</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {certifications.length === 0 ? (
@@ -612,12 +605,16 @@ export function CertificationsTab({
               <Award size={28} color="#5A5D54" />
               <Heading style={styles.emptyStateTitle}>No certifications added yet</Heading>
               <Body style={styles.emptyStateText}>
-                Add verified industry certifications, cloud licenses, or specialized credentials.
+                {isTailored
+                  ? 'Add new entries to your Role CV first, then refresh this tailored copy.'
+                  : 'Add verified industry certifications, licenses, or specialized credentials.'}
               </Body>
-              <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
-                <Plus size={14} color="#FFFFFF" />
-                <Text style={styles.emptyStateBtnText}>Add First Certificate</Text>
-              </Pressable>
+              {!isTailored ? (
+                <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
+                  <Plus size={14} color="#FFFFFF" />
+                  <Text style={styles.emptyStateBtnText}>Add First Certificate</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             certifications.map((c, idx) => (

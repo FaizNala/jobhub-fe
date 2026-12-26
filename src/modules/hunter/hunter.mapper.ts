@@ -739,3 +739,50 @@ export function formatHunterErrorMessage(err: unknown, fallback: string): string
   }
   return raw;
 }
+
+export function resolveRefreshedActiveSessionId(params: {
+  sessions: HunterSession[];
+  preferredId?: string;
+  activeSessionId: string;
+  hasDraftSession: boolean;
+}): string | null {
+  const { sessions, preferredId, activeSessionId, hasDraftSession } = params;
+  const currentTarget = preferredId || activeSessionId;
+  if (!currentTarget || hasDraftSession) {
+    return null;
+  }
+  if (sessions.length > 0 && !sessions.some((s) => s.id === currentTarget)) {
+    return sessions[0].id;
+  }
+  return null;
+}
+
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/**
+ * Formats a concise, deterministic timestamp so duplicate-titled sessions
+ * in the Hunter history list are easy to tell apart at a glance.
+ */
+export function formatHunterSessionTime(
+  timestampMs: number,
+  nowMs = Date.now(),
+): string {
+  if (!timestampMs || timestampMs <= 0) return '';
+  const date = new Date(timestampMs);
+  const now = new Date(nowMs);
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const yesterdayMs = startOfToday.getTime() - 86_400_000;
+
+  if (timestampMs >= yesterdayMs) {
+    const hh = String(date.getHours()).padStart(2, '0');
+    const mm = String(date.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
+  const base = `${SHORT_MONTHS[date.getMonth()]} ${date.getDate()}`;
+  return date.getFullYear() === now.getFullYear() ? base : `${base}, ${date.getFullYear()}`;
+}

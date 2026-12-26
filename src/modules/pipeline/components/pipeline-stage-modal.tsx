@@ -427,6 +427,7 @@ function PipelineStageModalBody({
             kind: 'dual',
             pipelineItemId: currentItem.id,
             vacancyId: currentItem.job.id,
+            roleLabel: contextLabel,
             label: contextLabel,
             cvDocumentId: activeCvForHunter.id,
             cvLabel:
@@ -436,6 +437,7 @@ function PipelineStageModalBody({
             kind: 'pipeline',
             pipelineItemId: currentItem.id,
             vacancyId: currentItem.job.id,
+            roleLabel: contextLabel,
             label: contextLabel,
           },
     });

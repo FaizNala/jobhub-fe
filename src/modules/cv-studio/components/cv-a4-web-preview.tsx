@@ -67,7 +67,7 @@ function buildPaginatedPreviewSrcDoc(
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         font-size: 7.5pt;
         font-weight: 600;
-        color: #848A7C;
+        color: #5A5D54;
         letter-spacing: 0.2px;
         line-height: 1;
       }

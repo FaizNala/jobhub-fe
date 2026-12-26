@@ -165,4 +165,22 @@ describe('vacancies.mapper', () => {
     });
     expect(numericSalaryJob.salary).toBe('Rp 10jt + Bonus');
   });
+
+  it('compacts verbose IDR monthly salary ranges cleanly', () => {
+    const verboseJob = mapApiVacancyToJob({
+      id: 205,
+      title: 'Fullstack DX Application Engineer',
+      company: 'RGF HR Agent Recruitment',
+      salary: 'Rp 13.333.333 \u2013 Rp 20.000.000 per month',
+    });
+    expect(verboseJob.salary).toBe('Rp 13.3jt - 20jt/mo');
+
+    const compactJob = mapApiVacancyToJob({
+      id: 206,
+      title: 'Software Engineer',
+      company: 'Acme',
+      salary: 'Rp 8jt - 12jt/mo',
+    });
+    expect(compactJob.salary).toBe('Rp 8jt - 12jt/mo');
+  });
 });

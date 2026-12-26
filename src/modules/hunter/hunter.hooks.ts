@@ -9,6 +9,7 @@ import {
   extractPipelineUpdatesFromSteps,
   formatHunterErrorMessage,
   getLatestSuggestedPrompts,
+  resolveRefreshedActiveSessionId,
 } from './hunter.mapper';
 import { hunterService } from './hunter.service';
 import {
@@ -23,8 +24,16 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
   const deferInitialLoadRef = useRef(Boolean(options?.deferInitialLoad));
   const [sessions, setSessions] = useState<HunterSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string>('');
+  const [draftSession, setDraftSession] = useState<{
+    title: string;
+    focusContext: HunterFocusContext | null;
+  } | null>(() =>
+    options?.deferInitialLoad ? null : { title: 'New chat', focusContext: null },
+  );
   const [messages, setMessages] = useState<HunterMessage[]>([]);
-  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(
+    Boolean(options?.deferInitialLoad),
+  );
   const [isLoadingMessages, setIsLoadingMessages] = useState<boolean>(false);
   const [isHunting, setIsHunting] = useState<boolean>(false);
   const [isInsufficientCredits, setIsInsufficientCredits] = useState<boolean>(false);
@@ -38,6 +47,11 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     activeSessionIdRef.current = activeSessionId;
   }, [activeSessionId]);
 
+  const draftSessionRef = useRef(draftSession);
+  useEffect(() => {
+    draftSessionRef.current = draftSession;
+  }, [draftSession]);
+
   const latestMessageReqRef = useRef(0);
   const abortControllerRef = useRef<AbortController | null>(null);
   const pendingKeyRef = useRef<{ sessionId: string; prompt: string; key: string } | null>(null);
@@ -46,9 +60,13 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     try {
       const res = await hunterService.getSessions();
       setSessions(res.data);
-      const currentTarget = preferredId || activeSessionIdRef.current;
-      if (res.data.length > 0 && !res.data.some((s) => s.id === currentTarget)) {
-        const fallbackId = res.data[0].id;
+      const fallbackId = resolveRefreshedActiveSessionId({
+        sessions: res.data,
+        preferredId,
+        activeSessionId: activeSessionIdRef.current,
+        hasDraftSession: Boolean(draftSessionRef.current),
+      });
+      if (fallbackId) {
         activeSessionIdRef.current = fallbackId;
         setActiveSessionId(fallbackId);
       }
@@ -79,10 +97,34 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     }
   }, []);
 
+  const startDraftSession = useCallback((dto?: CreateSessionDto) => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    latestMessageReqRef.current += 1;
+    activeSessionIdRef.current = '';
+    setActiveSessionId('');
+    const nextDraft = {
+      title: dto?.title?.trim() || 'New chat',
+      focusContext: dto?.focusContext ?? null,
+    };
+    draftSessionRef.current = nextDraft;
+    setDraftSession(nextDraft);
+    setMessages([]);
+    setIsLoadingMessages(false);
+    setError(null);
+    setIsInsufficientCredits(false);
+    setLastFailedPrompt(null);
+    setLastFailedAttachment(null);
+    setLastFailedFocus(null);
+    pendingKeyRef.current = null;
+  }, []);
+
   const switchSession = useCallback(
     async (sessionId: string) => {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      draftSessionRef.current = null;
+      setDraftSession(null);
       activeSessionIdRef.current = sessionId;
       setActiveSessionId(sessionId);
       setError(null);
@@ -91,6 +133,8 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
       setLastFailedAttachment(null);
       setLastFailedFocus(null);
       pendingKeyRef.current = null;
+      // Clear previous conversation immediately so stale messages never flash under the new session title.
+      setMessages([]);
       await loadSessionMessages(sessionId);
     },
     [loadSessionMessages]
@@ -100,12 +144,15 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     async (titleOrDto?: string | CreateSessionDto): Promise<HunterSession | null> => {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      draftSessionRef.current = null;
+      setDraftSession(null);
       setError(null);
       setIsInsufficientCredits(false);
       setLastFailedPrompt(null);
       setLastFailedAttachment(null);
       setLastFailedFocus(null);
       pendingKeyRef.current = null;
+      latestMessageReqRef.current += 1;
       // Clear previous conversation right away so old chat never flashes during launch.
       setMessages([]);
       setIsLoadingMessages(true);
@@ -133,7 +180,15 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
   const updateActiveSessionFocus = useCallback(
     async (focus: HunterFocusContext | null): Promise<HunterSession | null> => {
       const targetId = activeSessionIdRef.current;
-      if (!targetId) return null;
+      if (!targetId) {
+        const nextDraft = {
+          title: draftSessionRef.current?.title || focus?.label || 'New chat',
+          focusContext: focus,
+        };
+        draftSessionRef.current = nextDraft;
+        setDraftSession(nextDraft);
+        return null;
+      }
       setSessions((prev) =>
         prev.map((s) => (s.id === targetId ? { ...s, focusContext: focus } : s))
       );
@@ -159,7 +214,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         await hunterService.deleteSession(sessionId);
         const updated = await refreshSessions();
         if (updated.length === 0) {
-          await createNewSession('New Hunt');
+          startDraftSession();
           return;
         }
         if (wasActive) {
@@ -169,7 +224,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         setError(formatHunterErrorMessage(err, 'Unable to delete conversation.'));
       }
     },
-    [createNewSession, refreshSessions, switchSession]
+    [refreshSessions, startDraftSession, switchSession]
   );
 
   const sendMessage = useCallback(
@@ -189,14 +244,28 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
       setLastFailedAttachment(null);
       setLastFailedFocus(null);
 
+      const effectiveFocus = focusContext ?? draftSessionRef.current?.focusContext ?? null;
       let targetSessionId = activeSessionIdRef.current;
       if (!targetSessionId) {
+        const draftTitle = draftSessionRef.current?.title || 'New Hunt';
         try {
-          const created = await hunterService.createSession({ title: 'New Hunt' });
-          targetSessionId = created.data.id;
+          const created = await hunterService.createSession({
+            title: draftTitle,
+            focusContext: effectiveFocus,
+          });
+          const createdSession: HunterSession =
+            effectiveFocus && !created.data.focusContext
+              ? { ...created.data, focusContext: effectiveFocus }
+              : created.data;
+          targetSessionId = createdSession.id;
+          draftSessionRef.current = null;
+          setDraftSession(null);
           activeSessionIdRef.current = targetSessionId;
           setActiveSessionId(targetSessionId);
-          setSessions((prev) => [created.data, ...prev]);
+          setSessions((prev) => [
+            createdSession,
+            ...prev.filter((s) => s.id !== createdSession.id),
+          ]);
         } catch (err) {
           setIsHunting(false);
           setError(formatHunterErrorMessage(err, 'Unable to start a conversation right now.'));
@@ -205,9 +274,9 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
       }
 
       const focusKey = [
-        focusContext?.cvDocumentId || '',
-        focusContext?.pipelineItemId || focusContext?.vacancyId || '',
-        focusContext?.auditId || '',
+        effectiveFocus?.cvDocumentId || '',
+        effectiveFocus?.pipelineItemId || effectiveFocus?.vacancyId || '',
+        effectiveFocus?.auditId || '',
       ]
         .filter(Boolean)
         .join(':');
@@ -232,7 +301,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         content: trimmed,
         timestamp: now,
         ...(attachment?.name ? { attachmentName: attachment.name } : {}),
-        ...(focusContext ? { focusContext } : {}),
+        ...(effectiveFocus ? { focusContext: effectiveFocus } : {}),
       };
       const streamingId = `agent-stream-${now}`;
       const streamingPlaceholder: HunterMessage = {
@@ -272,10 +341,10 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
             prompt: trimmed,
             sessionId: targetSessionId,
             idempotencyKey: pendingKeyRef.current.key,
-            pipelineItemId: focusContext?.pipelineItemId,
-            vacancyId: focusContext?.vacancyId,
-            cvDocumentId: focusContext?.cvDocumentId,
-            auditId: focusContext?.auditId,
+            pipelineItemId: effectiveFocus?.pipelineItemId,
+            vacancyId: effectiveFocus?.vacancyId,
+            cvDocumentId: effectiveFocus?.cvDocumentId,
+            auditId: effectiveFocus?.auditId,
             file: attachment,
           },
           {
@@ -382,7 +451,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         }
         setLastFailedPrompt(trimmed);
         setLastFailedAttachment(attachment ?? null);
-        setLastFailedFocus(focusContext ?? null);
+        setLastFailedFocus(effectiveFocus);
         setIsInsufficientCredits(err instanceof ApiRequestError && err.status === 402);
         setError(formatHunterErrorMessage(err, "Couldn't finish hunting right now. No credits were used."));
         return false;
@@ -451,25 +520,20 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     const init = async () => {
       setIsInitialLoading(true);
       try {
-        if (deferInitialLoadRef.current) return;
-        let sessionList = await refreshSessions();
+        const sessionList = await refreshSessions();
         if (!mounted) return;
+        if (
+          deferInitialLoadRef.current ||
+          draftSessionRef.current ||
+          activeSessionIdRef.current
+        ) {
+          return;
+        }
         if (sessionList.length === 0) {
-          try {
-            const created = await hunterService.createSession({ title: 'New Hunt' });
-            if (!mounted) return;
-            sessionList = [created.data];
-            setSessions(sessionList);
-          } catch {
-            // Keep clean empty state if initial session creation is offline
-          }
+          startDraftSession();
+          return;
         }
-        const initialId = sessionList[0]?.id;
-        if (initialId) {
-          activeSessionIdRef.current = initialId;
-          setActiveSessionId(initialId);
-          await loadSessionMessages(initialId);
-        }
+        startDraftSession();
       } finally {
         if (mounted) {
           setIsInitialLoading(false);
@@ -480,11 +544,24 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     return () => {
       mounted = false;
     };
-  }, [loadSessionMessages, refreshSessions]);
+  }, [loadSessionMessages, refreshSessions, startDraftSession]);
 
-  const activeSession = useMemo(() => {
-    return sessions.find((s) => s.id === activeSessionId) || null;
-  }, [sessions, activeSessionId]);
+  const activeSession = useMemo<HunterSession | null>(() => {
+    if (activeSessionId) {
+      return sessions.find((s) => s.id === activeSessionId) || null;
+    }
+    if (draftSession) {
+      return {
+        id: '',
+        title: draftSession.title,
+        createdAt: 0,
+        updatedAt: 0,
+        jobsFoundCount: 0,
+        focusContext: draftSession.focusContext,
+      };
+    }
+    return null;
+  }, [sessions, activeSessionId, draftSession]);
 
   const latestSuggestedPrompts = useMemo(() => {
     return getLatestSuggestedPrompts(messages, isHunting);
@@ -494,6 +571,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     sessions,
     activeSessionId,
     activeSession,
+    isDraftSession: Boolean(!activeSessionId && draftSession),
     messages,
     isInitialLoading,
     isLoadingMessages,
@@ -508,6 +586,7 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
     clearError,
     clearChat,
     switchSession,
+    startDraftSession,
     createNewSession,
     updateActiveSessionFocus,
     deleteSession,

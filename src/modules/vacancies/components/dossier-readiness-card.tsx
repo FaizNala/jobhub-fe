@@ -2,21 +2,47 @@ import React from 'react';
 import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowRight, FileCheck } from 'lucide-react-native';
+import { FileCheck } from 'lucide-react-native';
 import { Colors, ControlPresets, Radius, SurfacePresets } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
-import { DisplayText, Text } from '@/components/atoms/typography';
+import { DisplayText, Label, Text } from '@/components/atoms/typography';
 
 interface DossierReadinessCardProps {
   candidateName?: string;
+  primaryCvTitle?: string;
+  baseCvCount?: number;
+  tailoredCvCount?: number;
+  latestAuditScore?: number;
+  latestAuditTier?: 'standard' | 'deep';
   completedSections?: number;
   totalSections?: number;
   summaryText?: string;
   containerStyle?: StyleProp<ViewStyle>;
 }
 
+function buildLibrarySummary(
+  baseCvCount: number,
+  tailoredCvCount: number,
+  fallback?: string,
+): string {
+  if (baseCvCount > 0 || tailoredCvCount > 0) {
+    if (tailoredCvCount === 0) {
+      return `${baseCvCount} Role ${baseCvCount === 1 ? 'CV' : 'CVs'} ready for tailoring`;
+    }
+    const basePart = `${baseCvCount} Role ${baseCvCount === 1 ? 'CV' : 'CVs'}`;
+    const tailoredPart = `${tailoredCvCount} Tailored ${tailoredCvCount === 1 ? 'CV' : 'CVs'}`;
+    return baseCvCount > 0 ? `${basePart} · ${tailoredPart}` : tailoredPart;
+  }
+  return fallback || 'Build your Role CV and tailor copies for specific roles.';
+}
+
 export function DossierReadinessCard({
   candidateName,
+  primaryCvTitle,
+  baseCvCount = 0,
+  tailoredCvCount = 0,
+  latestAuditScore,
+  latestAuditTier,
   completedSections,
   totalSections,
   summaryText,
@@ -25,21 +51,21 @@ export function DossierReadinessCard({
   const { isTabletUp } = useResponsive();
   const handleOpenCv = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    router.push('/cv?view=preview' as any);
+    router.push('/cv');
   };
 
-  const headline =
-    candidateName &&
-    typeof completedSections === 'number' &&
-    typeof totalSections === 'number'
-      ? `${candidateName} · ${completedSections}/${totalSections} Sections Ready`
-      : candidateName
-        ? `${candidateName} · Career Dossier`
-        : 'Master Career Dossier';
+  const hasAuditScore = typeof latestAuditScore === 'number';
+  const hasChecks =
+    typeof completedSections === 'number' && typeof totalSections === 'number';
 
-  const subtitle =
-    summaryText ||
-    'Master resume formatted for ATS readability across target roles. Open CV Studio to review or export.';
+  const statusPillLabel = hasAuditScore
+    ? `${latestAuditTier === 'deep' ? 'Deep Audit' : 'CV Audit'} ${Math.round(latestAuditScore)}/100`
+    : hasChecks
+      ? `${completedSections}/${totalSections} checks`
+      : null;
+
+  const headline = primaryCvTitle || candidateName || 'Primary Role CV';
+  const subtitle = buildLibrarySummary(baseCvCount, tailoredCvCount, summaryText);
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -49,14 +75,26 @@ export function DossierReadinessCard({
           isTabletUp && styles.cardFlatDesktop,
           containerStyle ? styles.cardStretch : null,
         ]}>
+        <View style={styles.headerRow}>
+          <Label style={styles.headerLabel}>CV Studio</Label>
+          {statusPillLabel ? (
+            <View style={hasAuditScore ? styles.auditPill : styles.checksPill}>
+              <Text style={hasAuditScore ? styles.auditPillText : styles.checksPillText}>
+                {statusPillLabel}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
         <View style={styles.topRow}>
           <View style={styles.iconCircle}>
-            <FileCheck size={19} color="#15803D" strokeWidth={2.2} />
+            <FileCheck size={19} color="#2F4F00" strokeWidth={2.2} />
           </View>
 
           <View style={styles.headerInfo}>
-            <Text style={styles.categoryLabel}>RESUME & DOSSIER</Text>
-            <DisplayText style={styles.title}>{headline}</DisplayText>
+            <DisplayText style={styles.title} numberOfLines={1}>
+              {headline}
+            </DisplayText>
             <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
         </View>
@@ -70,14 +108,10 @@ export function DossierReadinessCard({
               ? styles.actionBtnHover
               : null,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Open CV Studio and export PDF">
-          <Text style={styles.actionBtnText}>Open CV Studio & Export PDF</Text>
-          <ArrowRight size={14} color="#121212" strokeWidth={2.4} />
+          accessibilityLabel="Open CV Studio">
+          <Text style={styles.actionBtnText}>Open CV Studio</Text>
         </Pressable>
       </View>
     </View>
@@ -103,31 +137,61 @@ const styles = StyleSheet.create({
   cardStretch: {
     flex: 1,
   },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerLabel: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#121212',
+    letterSpacing: -0.1,
+  },
+  auditPill: {
+    backgroundColor: '#EFFCD3',
+    borderRadius: Radius.full,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  auditPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2F4F00',
+    fontVariant: ['tabular-nums'],
+  },
+  checksPill: {
+    backgroundColor: '#F4F6F0',
+    borderRadius: Radius.full,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  checksPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#5A5D54',
+    fontVariant: ['tabular-nums'],
+  },
   topRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 12,
   },
   iconCircle: {
     width: 40,
     height: 40,
     borderRadius: Radius.full,
-    backgroundColor: '#F4FDE8',
+    backgroundColor: '#EFFCD3',
     borderWidth: 1,
     borderColor: '#C5E88B',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
   },
   headerInfo: {
     flex: 1,
-    gap: 3,
-  },
-  categoryLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#5A5D54',
-    letterSpacing: 0.4,
+    minWidth: 0,
+    gap: 2,
   },
   title: {
     fontSize: 14,
@@ -145,9 +209,9 @@ const styles = StyleSheet.create({
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     marginTop: 2,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
@@ -155,7 +219,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     borderRadius: Radius.full,
     borderCurve: 'continuous',
-    gap: 10,
     paddingHorizontal: 16,
   },
   actionBtnHover: {
@@ -163,17 +226,11 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.borderStrong,
   },
   actionBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#121212',
   },
   pressedFade: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

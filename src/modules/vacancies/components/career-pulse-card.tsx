@@ -2,7 +2,7 @@ import React from 'react';
 import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowRight, Bot, Calendar } from 'lucide-react-native';
+import { Bot, Briefcase, Calendar, ChevronRight } from 'lucide-react-native';
 import { Colors, Radius, SurfacePresets } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
 import { DisplayText, Label, Text } from '@/components/atoms/typography';
@@ -13,7 +13,25 @@ interface CareerPulseCardProps {
   nextInterviewStage?: string;
   nextInterviewTime?: string;
   hunterDiscoveredCount?: number;
+  shortlistedCount?: number;
+  appliedCount?: number;
+  offerCount?: number;
+  totalTrackedCount?: number;
   containerStyle?: StyleProp<ViewStyle>;
+}
+
+function buildActivePipelineSummary(
+  shortlistedCount: number,
+  appliedCount: number,
+  offerCount: number,
+  totalTrackedCount: number,
+): string {
+  const parts: string[] = [];
+  if (offerCount > 0) parts.push(`${offerCount} ${offerCount === 1 ? 'offer' : 'offers'}`);
+  if (appliedCount > 0) parts.push(`${appliedCount} applied`);
+  if (shortlistedCount > 0) parts.push(`${shortlistedCount} shortlisted`);
+  if (parts.length > 0) return parts.join(' · ');
+  return `${totalTrackedCount} tracked ${totalTrackedCount === 1 ? 'role' : 'roles'}`;
 }
 
 export function CareerPulseCard({
@@ -22,34 +40,49 @@ export function CareerPulseCard({
   nextInterviewStage,
   nextInterviewTime,
   hunterDiscoveredCount = 0,
+  shortlistedCount = 0,
+  appliedCount = 0,
+  offerCount = 0,
+  totalTrackedCount = 0,
   containerStyle,
 }: CareerPulseCardProps) {
   const { isTabletUp } = useResponsive();
+  const showInterview = hasScheduledInterview && Boolean(nextInterviewCompany);
+  const hasTrackedRoles = totalTrackedCount > 0;
+
   const handleOpenTracker = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    router.push('/jobs?stage=interviewing' as any);
+    router.push((showInterview ? '/jobs?stage=interviewing' : '/jobs') as any);
   };
 
-  const handleOpenHunter = () => {
+  const handleOpenSecondary = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    router.push('/agent');
+    router.push((hunterDiscoveredCount > 0 ? '/jobs?stage=scouted' : '/agent') as any);
   };
 
-  const interviewHeadline = hasScheduledInterview && nextInterviewCompany
+  const primaryTypeLabel = showInterview ? 'Interview Loop' : 'Active Pipeline';
+  const primaryHeadline = showInterview
     ? `${nextInterviewStage || 'Active Interview'} · ${nextInterviewCompany}`
-    : 'No upcoming interviews yet';
+    : hasTrackedRoles
+      ? buildActivePipelineSummary(shortlistedCount, appliedCount, offerCount, totalTrackedCount)
+      : 'No tracked roles yet';
 
-  const interviewSub = hasScheduledInterview && nextInterviewTime
-    ? nextInterviewTime
-    : 'Track shortlisted and applied roles in Pipeline Tracker';
+  const primarySub = showInterview
+    ? nextInterviewTime || 'Interview loop active'
+    : hasTrackedRoles
+      ? 'Review saved roles, tailor CVs, or log updates'
+      : 'Save roles from Match Deck or Explore to start tracking';
 
-  const hunterHeadline = hunterDiscoveredCount > 0
-    ? `${hunterDiscoveredCount} ${hunterDiscoveredCount === 1 ? 'opportunity' : 'opportunities'} pending review`
-    : 'No scouted roles queued yet';
+  const secondaryTypeLabel = hunterDiscoveredCount > 0 ? 'Hunter Queue' : 'Hunter AI';
+  const secondaryHeadline =
+    hunterDiscoveredCount > 0
+      ? `${hunterDiscoveredCount} scouted ${hunterDiscoveredCount === 1 ? 'role' : 'roles'} to review`
+      : 'Prep interviews or refine applications';
 
-  const hunterSub = hunterDiscoveredCount > 0
-    ? 'Synced from your active Hunter queue'
-    : 'Open AI Hunter to discover new matching roles';
+  const secondarySub =
+    hunterDiscoveredCount > 0
+      ? 'Review scouted matches in Application Tracker'
+      : 'Scout roles, practice interviews, or review your CV';
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -60,11 +93,13 @@ export function CareerPulseCard({
           containerStyle ? styles.cardStretch : null,
         ]}>
         <View style={styles.headerRow}>
-          <Label style={styles.headerLabel}>Schedule & Pipeline</Label>
-          <Text style={styles.headerSub}>Live Activity</Text>
+          <Label style={styles.headerLabel}>Application Tracker</Label>
+          {totalTrackedCount > 0 ? (
+            <Text style={styles.headerSub}>{totalTrackedCount} tracked</Text>
+          ) : null}
         </View>
 
-        {/* Row 1: Next Actionable Interview */}
+        {/* Row 1: Interview Loop or Active Pipeline Summary */}
         <Pressable
           onPress={handleOpenTracker}
           style={state => [
@@ -73,58 +108,62 @@ export function CareerPulseCard({
               ? styles.actionRowHover
               : null,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="View interview schedule in Tracker">
-          <View style={styles.iconCircle}>
-            <Calendar size={18} color="#15803D" strokeWidth={2.2} />
+          accessibilityLabel={
+            showInterview ? 'View interview schedule in Tracker' : 'Open Application Tracker'
+          }>
+          <View style={[styles.iconCircle, showInterview && styles.interviewIconCircle]}>
+            {showInterview ? (
+              <Calendar size={18} color="#2F4F00" strokeWidth={2.2} />
+            ) : (
+              <Briefcase size={18} color="#121212" strokeWidth={2.2} />
+            )}
           </View>
 
           <View style={styles.infoCol}>
             <View style={styles.labelRow}>
-              <Text style={styles.rowTypeLabel}>Interview Loop</Text>
-              {hasScheduledInterview ? <View style={styles.activeDot} /> : null}
+              <Text style={styles.rowTypeLabel}>{primaryTypeLabel}</Text>
+              {showInterview ? <View style={styles.activeDot} /> : null}
             </View>
-            <DisplayText style={styles.mainTitle}>{interviewHeadline}</DisplayText>
-            <Text style={styles.subText}>{interviewSub}</Text>
+            <DisplayText style={styles.mainTitle}>{primaryHeadline}</DisplayText>
+            <Text style={styles.subText}>{primarySub}</Text>
           </View>
 
-          <ArrowRight size={15} color="#5A5D54" />
+          <ChevronRight size={16} color="#5A5D54" />
         </Pressable>
 
         <View style={styles.divider} />
 
-        {/* Row 2: Discovered Opportunities Feed */}
+        {/* Row 2: Scouted Queue or Hunter AI */}
         <Pressable
-          onPress={handleOpenHunter}
+          onPress={handleOpenSecondary}
           style={state => [
             styles.actionRow,
             process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
               ? styles.actionRowHover
               : null,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}
           accessibilityRole="button"
-          accessibilityLabel="Open AI Hunter radar">
-          <View style={[styles.iconCircle, styles.hunterIconCircle]}>
-            <Bot size={18} color="#0369A1" strokeWidth={2.2} />
+          accessibilityLabel={
+            hunterDiscoveredCount > 0
+              ? 'Review scouted roles in Application Tracker'
+              : 'Open Hunter AI'
+          }>
+          <View style={styles.iconCircle}>
+            <Bot size={18} color="#121212" strokeWidth={2.2} />
           </View>
 
           <View style={styles.infoCol}>
             <View style={styles.labelRow}>
-              <Text style={styles.rowTypeLabel}>Discovered Matches</Text>
+              <Text style={styles.rowTypeLabel}>{secondaryTypeLabel}</Text>
             </View>
-            <DisplayText style={styles.mainTitle}>{hunterHeadline}</DisplayText>
-            <Text style={styles.subText}>{hunterSub}</Text>
+            <DisplayText style={styles.mainTitle}>{secondaryHeadline}</DisplayText>
+            <Text style={styles.subText}>{secondarySub}</Text>
           </View>
 
-          <ArrowRight size={15} color="#5A5D54" />
+          <ChevronRight size={16} color="#5A5D54" />
         </Pressable>
       </View>
     </View>
@@ -153,6 +192,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   headerLabel: {
     fontSize: 12.5,
@@ -164,6 +204,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: '#5A5D54',
+    fontVariant: ['tabular-nums'],
   },
   actionRow: {
     minHeight: 56,
@@ -183,15 +224,16 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: Radius.full,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: '#F4F6F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hunterIconCircle: {
-    backgroundColor: '#E0F2FE',
+  interviewIconCircle: {
+    backgroundColor: '#EFFCD3',
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
     gap: 2,
   },
   labelRow: {
@@ -208,7 +250,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#15803D',
+    backgroundColor: '#2F4F00',
   },
   mainTitle: {
     fontSize: 13.5,
@@ -227,10 +269,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

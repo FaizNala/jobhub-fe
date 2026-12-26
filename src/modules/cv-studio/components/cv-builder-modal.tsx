@@ -12,8 +12,6 @@ import * as Haptics from 'expo-haptics';
 import {
   X,
   Check,
-  ArrowRight,
-  ChevronLeft,
 } from 'lucide-react-native';
 import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
 import { useResponsive } from '@/hooks/use-responsive';
@@ -56,61 +54,61 @@ export type TabKey =
   | 'organizations'
   | 'certifications';
 
-interface StepDefinition {
+interface SectionDefinition {
   id: TabKey;
-  stepNumber: number;
   label: string;
+  shortLabel: string;
   fullTitle: string;
   description: string;
 }
 
-const STEPS: StepDefinition[] = [
+const SECTIONS: SectionDefinition[] = [
   {
     id: 'identity',
-    stepNumber: 1,
-    label: 'Contact',
-    fullTitle: 'Contact & Pitch',
-    description: 'Personal identity, verified contacts, and executive summary.',
+    label: 'Contact & Summary',
+    shortLabel: 'Contact',
+    fullTitle: 'Contact & Summary',
+    description: 'Personal identity, contact links, and professional summary.',
   },
   {
     id: 'skills',
-    stepNumber: 2,
     label: 'Skills',
-    fullTitle: 'Core & Soft Skills',
-    description: 'Domain tools, specialized competencies, and leadership strengths.',
+    shortLabel: 'Skills',
+    fullTitle: 'Skills',
+    description: 'Domain tools, specialized competencies, and interpersonal strengths.',
   },
   {
     id: 'experience',
-    stepNumber: 3,
-    label: 'Experience',
+    label: 'Work Experience',
+    shortLabel: 'Experience',
     fullTitle: 'Work Experience',
     description: 'Career positions with measurable outcomes and responsibilities.',
   },
   {
     id: 'projects',
-    stepNumber: 4,
     label: 'Projects',
-    fullTitle: 'Featured Projects',
+    shortLabel: 'Projects',
+    fullTitle: 'Projects',
     description: 'Key initiatives, portfolios, and notable deliverables.',
   },
   {
     id: 'education',
-    stepNumber: 5,
     label: 'Education',
-    fullTitle: 'Formal Education',
+    shortLabel: 'Education',
+    fullTitle: 'Education',
     description: 'Academic degrees, institutions, and honors.',
   },
   {
     id: 'organizations',
-    stepNumber: 6,
-    label: 'Community',
+    label: 'Leadership',
+    shortLabel: 'Leadership',
     fullTitle: 'Leadership & Community',
     description: 'Extracurricular leadership, volunteering, and professional groups.',
   },
   {
     id: 'certifications',
-    stepNumber: 7,
-    label: 'Certs',
+    label: 'Certifications',
+    shortLabel: 'Certs',
     fullTitle: 'Certifications',
     description: 'Professional credentials, licenses, and verified courses.',
   },
@@ -150,6 +148,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   const [editingMode, setEditingMode] = useState<EditingMode>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   const [fullName, setFullName] = useState(profile?.fullName || '');
   const [headline, setHeadline] = useState(profile?.headline || '');
@@ -213,14 +212,69 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   const [certDate, setCertDate] = useState('');
   const [certUrl, setCertUrl] = useState('');
 
+  const [initialSnapshot] = useState(() =>
+    JSON.stringify({
+      fullName: profile?.fullName || '',
+      headline: profile?.headline || '',
+      location: profile?.location || '',
+      email: profile?.contact?.email || '',
+      phone: profile?.contact?.phone || '',
+      portfolio: profile?.contact?.portfolio || '',
+      github: profile?.contact?.github || '',
+      linkedin: profile?.contact?.linkedin || '',
+      summary: profile?.summary || '',
+      hardSkills: profile?.hardSkills || profile?.skills || [],
+      softSkills: profile?.softSkills || [],
+      experiences: profile?.experiences || [],
+      projects: profile?.projects || [],
+      education: profile?.education || [],
+      organizations: profile?.organizations || [],
+      certifications: profile?.certifications || [],
+    })
+  );
+
+  const currentSnapshot = JSON.stringify({
+    fullName,
+    headline,
+    location,
+    email,
+    phone,
+    portfolio,
+    github,
+    linkedin,
+    summary,
+    hardSkills,
+    softSkills,
+    experiences,
+    projects,
+    education,
+    organizations,
+    certifications,
+  });
+
+  const isDirty = currentSnapshot !== initialSnapshot;
+
+  const requestClose = () => {
+    if (isSaving) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+      return;
+    }
+    onClose();
+  };
+
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (editingMode) {
+        if (showDiscardConfirm) {
+          setShowDiscardConfirm(false);
+        } else if (editingMode) {
           setEditingMode(null);
           setFormError(null);
+        } else if (isDirty && !isSaving) {
+          setShowDiscardConfirm(true);
         } else {
           onClose();
         }
@@ -228,38 +282,15 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [editingMode, onClose, visible]);
+  }, [editingMode, isDirty, isSaving, onClose, showDiscardConfirm, visible]);
 
-  // Stepper state
-  const currentStepIndex = STEPS.findIndex(s => s.id === activeTab);
-  const currentStep = currentStepIndex >= 0 ? STEPS[currentStepIndex] : STEPS[0];
-  const isFirstStep = currentStepIndex === 0;
-  const isLastStep = currentStepIndex === STEPS.length - 1;
-  const nextStep = !isLastStep ? STEPS[currentStepIndex + 1] : null;
-
-  const handleNextStep = () => {
-    setFormError(null);
-    if (!isLastStep) {
-      Haptics.selectionAsync().catch(() => {});
-      setEditingMode(null);
-      setActiveTab(STEPS[currentStepIndex + 1].id);
-    } else {
-      handleSave();
-    }
-  };
-
-  const handlePrevStep = () => {
-    setFormError(null);
-    if (!isFirstStep) {
-      Haptics.selectionAsync().catch(() => {});
-      setEditingMode(null);
-      setActiveTab(STEPS[currentStepIndex - 1].id);
-    }
-  };
+  const currentSection =
+    SECTIONS.find((s) => s.id === activeTab) ?? SECTIONS[0];
 
   const handleSelectStep = (tabId: TabKey) => {
     Haptics.selectionAsync().catch(() => {});
     setFormError(null);
+    setShowDiscardConfirm(false);
     setEditingMode(null);
     setActiveTab(tabId);
   };
@@ -922,6 +953,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         <ExperienceTab
           isEditing={editingMode?.type === 'experience'}
           editingId={editingMode?.type === 'experience' ? editingMode.id : undefined}
+          isTailored={isTailored}
           experiences={experiences}
           expRole={expRole}
           setExpRole={setExpRole}
@@ -934,7 +966,6 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
           expBullets={expBullets}
           newBulletText={newBulletText}
           setNewBulletText={setNewBulletText}
-          onCancelEditor={handleCancelEditor}
           onStartAdd={handleStartAddExperience}
           onStartEdit={handleStartEditExperience}
           onRemove={handleRemoveExperience}
@@ -947,6 +978,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         <ProjectsTab
           isEditing={editingMode?.type === 'project'}
           editingId={editingMode?.type === 'project' ? editingMode.id : undefined}
+          isTailored={isTailored}
           projects={projects}
           projName={projName}
           setProjName={setProjName}
@@ -954,13 +986,14 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
           setProjRole={setProjRole}
           projPeriod={projPeriod}
           setProjPeriod={setProjPeriod}
+          projUrl={projUrl}
+          setProjUrl={setProjUrl}
           projStack={projStack}
           newStackTag={newStackTag}
           setNewStackTag={setNewStackTag}
           projBullets={projBullets}
           newProjBulletText={newProjBulletText}
           setNewProjBulletText={setNewProjBulletText}
-          onCancelEditor={handleCancelEditor}
           onStartAdd={handleStartAddProject}
           onStartEdit={handleStartEditProject}
           onRemove={handleRemoveProject}
@@ -975,6 +1008,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         <EducationTab
           isEditing={editingMode?.type === 'education'}
           editingId={editingMode?.type === 'education' ? editingMode.id : undefined}
+          isTailored={isTailored}
           education={education}
           eduDegree={eduDegree}
           setEduDegree={setEduDegree}
@@ -989,7 +1023,6 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
           eduBullets={eduBullets}
           newEduBulletText={newEduBulletText}
           setNewEduBulletText={setNewEduBulletText}
-          onCancelEditor={handleCancelEditor}
           onStartAdd={handleStartAddEducation}
           onStartEdit={handleStartEditEducation}
           onRemove={handleRemoveEducation}
@@ -1002,6 +1035,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         <OrganizationsTab
           isEditing={editingMode?.type === 'organization'}
           editingId={editingMode?.type === 'organization' ? editingMode.id : undefined}
+          isTailored={isTailored}
           organizations={organizations}
           orgName={orgName}
           setOrgName={setOrgName}
@@ -1014,7 +1048,6 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
           orgBullets={orgBullets}
           newOrgBulletText={newOrgBulletText}
           setNewOrgBulletText={setNewOrgBulletText}
-          onCancelEditor={handleCancelEditor}
           onStartAdd={handleStartAddOrganization}
           onStartEdit={handleStartEditOrganization}
           onRemove={handleRemoveOrganization}
@@ -1027,6 +1060,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         <CertificationsTab
           isEditing={editingMode?.type === 'certification'}
           editingId={editingMode?.type === 'certification' ? editingMode.id : undefined}
+          isTailored={isTailored}
           certifications={certifications}
           certName={certName}
           setCertName={setCertName}
@@ -1036,7 +1070,6 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
           setCertDate={setCertDate}
           certUrl={certUrl}
           setCertUrl={setCertUrl}
-          onCancelEditor={handleCancelEditor}
           onStartAdd={handleStartAddCertification}
           onStartEdit={handleStartEditCertification}
           onRemove={handleRemoveCertification}
@@ -1051,6 +1084,28 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         styles.sheetFooter,
         { paddingBottom: isDesktop ? 16 : Math.max(insets.bottom + 12, 18) },
       ]}>
+      {showDiscardConfirm ? (
+        <View style={styles.discardConfirmBar} accessibilityLiveRegion="polite">
+          <Body style={styles.discardConfirmText}>You have unsaved changes.</Body>
+          <View style={styles.discardConfirmActions}>
+            <Pressable
+              onPress={() => setShowDiscardConfirm(false)}
+              style={styles.discardKeepBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Keep editing CV">
+              <Text style={styles.discardKeepText}>Keep Editing</Text>
+            </Pressable>
+            <Pressable
+              onPress={onClose}
+              style={styles.discardDropBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Discard unsaved changes and close">
+              <Text style={styles.discardDropText}>Discard</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       {editingMode ? (
         <View style={styles.footerNavRow}>
           <Pressable
@@ -1071,61 +1126,29 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         </View>
       ) : (
         <View style={styles.footerNavRow}>
-          {currentStepIndex > 0 ? (
-            <Pressable
-              onPress={handlePrevStep}
-              style={styles.backBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Previous step">
-              <ChevronLeft size={16} color="#121212" strokeWidth={2.2} />
-              <Text style={styles.backBtnText}>Back</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={onClose}
-              style={styles.cancelBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel">
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </Pressable>
-          )}
+          <Pressable
+            onPress={requestClose}
+            style={styles.cancelBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel">
+            <Text style={styles.cancelBtnText}>Cancel</Text>
+          </Pressable>
 
-          <View style={styles.footerRightGroup}>
-            {!isLastStep ? (
-              <Pressable
-                onPress={handleSave}
-                disabled={isSaving}
-                style={styles.secondarySaveBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Save all changes and close">
-                <Text style={styles.secondarySaveText}>Save</Text>
-              </Pressable>
-            ) : null}
-
-            <Pressable
-              onPress={handleNextStep}
-              disabled={isSaving}
-              style={styles.nextBtn}
-              accessibilityRole="button"
-              accessibilityLabel={
-                isLastStep ? 'Save CV changes' : `Next: ${nextStep?.fullTitle}`
-              }>
-              {isSaving ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Text style={styles.nextBtnText}>
-                    {isLastStep ? 'Save Changes' : `Next: ${nextStep?.label}`}
-                  </Text>
-                  {isLastStep ? (
-                    <Check size={15} color="#FFFFFF" strokeWidth={2.5} />
-                  ) : (
-                    <ArrowRight size={15} color="#FFFFFF" strokeWidth={2.3} />
-                  )}
-                </>
-              )}
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={handleSave}
+            disabled={isSaving}
+            style={styles.nextBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Save CV changes">
+            {isSaving ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Check size={15} color="#FFFFFF" strokeWidth={2.5} />
+                <Text style={styles.nextBtnText}>Save Changes</Text>
+              </>
+            )}
+          </Pressable>
         </View>
       )}
     </View>
@@ -1134,7 +1157,7 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
   return (
     <AdaptiveModal
       visible={visible}
-      onClose={editingMode ? handleCancelEditor : onClose}
+      onClose={editingMode ? handleCancelEditor : requestClose}
       desktopMode="dialog"
       maxWidth={isDesktop ? 920 : 680}
       accessibilityLabel="Close CV builder modal"
@@ -1144,19 +1167,19 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
         style={styles.sheetContainer}>
         {isDesktop ? (
           <View style={styles.desktopSplitBody}>
-            {/* Left Vertical 7-Step Rail */}
+            {/* Left Vertical Section Rail */}
             <View style={styles.desktopStepRail}>
               <Text style={styles.railHeaderLabel}>SECTIONS</Text>
-              {STEPS.map(step => {
-                const isSelected = activeTab === step.id;
-                const count = getBadgeCount(step.id);
+              {SECTIONS.map(section => {
+                const isSelected = activeTab === section.id;
+                const count = getBadgeCount(section.id);
                 return (
                   <Pressable
-                    key={step.id}
-                    onPress={() => handleSelectStep(step.id)}
-                    accessibilityRole="button"
+                    key={section.id}
+                    onPress={() => handleSelectStep(section.id)}
+                    accessibilityRole="tab"
                     accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={`Step ${step.stepNumber}: ${step.fullTitle}`}
+                    accessibilityLabel={section.fullTitle}
                     style={(state) => [
                       styles.railStepBtn,
                       isSelected
@@ -1164,29 +1187,14 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
                         : (state as { hovered?: boolean }).hovered &&
                           styles.railStepBtnHovered,
                     ]}>
-                    <View style={styles.railStepLeft}>
-                      <View
-                        style={[
-                          styles.railStepDot,
-                          isSelected && styles.railStepDotActive,
-                        ]}>
-                        <Text
-                          style={[
-                            styles.railStepDotText,
-                            isSelected && styles.railStepDotTextActive,
-                          ]}>
-                          {step.stepNumber}
-                        </Text>
-                      </View>
-                      <Text
-                        numberOfLines={1}
-                        style={[
-                          styles.railStepText,
-                          isSelected && styles.railStepTextActive,
-                        ]}>
-                        {step.label}
-                      </Text>
-                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.railStepText,
+                        isSelected && styles.railStepTextActive,
+                      ]}>
+                      {section.label}
+                    </Text>
                     {count !== undefined && count > 0 ? (
                       <Text style={styles.railCountBadge}>{count}</Text>
                     ) : null}
@@ -1199,14 +1207,11 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
             <View style={styles.desktopMainPane}>
               <View style={styles.sheetHeader}>
                 <View style={styles.headerLeft}>
-                  <Text style={styles.stepMetaLabel}>
-                    Step {currentStep.stepNumber} of {STEPS.length}
-                  </Text>
-                  <Heading style={styles.sheetTitle}>{currentStep.fullTitle}</Heading>
-                  <Body style={styles.sheetSubtitle}>{currentStep.description}</Body>
+                  <Heading style={styles.sheetTitle}>{currentSection.fullTitle}</Heading>
+                  <Body style={styles.sheetSubtitle}>{currentSection.description}</Body>
                 </View>
                 <Pressable
-                  onPress={onClose}
+                  onPress={requestClose}
                   style={styles.closeBtn}
                   accessibilityRole="button"
                   accessibilityLabel="Close modal">
@@ -1231,11 +1236,11 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
             {/* Mobile / Tablet Minimal Header */}
             <View style={[styles.sheetHeader, styles.sheetHeaderMobile]}>
               <View style={styles.headerLeft}>
-                <Heading style={styles.sheetTitle}>{currentStep.fullTitle}</Heading>
-                <Body style={styles.sheetSubtitle}>{currentStep.description}</Body>
+                <Heading style={styles.sheetTitle}>{currentSection.fullTitle}</Heading>
+                <Body style={styles.sheetSubtitle}>{currentSection.description}</Body>
               </View>
               <Pressable
-                onPress={onClose}
+                onPress={requestClose}
                 style={styles.closeBtn}
                 accessibilityRole="button"
                 accessibilityLabel="Close modal">
@@ -1243,37 +1248,47 @@ const CvBuilderModalBody: React.FC<CvBuilderModalProps> = ({
               </Pressable>
             </View>
 
-            {/* Tappable 7-Segment Step Bar (zero clipped horizontal pills) */}
-            <View
-              style={[
-                styles.stepperProgressWrap,
-                editingMode && styles.stepperProgressWrapEditing,
-              ]}>
-              <View style={styles.stepperSegmentsRow}>
-                {STEPS.map((step, idx) => {
-                  const isDone = idx < currentStepIndex;
-                  const isCurrent = idx === currentStepIndex;
+            {/* Scrollable Labeled Section Tabs */}
+            <View style={styles.mobileTabsBar}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.mobileTabsContent}>
+                {SECTIONS.map(section => {
+                  const isSelected = activeTab === section.id;
+                  const count = getBadgeCount(section.id);
                   return (
                     <Pressable
-                      key={step.id}
-                      onPress={() => handleSelectStep(step.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Go to step ${step.stepNumber}: ${step.fullTitle}`}
-                      style={styles.stepperSegmentTouch}>
-                      <View
+                      key={section.id}
+                      onPress={() => handleSelectStep(section.id)}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={section.fullTitle}
+                      style={[
+                        styles.mobileTabItem,
+                        isSelected && styles.mobileTabItemActive,
+                      ]}>
+                      <Text
+                        numberOfLines={1}
                         style={[
-                          styles.stepperProgressSegment,
-                          isDone && styles.stepperProgressSegmentDone,
-                          isCurrent && styles.stepperProgressSegmentActive,
-                        ]}
-                      />
+                          styles.mobileTabText,
+                          isSelected && styles.mobileTabTextActive,
+                        ]}>
+                        {section.shortLabel}
+                      </Text>
+                      {count !== undefined && count > 0 ? (
+                        <Text
+                          style={[
+                            styles.mobileTabCount,
+                            isSelected && styles.mobileTabCountActive,
+                          ]}>
+                          {count}
+                        </Text>
+                      ) : null}
                     </Pressable>
                   );
                 })}
-              </View>
-              <Text style={styles.stepperProgressLabel}>
-                {currentStep.stepNumber} / {STEPS.length}
-              </Text>
+              </ScrollView>
             </View>
 
             {tailoredNotice}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   buildJobMatchScoreMap,
   computeJobMatchScore,
+  extractDeckRolePreview,
   resolveDailyMatchHeroState,
 } from './vacancies.utils';
 import type { Job } from './vacancies.types';
@@ -151,6 +152,17 @@ describe('resolveDailyMatchHeroState', () => {
     expect(state.badgeLabel).toBe("TODAY'S PICK");
     expect(state.statusPill).toBe('6 Curated');
     expect(state.ctaLabel).toBe('Review Match Deck');
+    expect(state.isLowMatch).toBe(false);
+  });
+
+  it('uses a neutral NEXT IN DECK badge when topScore is below 50', () => {
+    const lowState = resolveDailyMatchHeroState(sampleJob, baseProfile, 6, false, 39);
+    expect(lowState.badgeLabel).toBe('NEXT IN DECK');
+    expect(lowState.isLowMatch).toBe(true);
+
+    const highState = resolveDailyMatchHeroState(sampleJob, baseProfile, 6, false, 78);
+    expect(highState.badgeLabel).toBe("TODAY'S PICK");
+    expect(highState.isLowMatch).toBe(false);
   });
 
   it('returns onboarding mode for newly registered users without target roles or headline', () => {
@@ -194,5 +206,43 @@ describe('resolveDailyMatchHeroState', () => {
     expect(state.mode).toBe('quota_reached');
     expect(state.ctaRoute).toBe('/explore');
     expect(state.title).toBe("Today's deck complete");
+  });
+});
+
+describe('extractDeckRolePreview', () => {
+  it('filters scraped headings and duplicates already in description, capped at 3 bullets', () => {
+    const job: Job = {
+      ...sampleJob,
+      description: 'Lead mobile architecture and ship reliable React Native releases across iOS and Android.',
+      requirements: [
+        'Requirements:',
+        '- Lead mobile architecture',
+        '• 4+ years building React Native apps',
+        'Strong TypeScript and GraphQL experience',
+        'Strong TypeScript and GraphQL experience',
+        'Familiar with CI/CD pipelines',
+        'Mentoring junior engineers',
+      ],
+    };
+
+    const preview = extractDeckRolePreview(job);
+    expect(preview.summary).toBe(
+      'Lead mobile architecture and ship reliable React Native releases across iOS and Android.',
+    );
+    expect(preview.requirements).toEqual([
+      '4+ years building React Native apps',
+      'Strong TypeScript and GraphQL experience',
+      'Familiar with CI/CD pipelines',
+    ]);
+  });
+
+  it('returns empty preview when role has neither description nor requirements', () => {
+    const job: Job = {
+      ...sampleJob,
+      description: '   ',
+      requirements: [],
+    };
+    const preview = extractDeckRolePreview(job);
+    expect(preview).toEqual({ summary: null, requirements: [] });
   });
 });

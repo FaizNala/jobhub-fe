@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   headerRow: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

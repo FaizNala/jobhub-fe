@@ -182,16 +182,18 @@ export function InteractiveSplashScreen({
               </Animated.View>
             </View>
 
-            <View style={[styles.footer, { bottom: footerBottom }]}>
-              <View
-                style={[
-                  styles.hintPill,
-                  pressed && styles.hintPressed,
-                  Platform.OS === 'web' && focused && styles.webFocusRing,
-                ]}>
-                <Text style={styles.hintText}>{skipHintLabel}</Text>
+            {Platform.OS !== 'web' || isHeld ? (
+              <View style={[styles.footer, { bottom: footerBottom }]}>
+                <View
+                  style={[
+                    styles.hintPill,
+                    pressed && styles.hintPressed,
+                    Platform.OS === 'web' && focused && styles.webFocusRing,
+                  ]}>
+                  <Text style={styles.hintText}>{skipHintLabel}</Text>
+                </View>
               </View>
-            </View>
+            ) : null}
           </>
         )}
       </Pressable>

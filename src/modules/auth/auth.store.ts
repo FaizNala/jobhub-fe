@@ -49,7 +49,7 @@ export interface AuthState {
 function resetDomainStores() {
   useVacanciesStore.getState().reset();
   usePipelineStore.getState().reset();
-  useOnboardingStore.getState().resetOnboarding();
+  useOnboardingStore.getState().resetCandidateDraft();
   queryClient.clear();
 }
 
@@ -76,13 +76,20 @@ export const useAuthStore = create<AuthState>((set, get) => {
     set({ isLoading: true, error: null });
     try {
       const res = await request();
+      const shouldSetup = needsSetup(res);
       resetDomainStores();
+      useOnboardingStore.getState().completeWalkthrough();
+      if (shouldSetup && res.data.user?.id) {
+        useOnboardingStore.getState().markProfileSetupPending(res.data.user.id);
+      } else {
+        useOnboardingStore.getState().clearProfileSetupPending();
+      }
       if (res.data.token) {
         await setStoredAuthToken(res.data.token);
       }
       set({
         ...applySessionPayload(res.data, get().token),
-        needsProfileSetup: needsSetup(res),
+        needsProfileSetup: shouldSetup,
         isHydrated: true,
         isLoading: false,
       });
@@ -145,8 +152,12 @@ export const useAuthStore = create<AuthState>((set, get) => {
         }
 
         const res = await authService.getSession({ timeoutMs: 4000 });
+        const pendingUserId = useOnboardingStore.getState().pendingProfileSetupUserId;
         set({
           ...applySessionPayload(res.data, storedToken),
+          needsProfileSetup: Boolean(
+            res.data.user?.id && pendingUserId && pendingUserId === res.data.user.id
+          ),
           isHydrated: true,
           isLoading: false,
         });
@@ -238,7 +249,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
       });
     },
 
-    clearProfileSetupNeeded: () => set({ needsProfileSetup: false }),
+    clearProfileSetupNeeded: () => {
+      useOnboardingStore.getState().clearProfileSetupPending();
+      set({ needsProfileSetup: false });
+    },
 
     clearError: () => set({ error: null }),
   };

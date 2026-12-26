@@ -81,9 +81,12 @@ export default function LoginScreen() {
             placeholder="you@example.com"
             placeholderTextColor="#5A5D54"
             keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="next"
+            accessibilityLabel="Email address"
             onSubmitEditing={() => passwordInputRef.current?.focus()}
           />
         </View>
@@ -102,9 +105,12 @@ export default function LoginScreen() {
               placeholder="Enter password"
               placeholderTextColor="#5A5D54"
               secureTextEntry={!showPassword}
+              autoComplete="current-password"
+              textContentType="password"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="go"
+              accessibilityLabel="Password"
               onSubmitEditing={handleSubmit}
             />
             <Pressable
@@ -112,9 +118,6 @@ export default function LoginScreen() {
               style={state => [
                 styles.eyeButton,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}
               accessibilityRole="button"
               accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
@@ -134,9 +137,6 @@ export default function LoginScreen() {
             styles.submitButton,
             isLoading && styles.disabledButton,
             state.pressed && !isLoading && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}
           accessibilityRole="button"
           accessibilityState={{ busy: isLoading, disabled: isLoading }}
@@ -224,10 +224,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

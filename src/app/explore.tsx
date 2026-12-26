@@ -55,6 +55,7 @@ export default function ExploreJobsScreen() {
   const baseCvs = documents.filter(
     d => d.kind === 'base' && !d.isReadOnly && (entitlements.multiCvMatching || d.isPrimary),
   );
+  const showMatchedCvTitle = baseCvs.length > 1;
   const [selectedCvFilter, setSelectedCvFilter] = useState<string | undefined>(undefined);
   const [activeJob, setActiveJob] = useState<Job | null>(null);
 
@@ -122,9 +123,6 @@ export default function ExploreJobsScreen() {
               ? styles.webSurfaceHover
               : null,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}>
           <Label
             style={[
@@ -151,9 +149,6 @@ export default function ExploreJobsScreen() {
                   ? styles.webSurfaceHover
                   : null,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
               ]}>
               <Label
                 numberOfLines={1}
@@ -201,9 +196,6 @@ export default function ExploreJobsScreen() {
           style={state => [
             styles.clearSearchBtn,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}>
           <X size={15} color="#5A5D54" />
         </Pressable>
@@ -223,9 +215,6 @@ export default function ExploreJobsScreen() {
           ? styles.webSurfaceHover
           : null,
         state.pressed && styles.pressedFade,
-        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-          ? styles.webFocusRing
-          : null,
       ]}>
       <ArrowLeft size={18} color="#121212" strokeWidth={2.2} />
     </Pressable>
@@ -251,11 +240,8 @@ export default function ExploreJobsScreen() {
           style={state => [
             styles.actionBtn,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}>
-          <Label style={styles.actionBtnText}>RETRY</Label>
+          <Label style={styles.actionBtnText}>Retry</Label>
         </Pressable>
       </View>
     ) : jobs.length === 0 ? (
@@ -272,15 +258,15 @@ export default function ExploreJobsScreen() {
             style={state => [
               styles.actionBtn,
               state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
             ]}>
-            <Label style={styles.actionBtnText}>CLEAR FILTERS</Label>
+            <Label style={styles.actionBtnText}>Clear filters</Label>
           </Pressable>
         ) : null}
       </View>
     ) : null;
+
+  const openingsSubtitle =
+    jobs.length === 1 ? '1 open role' : `${jobs.length} open roles`;
 
   if (isDesktop) {
     return (
@@ -288,13 +274,8 @@ export default function ExploreJobsScreen() {
         <StatusBar style="dark" />
         <View style={[pageShellStyle, styles.desktopRoot]}>
           <WorkspaceHeader
-            eyebrow="OPPORTUNITY FEED"
             title="Explore Jobs"
-            subtitle={
-              jobs.length === 1
-                ? '1 verified opening'
-                : `${jobs.length} verified openings`
-            }
+            subtitle={openingsSubtitle}
             rightAccessory={searchInputNode}
             style={styles.desktopWorkspaceHeader}
           />
@@ -339,6 +320,7 @@ export default function ExploreJobsScreen() {
                       variant="row"
                       selected={selectedJob?.id === job.id}
                       trackedStage={trackedStageByJobId.get(job.id)}
+                      showMatchedCvTitle={showMatchedCvTitle}
                       onPress={pressedJob => setSelectedJobId(pressedJob.id)}
                     />
                   ))}
@@ -347,7 +329,11 @@ export default function ExploreJobsScreen() {
 
               <View style={styles.detailPane}>
                 {selectedJob ? (
-                  <JobDetailContent job={selectedJob} mode="embedded" />
+                  <JobDetailContent
+                    job={selectedJob}
+                    mode="embedded"
+                    showMatchedCvTitle={showMatchedCvTitle}
+                  />
                 ) : null}
               </View>
             </View>
@@ -363,9 +349,8 @@ export default function ExploreJobsScreen() {
 
       <View style={[pageShellStyle, styles.compactTopChrome]}>
         <WorkspaceHeader
-          eyebrow="OPPORTUNITY FEED"
           title="Explore Jobs"
-          subtitle={jobs.length === 1 ? '1 verified opening' : `${jobs.length} verified openings`}
+          subtitle={openingsSubtitle}
           leftAccessory={backButton}
         />
 
@@ -426,6 +411,7 @@ export default function ExploreJobsScreen() {
                     job={job}
                     variant="card"
                     trackedStage={trackedStageByJobId.get(job.id)}
+                    showMatchedCvTitle={showMatchedCvTitle}
                     onPress={setActiveJob}
                   />
                 </View>
@@ -438,6 +424,7 @@ export default function ExploreJobsScreen() {
       <JobDetailModal
         job={activeJob}
         visible={Boolean(activeJob)}
+        showMatchedCvTitle={showMatchedCvTitle}
         onClose={() => setActiveJob(null)}
       />
     </SafeAreaView>
@@ -499,26 +486,26 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.border,
     borderRadius: Radius.full,
     paddingLeft: 14,
-    paddingRight: 8,
+    paddingRight: 4,
   },
   searchBoxTablet: {
     borderRadius: Radius.full,
   },
   searchBoxDesktop: {
     width: 340,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: Radius.full,
   },
   searchInput: {
     flex: 1,
-    minHeight: 38,
+    minHeight: 40,
     fontSize: 13.5,
     color: '#121212',
     ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null),
   },
   clearSearchBtn: {
-    width: 34,
-    height: 34,
+    width: 44,
+    height: 44,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -543,7 +530,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   cvFilterPill: {
-    minHeight: 38,
+    minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: Radius.full,
     borderWidth: 1,
@@ -673,10 +660,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   actionBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.6,
+    letterSpacing: 0.1,
   },
   webSurfaceHover: {
     backgroundColor: '#F4F6F0',
@@ -684,10 +671,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

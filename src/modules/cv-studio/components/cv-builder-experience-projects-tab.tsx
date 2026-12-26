@@ -1,13 +1,15 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
-import { Briefcase, ChevronLeft, Pencil, Plus, Trash2, X } from 'lucide-react-native';
+import { Briefcase, Pencil, Plus, Trash2, X } from 'lucide-react-native';
 import { Body, Heading, Label, Text, TextInput } from '@/components/atoms/typography';
+import { useResponsive } from '@/hooks/use-responsive';
 import type { ProjectItem, WorkExperience } from '../cv.types';
 import { cvBuilderStyles as styles } from './cv-builder-modal.styles';
 
 interface ExperienceTabProps {
   isEditing: boolean;
   editingId?: string;
+  isTailored?: boolean;
   experiences: WorkExperience[];
   expRole: string;
   setExpRole: (value: string) => void;
@@ -20,7 +22,6 @@ interface ExperienceTabProps {
   expBullets: string[];
   newBulletText: string;
   setNewBulletText: (value: string) => void;
-  onCancelEditor: () => void;
   onStartAdd: () => void;
   onStartEdit: (item: WorkExperience) => void;
   onRemove: (id: string) => void;
@@ -31,6 +32,7 @@ interface ExperienceTabProps {
 export function ExperienceTab({
   isEditing,
   editingId,
+  isTailored = false,
   experiences,
   expRole,
   setExpRole,
@@ -43,13 +45,13 @@ export function ExperienceTab({
   expBullets,
   newBulletText,
   setNewBulletText,
-  onCancelEditor,
   onStartAdd,
   onStartEdit,
   onRemove,
   onAddBullet,
   onRemoveBullet,
 }: ExperienceTabProps) {
+  const { isMobile } = useResponsive();
   return (
     <View style={styles.tabContent}>
       {isEditing ? (
@@ -58,14 +60,6 @@ export function ExperienceTab({
             <Heading style={styles.editorTitle}>
               {editingId ? 'Edit Work Experience' : 'Add Work Experience'}
             </Heading>
-            <Pressable
-              onPress={onCancelEditor}
-              style={styles.cancelEditorBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Back to list">
-              <ChevronLeft size={14} color="#121212" />
-              <Text style={styles.cancelEditorBtnText}>List</Text>
-            </Pressable>
           </View>
 
           <View style={styles.inputGroup}>
@@ -74,7 +68,7 @@ export function ExperienceTab({
               style={styles.input}
               value={expRole}
               onChangeText={setExpRole}
-              placeholder="e.g. Staff Mobile Architect"
+              placeholder="e.g. Operations Lead"
               placeholderTextColor="#5A5D54"
             />
           </View>
@@ -85,13 +79,13 @@ export function ExperienceTab({
               style={styles.input}
               value={expCompany}
               onChangeText={setExpCompany}
-              placeholder="e.g. Stripe"
+              placeholder="e.g. Acme Studio"
               placeholderTextColor="#5A5D54"
             />
           </View>
 
-          <View style={styles.rowInputs}>
-            <View style={[styles.inputGroup, styles.flexInput]}>
+          <View style={isMobile ? styles.stackInputs : styles.rowInputs}>
+            <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
               <Label style={styles.inputLabel} numberOfLines={1}>
                 EMPLOYMENT PERIOD
               </Label>
@@ -103,7 +97,7 @@ export function ExperienceTab({
                 placeholderTextColor="#5A5D54"
               />
             </View>
-            <View style={[styles.inputGroup, styles.flexInput]}>
+            <View style={[styles.inputGroup, !isMobile && styles.rowFlexInput]}>
               <Label style={styles.inputLabel} numberOfLines={1}>
                 LOCATION & MODE
               </Label>
@@ -111,7 +105,7 @@ export function ExperienceTab({
                 style={styles.input}
                 value={expLocation}
                 onChangeText={setExpLocation}
-                placeholder="e.g. San Francisco, CA (Remote)"
+                placeholder="e.g. Jakarta (Remote)"
                 placeholderTextColor="#5A5D54"
               />
             </View>
@@ -144,7 +138,7 @@ export function ExperienceTab({
                 style={[styles.input, { minHeight: 60 }]}
                 value={newBulletText}
                 onChangeText={setNewBulletText}
-                placeholder="e.g. Decreased app cold-start latency by 42% across 3M MAU by rearchitecting Hermes bundle initialization..."
+                placeholder="e.g. Reduced weekly reporting time by 35% by standardizing tracking templates across 4 teams..."
                 placeholderTextColor="#5A5D54"
                 multiline
               />
@@ -164,14 +158,16 @@ export function ExperienceTab({
                 {experiences.length} career positions documented
               </Body>
             </View>
-            <Pressable
-              onPress={onStartAdd}
-              style={styles.addTagBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Add Work Experience">
-              <Plus size={14} color="#121212" />
-              <Text style={styles.addTagBtnText}>Add</Text>
-            </Pressable>
+            {!isTailored ? (
+              <Pressable
+                onPress={onStartAdd}
+                style={styles.addTagBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Add Work Experience">
+                <Plus size={14} color="#121212" />
+                <Text style={styles.addTagBtnText}>Add</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {experiences.length === 0 ? (
@@ -179,12 +175,16 @@ export function ExperienceTab({
               <Briefcase size={28} color="#5A5D54" />
               <Heading style={styles.emptyStateTitle}>No work experience added yet</Heading>
               <Body style={styles.emptyStateText}>
-                Add your employment history with quantified achievements in Google XYZ format.
+                {isTailored
+                  ? 'Add new entries to your Role CV first, then refresh this tailored copy.'
+                  : 'Add your employment history with measurable outcomes.'}
               </Body>
-              <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
-                <Plus size={14} color="#FFFFFF" />
-                <Text style={styles.emptyStateBtnText}>Add First Experience</Text>
-              </Pressable>
+              {!isTailored ? (
+                <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
+                  <Plus size={14} color="#FFFFFF" />
+                  <Text style={styles.emptyStateBtnText}>Add First Experience</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             experiences.map((e, idx) => (
@@ -244,6 +244,7 @@ export function ExperienceTab({
 interface ProjectsTabProps {
   isEditing: boolean;
   editingId?: string;
+  isTailored?: boolean;
   projects: ProjectItem[];
   projName: string;
   setProjName: (value: string) => void;
@@ -251,13 +252,14 @@ interface ProjectsTabProps {
   setProjRole: (value: string) => void;
   projPeriod: string;
   setProjPeriod: (value: string) => void;
+  projUrl: string;
+  setProjUrl: (value: string) => void;
   projStack: string[];
   newStackTag: string;
   setNewStackTag: (value: string) => void;
   projBullets: string[];
   newProjBulletText: string;
   setNewProjBulletText: (value: string) => void;
-  onCancelEditor: () => void;
   onStartAdd: () => void;
   onStartEdit: (item: ProjectItem) => void;
   onRemove: (id: string) => void;
@@ -270,6 +272,7 @@ interface ProjectsTabProps {
 export function ProjectsTab({
   isEditing,
   editingId,
+  isTailored = false,
   projects,
   projName,
   setProjName,
@@ -277,13 +280,14 @@ export function ProjectsTab({
   setProjRole,
   projPeriod,
   setProjPeriod,
+  projUrl,
+  setProjUrl,
   projStack,
   newStackTag,
   setNewStackTag,
   projBullets,
   newProjBulletText,
   setNewProjBulletText,
-  onCancelEditor,
   onStartAdd,
   onStartEdit,
   onRemove,
@@ -300,14 +304,6 @@ export function ProjectsTab({
             <Heading style={styles.editorTitle}>
               {editingId ? 'Edit Project' : 'Add Project'}
             </Heading>
-            <Pressable
-              onPress={onCancelEditor}
-              style={styles.cancelEditorBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Back to list">
-              <ChevronLeft size={14} color="#121212" />
-              <Text style={styles.cancelEditorBtnText}>List</Text>
-            </Pressable>
           </View>
 
           <View style={styles.inputGroup}>
@@ -316,7 +312,7 @@ export function ProjectsTab({
               style={styles.input}
               value={projName}
               onChangeText={setProjName}
-              placeholder="e.g. React Native TurboEngine"
+              placeholder="e.g. Customer Onboarding Redesign"
               placeholderTextColor="#5A5D54"
             />
           </View>
@@ -327,7 +323,7 @@ export function ProjectsTab({
               style={styles.input}
               value={projRole}
               onChangeText={setProjRole}
-              placeholder="e.g. Creator & Core Contributor"
+              placeholder="e.g. Project Lead"
               placeholderTextColor="#5A5D54"
             />
           </View>
@@ -339,6 +335,19 @@ export function ProjectsTab({
               value={projPeriod}
               onChangeText={setProjPeriod}
               placeholder="e.g. 2024"
+              placeholderTextColor="#5A5D54"
+            />
+          </View>
+
+          <View style={styles.inputGroup}>
+            <Label style={styles.inputLabel}>PROJECT URL (OPTIONAL)</Label>
+            <TextInput
+              style={styles.input}
+              value={projUrl}
+              onChangeText={setProjUrl}
+              autoCapitalize="none"
+              keyboardType="url"
+              placeholder="e.g. https://portfolio.example.com/case-study"
               placeholderTextColor="#5A5D54"
             />
           </View>
@@ -398,7 +407,7 @@ export function ProjectsTab({
                 style={[styles.input, { minHeight: 60 }]}
                 value={newProjBulletText}
                 onChangeText={setNewProjBulletText}
-                placeholder="e.g. Achieved 12,000+ GitHub stars and adoption by 3 YC-backed production apps by designing a zero-copy Hermes bridge..."
+                placeholder="e.g. Increased trial completion by 18% across 2,000+ signups by simplifying onboarding steps..."
                 placeholderTextColor="#5A5D54"
                 multiline
               />
@@ -413,19 +422,21 @@ export function ProjectsTab({
         <View style={styles.listViewContainer}>
           <View style={styles.listHeaderRow}>
             <View>
-              <Heading style={styles.listSectionTitle}>Featured Projects</Heading>
+              <Heading style={styles.listSectionTitle}>Projects</Heading>
               <Body style={styles.listSectionSubtitle}>
-                {projects.length} engineering projects showcased
+                {projects.length} {projects.length === 1 ? 'project' : 'projects'} documented
               </Body>
             </View>
-            <Pressable
-              onPress={onStartAdd}
-              style={styles.addTagBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Add Featured Project">
-              <Plus size={14} color="#121212" />
-              <Text style={styles.addTagBtnText}>Add</Text>
-            </Pressable>
+            {!isTailored ? (
+              <Pressable
+                onPress={onStartAdd}
+                style={styles.addTagBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Add Project">
+                <Plus size={14} color="#121212" />
+                <Text style={styles.addTagBtnText}>Add</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {projects.length === 0 ? (
@@ -433,12 +444,16 @@ export function ProjectsTab({
               <Briefcase size={28} color="#5A5D54" />
               <Heading style={styles.emptyStateTitle}>No projects added yet</Heading>
               <Body style={styles.emptyStateText}>
-                Showcase open source libraries, system architectures, and core contributions.
+                {isTailored
+                  ? 'Add new entries to your Role CV first, then refresh this tailored copy.'
+                  : 'Highlight key initiatives, portfolios, or case studies relevant to your role.'}
               </Body>
-              <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
-                <Plus size={14} color="#FFFFFF" />
-                <Text style={styles.emptyStateBtnText}>Add First Project</Text>
-              </Pressable>
+              {!isTailored ? (
+                <Pressable onPress={onStartAdd} style={styles.emptyStateBtn}>
+                  <Plus size={14} color="#FFFFFF" />
+                  <Text style={styles.emptyStateBtnText}>Add First Project</Text>
+                </Pressable>
+              ) : null}
             </View>
           ) : (
             projects.map((p, idx) => (

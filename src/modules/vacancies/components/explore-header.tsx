@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Search } from 'lucide-react-native';
-import { ControlPresets } from '@/constants/theme';
+import { Radius } from '@/constants/theme';
 import { Heading, Label } from '@/components/atoms/typography';
 import { CandidateAvatar } from '@/components/atoms/candidate-avatar';
 
@@ -24,7 +24,7 @@ export function ExploreHeader({
   return (
     <View style={styles.container}>
       <View style={styles.userRow}>
-        <CandidateAvatar size={44} name={candidateName} />
+        <CandidateAvatar size={40} name={candidateName} />
 
         <View style={styles.userInfo}>
           <Label style={styles.greetingText}>{getTimeGreeting()}</Label>
@@ -37,15 +37,16 @@ export function ExploreHeader({
           <Pressable
             onPress={onOpenSearch}
             accessibilityRole="button"
-            accessibilityLabel="Search and filter jobs"
+            accessibilityLabel="Browse all job openings"
             style={state => [
-              styles.searchButton,
-              state.pressed && styles.searchButtonPressed,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
+              styles.browseButton,
+              process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                ? styles.browseButtonHover
                 : null,
+              state.pressed && styles.browseButtonPressed,
             ]}>
-            <Search size={18} color="#121212" strokeWidth={2.2} />
+            <Search size={15} color="#121212" strokeWidth={2.2} />
+            <Label style={styles.browseButtonText}>Browse Jobs</Label>
           </Pressable>
         ) : null}
       </View>
@@ -62,7 +63,7 @@ const styles = StyleSheet.create({
   userRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   userInfo: {
     flex: 1,
@@ -76,29 +77,35 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   userName: {
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '800',
     color: '#121212',
     letterSpacing: -0.4,
   },
-  searchButton: {
-    ...ControlPresets.iconCircle,
-    width: 44,
-    height: 44,
+  browseButton: {
+    minHeight: 44,
+    paddingHorizontal: 13,
+    borderRadius: Radius.full,
+    borderCurve: 'continuous',
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E6DC',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    flexShrink: 0,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  searchButtonPressed: {
+  browseButtonHover: {
+    backgroundColor: '#F4F6F0',
+  },
+  browseButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  browseButtonPressed: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

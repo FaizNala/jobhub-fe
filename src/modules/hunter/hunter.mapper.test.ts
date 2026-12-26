@@ -7,6 +7,7 @@ import {
   extractMentionQuery,
   extractPipelineUpdatesFromSteps,
   formatHunterErrorMessage,
+  formatHunterSessionTime,
   getLatestSuggestedPrompts,
   getStatusTickerSummary,
   isPreferencesOnlyCvUpdate,
@@ -19,6 +20,7 @@ import {
   mapSendPromptDtoToPayload,
   parseSSEBuffer,
   parseUserMessageDisplay,
+  resolveRefreshedActiveSessionId,
   stripMentionToken,
 } from './hunter.mapper';
 
@@ -567,5 +569,76 @@ describe('hunter.mapper', () => {
       role_label: 'Head Barista',
       label: 'Barista CV · Head Barista',
     });
+  });
+
+  it('resolves refreshed active session id without hijacking draft sessions', () => {
+    const sessions = [
+      { id: '10', title: 'Latest', createdAt: 1, updatedAt: 2, jobsFoundCount: 0 },
+      { id: '9', title: 'Older', createdAt: 1, updatedAt: 1, jobsFoundCount: 0 },
+    ];
+
+    expect(
+      resolveRefreshedActiveSessionId({
+        sessions,
+        activeSessionId: '',
+        hasDraftSession: true,
+      })
+    ).toBe(null);
+
+    expect(
+      resolveRefreshedActiveSessionId({
+        sessions,
+        activeSessionId: '',
+        hasDraftSession: false,
+      })
+    ).toBe(null);
+
+    expect(
+      resolveRefreshedActiveSessionId({
+        sessions,
+        activeSessionId: '9',
+        hasDraftSession: false,
+      })
+    ).toBe(null);
+
+    expect(
+      resolveRefreshedActiveSessionId({
+        sessions,
+        activeSessionId: 'deleted-id',
+        hasDraftSession: false,
+      })
+    ).toBe('10');
+
+    expect(
+      resolveRefreshedActiveSessionId({
+        sessions,
+        preferredId: 'deleted-preferred',
+        activeSessionId: '9',
+        hasDraftSession: false,
+      })
+    ).toBe('10');
+
+    expect(
+      resolveRefreshedActiveSessionId({
+        sessions,
+        preferredId: '9',
+        activeSessionId: 'deleted-id',
+        hasDraftSession: false,
+      })
+    ).toBe(null);
+  });
+
+  it('formats concise deterministic timestamps for session rows', () => {
+    const now = new Date(2026, 11, 26, 14, 30, 0).getTime();
+    const todayMorning = new Date(2026, 11, 26, 9, 5, 0).getTime();
+    const yesterdayEvening = new Date(2026, 11, 25, 21, 45, 0).getTime();
+    const earlierSameYear = new Date(2026, 11, 18, 12, 0, 0).getTime();
+    const lastYear = new Date(2025, 0, 7, 10, 0, 0).getTime();
+
+    expect(formatHunterSessionTime(0, now)).toBe('');
+    expect(formatHunterSessionTime(todayMorning, now)).toBe('09:05');
+    expect(formatHunterSessionTime(yesterdayEvening, now)).toBe('21:45');
+    expect(formatHunterSessionTime(earlierSameYear, now)).toBe('Dec 18');
+    expect(formatHunterSessionTime(lastYear, now)).toBe('Jan 7, 2025');
   });
 });
