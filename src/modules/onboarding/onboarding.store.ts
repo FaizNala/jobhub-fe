@@ -4,11 +4,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface CandidateProfile {
   role: string;
+  roles?: string[];
   seniority: string;
   techStack: string[];
   skills?: string[];
   workMode: 'remote' | 'hybrid' | 'onsite';
+  workModes?: ('remote' | 'hybrid' | 'onsite')[];
   targetLocation?: string;
+  targetLocations?: string[];
   targetSalary?: string;
   salaryCurrency?: 'IDR' | 'USD' | 'SGD' | 'EUR';
   salaryMin?: number;
@@ -18,23 +21,30 @@ export interface CandidateProfile {
 export interface OnboardingState {
   hasCompletedWalkthrough: boolean;
   hasCompletedProfileSetup: boolean;
+  pendingProfileSetupUserId: string | null;
   candidateProfile: CandidateProfile;
   isHydrated: boolean;
 
   // Actions
   completeWalkthrough: () => void;
   saveProfileSetup: (profile: Partial<CandidateProfile>) => void;
+  markProfileSetupPending: (userId: string) => void;
+  clearProfileSetupPending: () => void;
+  resetCandidateDraft: () => void;
   resetOnboarding: () => void;
   setHydrated: (hydrated: boolean) => void;
 }
 
 export const DEFAULT_CANDIDATE_PROFILE: CandidateProfile = {
-  role: 'Product & Project Management',
-  seniority: 'Senior (5-8 yrs)',
-  techStack: ['Project Management', 'Product Strategy', 'Data Analysis', 'Leadership'],
-  skills: ['Project Management', 'Product Strategy', 'Data Analysis', 'Leadership'],
+  role: '',
+  roles: [],
+  seniority: '',
+  techStack: [],
+  skills: [],
   workMode: 'remote',
-  targetLocation: 'Indonesia',
+  workModes: [],
+  targetLocation: '',
+  targetLocations: [],
   targetSalary: '',
   salaryCurrency: 'IDR',
   salaryPeriod: 'monthly',
@@ -45,6 +55,7 @@ export const useOnboardingStore = create<OnboardingState>()(
     (set) => ({
       hasCompletedWalkthrough: false,
       hasCompletedProfileSetup: false,
+      pendingProfileSetupUserId: null,
       candidateProfile: DEFAULT_CANDIDATE_PROFILE,
       isHydrated: false,
 
@@ -56,16 +67,35 @@ export const useOnboardingStore = create<OnboardingState>()(
       saveProfileSetup: (partialProfile) =>
         set((state) => ({
           hasCompletedProfileSetup: true,
+          pendingProfileSetupUserId: null,
           candidateProfile: {
             ...state.candidateProfile,
             ...partialProfile,
           },
         })),
 
+      markProfileSetupPending: (userId: string) =>
+        set({
+          pendingProfileSetupUserId: userId,
+        }),
+
+      clearProfileSetupPending: () =>
+        set({
+          pendingProfileSetupUserId: null,
+        }),
+
+      resetCandidateDraft: () =>
+        set({
+          hasCompletedProfileSetup: false,
+          pendingProfileSetupUserId: null,
+          candidateProfile: DEFAULT_CANDIDATE_PROFILE,
+        }),
+
       resetOnboarding: () =>
         set({
           hasCompletedWalkthrough: false,
           hasCompletedProfileSetup: false,
+          pendingProfileSetupUserId: null,
           candidateProfile: DEFAULT_CANDIDATE_PROFILE,
         }),
 
@@ -80,6 +110,7 @@ export const useOnboardingStore = create<OnboardingState>()(
       partialize: (state) => ({
         hasCompletedWalkthrough: state.hasCompletedWalkthrough,
         hasCompletedProfileSetup: state.hasCompletedProfileSetup,
+        pendingProfileSetupUserId: state.pendingProfileSetupUserId,
         candidateProfile: state.candidateProfile,
       }),
       onRehydrateStorage: () => (state) => {

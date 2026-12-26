@@ -20,7 +20,6 @@ import { useHunterChat } from '../hunter.hooks';
 import { useHunterLaunchStore } from '../hunter-launch.store';
 import type {
   HunterAttachment,
-  HunterFocusContext,
   HunterMentionOption,
 } from '../hunter.types';
 import { useCvDocuments } from '@/modules/cv-studio';
@@ -43,6 +42,7 @@ export function HunterChatView() {
     sessions,
     activeSessionId,
     activeSession,
+    isDraftSession,
     messages,
     isInitialLoading,
     isLoadingMessages,
@@ -55,7 +55,7 @@ export function HunterChatView() {
     retryLastPrompt,
     clearError,
     switchSession,
-    createNewSession,
+    startDraftSession,
     updateActiveSessionFocus,
     deleteSession,
   } = useHunterChat({ deferInitialLoad: Boolean(pendingLaunch) });
@@ -73,6 +73,7 @@ export function HunterChatView() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isDesktopSessionsOpen, setIsDesktopSessionsOpen] = useState(true);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const [lastSettledLayout, setLastSettledLayout] = useState<'welcome' | 'thread'>('welcome');
   const scrollViewRef = useRef<any>(null);
   const shouldAutoScrollRef = useRef(false);
   const isUserDraggingRef = useRef(false);
@@ -82,36 +83,28 @@ export function HunterChatView() {
 
   const focusContext = activeSession?.focusContext ?? null;
 
-  const { isDesktop, isTablet, contentWidth } = useResponsive();
+  const { isDesktop, isTablet, isTabletUp, contentWidth } = useResponsive();
   const showInlineSessionsPane =
     isDesktop && isDesktopSessionsOpen && contentWidth >= 780;
   const chatMaxWidth = isDesktop
-    ? 840
+    ? 760
     : isTablet
-      ? 760
+      ? 720
       : Layout.maxWidthContent;
-
-  const failedLaunchRef = useRef<{
-    title: string;
-    focus: HunterFocusContext;
-    initialDraft?: string;
-  } | null>(null);
 
   useEffect(() => {
     if (!pendingLaunch) return;
     const launch = useHunterLaunchStore.getState().consumeLaunch();
     if (!launch) return;
-    const rawTitle = launch.title?.trim() || launch.focus.label || 'New Hunt';
+    const rawTitle = launch.title?.trim() || launch.focus.label || 'New chat';
     const title = rawTitle.length > 42 ? `${rawTitle.slice(0, 39)}...` : rawTitle;
-    failedLaunchRef.current = { title, focus: launch.focus, initialDraft: launch.initialDraft };
-    void createNewSession({ title, focusContext: launch.focus }).then((created) => {
-      if (!created) return;
-      failedLaunchRef.current = null;
+    queueMicrotask(() => {
+      startDraftSession({ title, focusContext: launch.focus });
       setInputText(launch.initialDraft ?? '');
       setAttachedFile(null);
       setAttachmentError(null);
     });
-  }, [createNewSession, pendingLaunch]);
+  }, [pendingLaunch, startDraftSession]);
 
   useEffect(() => {
     const trimmed = mentionQuery.trim();
@@ -378,7 +371,7 @@ export function HunterChatView() {
   const handleNewChat = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     resetComposer();
-    createNewSession();
+    startDraftSession();
   };
 
   const lastMessage = messages[messages.length - 1];
@@ -387,6 +380,129 @@ export function HunterChatView() {
     lastMessage?.role === 'agent' &&
       lastMessage?.suggestedPrompts &&
       lastMessage.suggestedPrompts.length > 0
+  );
+  const isWelcomeOnlyState =
+    (!isInitialLoading || isDraftSession) &&
+    !isLoadingMessages &&
+    !isHunting &&
+    (messages.length === 0 ||
+      (messages.length === 1 &&
+        messages[0].role === 'agent' &&
+        !messages[0].isStreaming &&
+        (!messages[0].jobs || messages[0].jobs.length === 0) &&
+        (!messages[0].steps || messages[0].steps.length === 0)));
+
+  const hasRoleFocus = Boolean(focusContext?.pipelineItemId || focusContext?.vacancyId);
+  const hasCvFocus = Boolean(focusContext?.cvDocumentId || focusContext?.kind === 'cv');
+  const welcomeStarters = hasRoleFocus
+    ? [
+        'Analyze my fit and key gaps for this role',
+        'Draft a concise application email for this role',
+        'Prepare 5 likely interview questions for this role',
+        'Suggest CV bullet improvements for this role',
+      ]
+    : hasCvFocus
+      ? [
+          'Review my CV and flag the weakest bullets',
+          'Tighten my experience highlights with clearer impact',
+          'Check which roles fit my current CV best',
+          'Scout open roles matching my CV and preferences',
+        ]
+      : [
+          'Review my primary CV and spot quick wins',
+          'Compare my shortlisted Tracker roles and prioritize',
+          'Prep interview answers based on my experience',
+          'Scout remote roles matching my profile',
+        ];
+
+  const isLoadingState = (isInitialLoading && !isDraftSession) || isLoadingMessages;
+  if (isHunting && lastSettledLayout !== 'thread') {
+    setLastSettledLayout('thread');
+  } else if (!isLoadingState && !isHunting) {
+    const nextLayout: 'welcome' | 'thread' = isWelcomeOnlyState ? 'welcome' : 'thread';
+    if (lastSettledLayout !== nextLayout) {
+      setLastSettledLayout(nextLayout);
+    }
+  }
+  const showCenteredDesktopWelcome =
+    isTabletUp &&
+    !isHunting &&
+    (isLoadingState ? lastSettledLayout === 'welcome' : isWelcomeOnlyState);
+  const isEmptyPersistedSession =
+    !isDraftSession && !focusContext && Boolean(activeSession?.id);
+  const welcomeSubtitleText = focusContext
+    ? 'Context attached. Pick a starting point or ask anything below.'
+    : isEmptyPersistedSession
+      ? 'No messages in this conversation yet. Ask anything below or type @ to attach a CV or role.'
+      : 'Review your CV, sharpen tracked roles, prepare for interviews, or scout openings.';
+
+  const composerNode = (
+    <HunterInputBar
+      value={inputText}
+      onChangeText={setInputText}
+      onSend={handleSend}
+      onStop={stopGeneration}
+      isHunting={isHunting}
+      suggestedPrompts={
+        isWelcomeOnlyState || hasInlinePromptsOnLastMsg
+          ? []
+          : suggestedPrompts
+      }
+      onSelectPrompt={handleSelectPrompt}
+      attachment={attachedFile}
+      onPickAttachment={handlePickAttachment}
+      onClearAttachment={() => {
+        setAttachedFile(null);
+        setAttachmentError(null);
+      }}
+      attachmentError={attachmentError}
+      focusContext={focusContext}
+      onClearFocusContext={() => {
+        void updateActiveSessionFocus(null);
+      }}
+      onClearCvFocus={handleClearCvFocus}
+      onClearRoleFocus={handleClearRoleFocus}
+      cvDocuments={cvDocuments}
+      pipelineItems={pipelineItems}
+      jobs={mergedMentionJobs}
+      onSelectMention={handleSelectMention}
+      onMentionQueryChange={setMentionQuery}
+      isSearchingMentions={isSearchingMentions}
+    />
+  );
+
+  const welcomeHeaderNode = (
+    <View style={styles.welcomeHeader}>
+      <Heading style={styles.welcomeTitle}>
+        {focusContext ? focusContext.label : 'Hunter AI'}
+      </Heading>
+      <Body style={styles.welcomeSubtitle}>{welcomeSubtitleText}</Body>
+    </View>
+  );
+
+  const starterGridNode = (
+    <View
+      style={[
+        styles.starterGrid,
+        isTabletUp && styles.starterGridWide,
+      ]}>
+      {welcomeStarters.map((prompt) => (
+        <Pressable
+          key={prompt}
+          onPress={() => handleSelectPrompt(prompt)}
+          style={(state) => [
+            styles.starterCard,
+            isTabletUp && styles.starterCardWide,
+            (state as { hovered?: boolean }).hovered &&
+              styles.starterCardHovered,
+            state.pressed && styles.pressedFade,
+          ]}
+          accessibilityRole="button"
+          accessibilityLabel={prompt}>
+          <Body style={styles.starterCardText}>{prompt}</Body>
+        </Pressable>
+      ))}
+    </View>
   );
 
   return (
@@ -405,12 +521,12 @@ export function HunterChatView() {
               }}
               onCreateNewSession={() => {
                 resetComposer();
-                createNewSession();
+                startDraftSession();
               }}
               onDeleteSession={deleteSession}
               title="Sessions"
               surfaceColor="#F7F9F4"
-              topPadding={14}
+              topPadding={0}
               bottomPadding={16}
             />
           </View>
@@ -419,7 +535,7 @@ export function HunterChatView() {
         <View style={styles.chatPane}>
           {/* Header Bar */}
           <View style={styles.headerOuter}>
-            <View style={[styles.header, { maxWidth: chatMaxWidth }]}>
+            <View style={styles.header}>
               <Pressable
                 onPress={handleToggleSessionsPane}
                 style={state => [
@@ -443,22 +559,26 @@ export function HunterChatView() {
                 <Heading
                   style={[styles.headerTitle, isDesktop && styles.headerTitleDesktop]}
                   numberOfLines={1}>
-                  {activeSession?.title || 'New Hunt'}
+                  {activeSession?.title || 'New chat'}
                 </Heading>
               </View>
 
-              <Pressable
-                onPress={handleNewChat}
-                style={state => [
-                  styles.headerIconButton,
-                  isDesktop && styles.headerIconButtonDesktop,
-                  (state as { hovered?: boolean }).hovered && styles.headerIconButtonHovered,
-                  state.pressed && styles.headerIconButtonPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Start a new chat">
-                <SquarePen size={19} color="#121212" />
-              </Pressable>
+              {!showInlineSessionsPane ? (
+                <Pressable
+                  onPress={handleNewChat}
+                  style={state => [
+                    styles.headerIconButton,
+                    isDesktop && styles.headerIconButtonDesktop,
+                    (state as { hovered?: boolean }).hovered && styles.headerIconButtonHovered,
+                    state.pressed && styles.headerIconButtonPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Start a new chat">
+                  <SquarePen size={19} color="#121212" />
+                </Pressable>
+              ) : (
+                <View style={styles.headerSpacer} />
+              )}
             </View>
           </View>
 
@@ -468,7 +588,9 @@ export function HunterChatView() {
             keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}>
             {/* Inline Calm Notice + Recovery Action */}
             {error ? (
-              <View style={[styles.errorBannerWrap, { maxWidth: chatMaxWidth }]}>
+              <View
+                key="hunter-error"
+                style={[styles.errorBannerWrap, { maxWidth: chatMaxWidth }]}>
                 <View style={styles.errorBanner} accessibilityLiveRegion="polite">
                   <AlertCircle size={16} color="#7A5806" />
                   <Body style={styles.errorBannerText}>{error}</Body>
@@ -477,18 +599,6 @@ export function HunterChatView() {
                       if (isInsufficientCredits) {
                         clearError();
                         router.push('/billing' as any);
-                      } else if (failedLaunchRef.current) {
-                        const failed = failedLaunchRef.current;
-                        void createNewSession({
-                          title: failed.title,
-                          focusContext: failed.focus,
-                        }).then((created) => {
-                          if (!created) return;
-                          failedLaunchRef.current = null;
-                          setInputText(failed.initialDraft ?? '');
-                          setAttachedFile(null);
-                          setAttachmentError(null);
-                        });
                       } else {
                         retryLastPrompt();
                       }
@@ -500,7 +610,7 @@ export function HunterChatView() {
                     accessibilityRole="button"
                     accessibilityLabel={isInsufficientCredits ? 'Top up credits in Billing' : 'Retry failed action'}>
                     <Label style={styles.errorRetryText}>
-                      {isInsufficientCredits ? 'TOP UP' : 'RETRY'}
+                      {isInsufficientCredits ? 'Top up' : 'Retry'}
                     </Label>
                   </Pressable>
                   <Pressable
@@ -517,126 +627,140 @@ export function HunterChatView() {
               </View>
             ) : null}
 
-            {/* Messages Stream */}
-            <ScrollView
-              ref={scrollViewRef}
-              style={styles.messagesScroll}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              scrollEventThrottle={100}
-              onScrollBeginDrag={() => {
-                isUserDraggingRef.current = true;
-                shouldAutoScrollRef.current = false;
-                pendingInitialScrollRef.current = false;
-              }}
-              onScrollEndDrag={event => {
-                isUserDraggingRef.current = false;
-                const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-                const isNearBottom =
-                  contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
-                shouldAutoScrollRef.current = isHunting && isNearBottom;
-              }}
-              onMomentumScrollEnd={event => {
-                isUserDraggingRef.current = false;
-                const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-                const isNearBottom =
-                  contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
-                shouldAutoScrollRef.current = isHunting && isNearBottom;
-              }}
-              onScroll={event => {
-                const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-                const isNearBottom =
-                  contentOffset.y + layoutMeasurement.height >= contentSize.height - 56;
-                if (!isNearBottom) {
-                  shouldAutoScrollRef.current = false;
-                } else if (!isUserDraggingRef.current && isHunting) {
-                  shouldAutoScrollRef.current = true;
-                }
-              }}
-              onContentSizeChange={(_width, height) => {
-                const delta = Math.abs(height - lastContentHeightRef.current);
-                if (delta < 8) {
-                  return;
-                }
-                lastContentHeightRef.current = height;
-                if (isHunting && shouldAutoScrollRef.current && !isUserDraggingRef.current) {
-                  scrollViewRef.current?.scrollToEnd({ animated: false });
-                }
-              }}
-              contentContainerStyle={styles.scrollContent}>
-              <View style={[styles.streamWrapper, { maxWidth: chatMaxWidth }]}>
-                {(isInitialLoading || isLoadingMessages) && messages.length === 0 ? (
-                  <View style={styles.stateBox} accessibilityLiveRegion="polite">
-                    <ActivityIndicator size="small" color="#121212" />
-                    <Body style={styles.stateBody}>Loading your Hunter workspace...</Body>
+            {/* Primary Stage: Welcome top slot OR Messages stream */}
+            <View key="hunter-stage" style={styles.stageFlex}>
+              {showCenteredDesktopWelcome ? (
+                <View style={styles.desktopWelcomeTopSlot}>
+                  <View style={[styles.desktopWelcomeInner, { maxWidth: chatMaxWidth }]}>
+                    {isLoadingState ? (
+                      <View style={styles.welcomeLoadingBox} accessibilityLiveRegion="polite">
+                        <ActivityIndicator size="small" color="#121212" />
+                        <Body style={styles.stateBody}>Loading conversation...</Body>
+                      </View>
+                    ) : (
+                      welcomeHeaderNode
+                    )}
                   </View>
-                ) : messages.length === 0 ? (
-                  <View style={styles.stateBox}>
-                    <Heading style={styles.stateTitle}>Start a new career hunt</Heading>
-                    <Body style={styles.stateBody}>
-                      Describe the role, work setup, or compensation range you want to explore.
-                    </Body>
-                  </View>
-                ) : (
-                  messages.map((msg, index) => (
-                    <HunterMessageBubble
-                      key={msg.id}
-                      message={msg}
-                      isLatestMessage={index === messages.length - 1}
-                      isSessionHunting={isHunting}
-                      onSelectJob={handleSelectJob}
-                      onSelectPrompt={handleSelectPrompt}
-                    />
-                  ))
-                )}
+                </View>
+              ) : (
+                <ScrollView
+                  ref={scrollViewRef}
+                  style={styles.messagesScroll}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  scrollEventThrottle={100}
+                  onScrollBeginDrag={() => {
+                    isUserDraggingRef.current = true;
+                    shouldAutoScrollRef.current = false;
+                    pendingInitialScrollRef.current = false;
+                  }}
+                  onScrollEndDrag={event => {
+                    isUserDraggingRef.current = false;
+                    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+                    const isNearBottom =
+                      contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+                    shouldAutoScrollRef.current = isHunting && isNearBottom;
+                  }}
+                  onMomentumScrollEnd={event => {
+                    isUserDraggingRef.current = false;
+                    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+                    const isNearBottom =
+                      contentOffset.y + layoutMeasurement.height >= contentSize.height - 48;
+                    shouldAutoScrollRef.current = isHunting && isNearBottom;
+                  }}
+                  onScroll={event => {
+                    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+                    const isNearBottom =
+                      contentOffset.y + layoutMeasurement.height >= contentSize.height - 56;
+                    if (!isNearBottom) {
+                      shouldAutoScrollRef.current = false;
+                    } else if (!isUserDraggingRef.current && isHunting) {
+                      shouldAutoScrollRef.current = true;
+                    }
+                  }}
+                  onContentSizeChange={(_width, height) => {
+                    const delta = Math.abs(height - lastContentHeightRef.current);
+                    if (delta < 8) {
+                      return;
+                    }
+                    lastContentHeightRef.current = height;
+                    if (isHunting && shouldAutoScrollRef.current && !isUserDraggingRef.current) {
+                      scrollViewRef.current?.scrollToEnd({ animated: false });
+                    }
+                  }}
+                  contentContainerStyle={[
+                    styles.scrollContent,
+                    isWelcomeOnlyState && styles.scrollContentMobileWelcome,
+                  ]}>
+                  <View
+                    style={[
+                      styles.streamWrapper,
+                      { maxWidth: chatMaxWidth },
+                      isWelcomeOnlyState && styles.welcomeStreamWrapper,
+                    ]}>
+                    {isLoadingState && messages.length === 0 ? (
+                      <View style={styles.stateBox} accessibilityLiveRegion="polite">
+                        <ActivityIndicator size="small" color="#121212" />
+                        <Body style={styles.stateBody}>Loading conversation...</Body>
+                      </View>
+                    ) : isWelcomeOnlyState ? (
+                      <View style={styles.welcomeContainer}>
+                        {welcomeHeaderNode}
+                        {starterGridNode}
+                      </View>
+                    ) : (
+                      messages.map((msg, index) => (
+                        <HunterMessageBubble
+                          key={msg.id}
+                          message={msg}
+                          isFirstMessage={index === 0}
+                          isLatestMessage={index === messages.length - 1}
+                          isSessionHunting={isHunting}
+                          onSelectJob={handleSelectJob}
+                          onSelectPrompt={handleSelectPrompt}
+                        />
+                      ))
+                    )}
 
-                {/* Minimalist scouting indicator before live ticker steps arrive */}
-                {isHunting && !hasStreamingMsg ? (
-                  <View style={styles.huntingIndicatorRow} accessibilityLiveRegion="polite">
-                    <View style={styles.huntingBadge}>
-                      <View style={styles.huntingPulseDot} />
-                      <Body style={styles.huntingText}>Scouting opportunities...</Body>
-                    </View>
+                    {/* Minimalist scouting indicator before live ticker steps arrive */}
+                    {isHunting && !hasStreamingMsg ? (
+                      <View style={styles.huntingIndicatorRow} accessibilityLiveRegion="polite">
+                        <View style={styles.huntingBadge}>
+                          <View style={styles.huntingPulseDot} />
+                          <Body style={styles.huntingText}>Scouting opportunities...</Body>
+                        </View>
+                      </View>
+                    ) : null}
                   </View>
-                ) : null}
-              </View>
-            </ScrollView>
+                </ScrollView>
+              )}
+            </View>
 
-            {/* Input Bar (Synced with FloatingDock bottom clearance on mobile/tablet) */}
+            {/* Single Persistent Composer Instance (never unmounts between welcome & thread) */}
             <View
+              key="hunter-composer"
               style={[
                 styles.inputWrapper,
-                { maxWidth: chatMaxWidth, paddingBottom: isKeyboardVisible ? 8 : dockClearance },
+                {
+                  maxWidth: chatMaxWidth,
+                  paddingBottom: showCenteredDesktopWelcome
+                    ? 0
+                    : isKeyboardVisible
+                      ? 8
+                      : dockClearance,
+                },
               ]}>
-              <HunterInputBar
-                value={inputText}
-                onChangeText={setInputText}
-                onSend={handleSend}
-                onStop={stopGeneration}
-                isHunting={isHunting}
-                suggestedPrompts={hasInlinePromptsOnLastMsg ? [] : suggestedPrompts}
-                onSelectPrompt={handleSelectPrompt}
-                attachment={attachedFile}
-                onPickAttachment={handlePickAttachment}
-                onClearAttachment={() => {
-                  setAttachedFile(null);
-                  setAttachmentError(null);
-                }}
-                attachmentError={attachmentError}
-                focusContext={focusContext}
-                onClearFocusContext={() => {
-                  void updateActiveSessionFocus(null);
-                }}
-                onClearCvFocus={handleClearCvFocus}
-                onClearRoleFocus={handleClearRoleFocus}
-                cvDocuments={cvDocuments}
-                pipelineItems={pipelineItems}
-                jobs={mergedMentionJobs}
-                onSelectMention={handleSelectMention}
-                onMentionQueryChange={setMentionQuery}
-                isSearchingMentions={isSearchingMentions}
-              />
+              {composerNode}
             </View>
+
+            {/* Desktop Welcome Starter Grid below Composer */}
+            {showCenteredDesktopWelcome ? (
+              <View key="hunter-starters" style={styles.desktopWelcomeBottomSlot}>
+                <View style={[styles.desktopWelcomeStartersInner, { maxWidth: chatMaxWidth }]}>
+                  {isLoadingState ? null : starterGridNode}
+                </View>
+              </View>
+            ) : null}
           </KeyboardAvoidingView>
         </View>
       </View>
@@ -660,7 +784,7 @@ export function HunterChatView() {
         }}
         onCreateNewSession={() => {
           resetComposer();
-          createNewSession();
+          startDraftSession();
         }}
         onDeleteSession={deleteSession}
       />
@@ -702,13 +826,15 @@ const styles = StyleSheet.create({
   },
   header: {
     width: '100%',
-    maxWidth: Layout.maxWidthContent,
-    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    minHeight: 52,
+    paddingHorizontal: 12,
+    height: 52,
+  },
+  headerSpacer: {
+    width: 44,
+    height: 44,
   },
   headerIconButton: {
     width: 44,
@@ -788,10 +914,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   errorRetryText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 12.5,
+    fontWeight: '700',
     color: '#7A5806',
-    letterSpacing: 0.4,
+    letterSpacing: 0.1,
   },
   errorDismissBtn: {
     width: 44,
@@ -805,10 +931,110 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 24,
   },
+  scrollContentMobileWelcome: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    paddingTop: 20,
+    paddingBottom: 12,
+  },
+  stageFlex: {
+    flex: 1,
+    minHeight: 0,
+    minWidth: 0,
+  },
+  desktopWelcomeTopSlot: {
+    flex: 1,
+    minHeight: 0,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingHorizontal: Layout.gutterMobile,
+    paddingBottom: 14,
+  },
+  desktopWelcomeInner: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  welcomeLoadingBox: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  desktopWelcomeBottomSlot: {
+    flex: 1,
+    minHeight: 0,
+    justifyContent: 'flex-start',
+    alignItems: 'center',
+    paddingTop: 14,
+  },
+  desktopWelcomeStartersInner: {
+    width: '100%',
+    paddingHorizontal: Layout.gutterMobile,
+  },
   streamWrapper: {
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',
+  },
+  welcomeStreamWrapper: {
+    paddingHorizontal: Layout.gutterMobile,
+  },
+  welcomeContainer: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    gap: 20,
+  },
+  welcomeHeader: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  welcomeTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#121212',
+    textAlign: 'center',
+    letterSpacing: -0.3,
+  },
+  welcomeSubtitle: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: '#5A5D54',
+    textAlign: 'center',
+    maxWidth: 460,
+  },
+  starterGrid: {
+    gap: 10,
+  },
+  starterGridWide: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  starterCard: {
+    minHeight: 54,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  starterCardWide: {
+    width: '48.5%' as any,
+    flexGrow: 1,
+  },
+  starterCardHovered: {
+    backgroundColor: '#F4F6F0',
+    borderColor: '#121212',
+  },
+  starterCardText: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+    color: '#121212',
   },
   stateBox: {
     paddingHorizontal: 24,
@@ -850,7 +1076,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#15803D',
+    backgroundColor: '#2F4F00',
   },
   huntingText: {
     fontSize: 12,

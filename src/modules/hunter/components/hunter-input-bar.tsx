@@ -3,7 +3,6 @@ import { Colors, Layout, Radius } from "@/constants/theme";
 import { useResponsive } from "@/hooks/use-responsive";
 import * as Haptics from "expo-haptics";
 import {
-  AtSign,
   ArrowUp,
   Bookmark,
   Briefcase,
@@ -97,7 +96,7 @@ export function HunterInputBar({
 }: HunterInputBarProps) {
   const { isTabletUp } = useResponsive();
   const [inputHeight, setInputHeight] = useState(MIN_HEIGHT);
-  const [isMentionManuallyOpen, setIsMentionManuallyOpen] = useState(false);
+  const [dismissedMentionStart, setDismissedMentionStart] = useState<number | null>(null);
   const [highlightedMentionIdx, setHighlightedMentionIdx] = useState(0);
   const isMultiline = inputHeight > MIN_HEIGHT + 4;
   const canSend = (value.trim().length > 0 || Boolean(attachment)) && !isHunting;
@@ -105,25 +104,28 @@ export function HunterInputBar({
 
   const mentionMatch = useMemo(() => extractMentionQuery(value), [value]);
   const mentionOptions = useMemo(() => {
-    const query = mentionMatch.active ? mentionMatch.query : "";
-    return buildHunterMentionOptions(query, pipelineItems, jobs, cvDocuments);
-  }, [cvDocuments, jobs, mentionMatch.active, mentionMatch.query, pipelineItems]);
-  const isMentionOpen = !isHunting && (mentionMatch.active || isMentionManuallyOpen);
+    return buildHunterMentionOptions(mentionMatch.query, pipelineItems, jobs, cvDocuments);
+  }, [cvDocuments, jobs, mentionMatch.query, pipelineItems]);
+  const isMentionOpen =
+    !isHunting &&
+    Boolean(onSelectMention) &&
+    mentionMatch.active &&
+    dismissedMentionStart !== mentionMatch.startIndex;
   const safeHighlightIdx =
     mentionOptions.length > 0
       ? Math.min(highlightedMentionIdx, mentionOptions.length - 1)
       : 0;
 
   useEffect(() => {
-    onMentionQueryChange?.(isMentionOpen && mentionMatch.active ? mentionMatch.query : "");
-  }, [isMentionOpen, mentionMatch.active, mentionMatch.query, onMentionQueryChange]);
+    onMentionQueryChange?.(isMentionOpen ? mentionMatch.query : "");
+  }, [isMentionOpen, mentionMatch.query, onMentionQueryChange]);
 
   const handleSelectMentionOption = (option: HunterMentionOption) => {
     Haptics.selectionAsync().catch(() => {});
     if (mentionMatch.active) {
       onChangeText(stripMentionToken(value, mentionMatch.startIndex));
     }
-    setIsMentionManuallyOpen(false);
+    setDismissedMentionStart(null);
     setHighlightedMentionIdx(0);
     onSelectMention?.(option);
     if (Platform.OS === "web") {
@@ -134,7 +136,7 @@ export function HunterInputBar({
   const handleSend = async () => {
     if (!canSend) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setIsMentionManuallyOpen(false);
+    setDismissedMentionStart(null);
     const textToSend = value;
     onChangeText("");
     setInputHeight(MIN_HEIGHT);
@@ -155,7 +157,7 @@ export function HunterInputBar({
     if (isMentionOpen) {
       if (key === "Escape") {
         e.preventDefault?.();
-        setIsMentionManuallyOpen(false);
+        setDismissedMentionStart(mentionMatch.startIndex);
         return;
       }
       if (key === "ArrowDown" && mentionOptions.length > 0) {
@@ -184,6 +186,7 @@ export function HunterInputBar({
 
   const handlePromptPress = (prompt: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setDismissedMentionStart(null);
     if (onSelectPrompt) {
       onSelectPrompt(prompt);
     } else {
@@ -236,17 +239,21 @@ export function HunterInputBar({
               ) : null}
             </View>
             <Pressable
-              onPress={() => setIsMentionManuallyOpen(false)}
-              hitSlop={6}
+              onPress={() => {
+                setDismissedMentionStart(mentionMatch.startIndex);
+              }}
               style={styles.mentionCloseBtn}
               accessibilityRole="button"
               accessibilityLabel="Close mention picker"
             >
-              <X size={13} color="#5A5D54" />
+              <X size={15} color="#5A5D54" />
             </Pressable>
           </View>
           <ScrollView
-            style={styles.mentionListScroll}
+            style={[
+              styles.mentionListScroll,
+              { maxHeight: isTabletUp ? 240 : 180 },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={true}
           >
@@ -460,47 +467,38 @@ export function HunterInputBar({
             styles.attachButton,
             !isHunting && (state as { hovered?: boolean }).hovered && styles.attachButtonPressed,
             state.pressed && !isHunting && styles.attachButtonPressed,
+            Platform.OS === "web"
+              ? ({ cursor: isHunting ? "not-allowed" : "pointer" } as any)
+              : null,
           ]}
           accessibilityRole="button"
           accessibilityLabel="Attach PDF resume"
           accessibilityState={{ disabled: isHunting }}
+          {...(Platform.OS === "web" ? ({ title: "Attach PDF resume" } as any) : null)}
         >
           <Paperclip size={18} color={isHunting ? "#9CA3AF" : "#121212"} />
         </Pressable>
-
-        {onSelectMention ? (
-          <Pressable
-            onPress={() => {
-              if (isHunting) return;
-              Haptics.selectionAsync().catch(() => {});
-              setHighlightedMentionIdx(0);
-              setIsMentionManuallyOpen((prev) => !prev);
-            }}
-            disabled={isHunting}
-            style={(state) => [
-              styles.mentionTriggerBtn,
-              isMentionOpen && styles.attachButtonPressed,
-              !isHunting && (state as { hovered?: boolean }).hovered && styles.attachButtonPressed,
-              state.pressed && !isHunting && styles.attachButtonPressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Mention CV or job"
-            accessibilityState={{ expanded: isMentionOpen, disabled: isHunting }}
-          >
-            <AtSign size={17} color={isHunting ? "#9CA3AF" : "#121212"} />
-          </Pressable>
-        ) : null}
 
         <TextInput
           ref={inputRef}
           value={value}
           onChangeText={(text) => {
             if (!text) setInputHeight(MIN_HEIGHT);
+            if (dismissedMentionStart !== null) {
+              const nextMatch = extractMentionQuery(text);
+              if (!nextMatch.active || nextMatch.startIndex !== dismissedMentionStart) {
+                setDismissedMentionStart(null);
+              }
+            }
             onChangeText(text);
           }}
           onContentSizeChange={handleContentSizeChange}
           onKeyPress={handleKeyPress}
-          placeholder="Ask Hunter..."
+          placeholder={
+            isTabletUp
+              ? "Ask Hunter... type @ to attach a CV or role"
+              : "Ask Hunter... type @ for CV/role"
+          }
           placeholderTextColor="#5A5D54"
           multiline
           maxLength={12000}
@@ -521,6 +519,9 @@ export function HunterInputBar({
               styles.sendButton,
               styles.sendButtonStop,
               state.pressed && Boolean(onStop) && styles.sendButtonPressed,
+              Platform.OS === "web"
+                ? ({ cursor: !onStop ? "not-allowed" : "pointer" } as any)
+                : null,
             ]}
             accessibilityRole="button"
             accessibilityState={{ busy: true, disabled: !onStop }}
@@ -536,6 +537,9 @@ export function HunterInputBar({
               styles.sendButton,
               canSend ? styles.sendButtonActive : styles.sendButtonDisabled,
               state.pressed && canSend && styles.sendButtonPressed,
+              Platform.OS === "web"
+                ? ({ cursor: canSend ? "pointer" : "not-allowed" } as any)
+                : null,
             ]}
             accessibilityRole="button"
             accessibilityState={{ busy: false, disabled: !canSend }}
@@ -543,7 +547,7 @@ export function HunterInputBar({
           >
             <ArrowUp
               size={17}
-              color={canSend ? "#121212" : "#9CA3AF"}
+              color={canSend ? "#121212" : "#5A5D54"}
               strokeWidth={2.5}
             />
           </Pressable>
@@ -578,10 +582,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   quickPillWide: {
-    minHeight: 38,
+    minHeight: 44,
     borderRadius: Radius.full,
     borderCurve: "continuous",
-    paddingVertical: 7,
+    paddingVertical: 10,
   },
   quickPillPressed: {
     backgroundColor: "#EFF3E8",
@@ -622,15 +626,6 @@ const styles = StyleSheet.create({
   attachButtonPressed: {
     backgroundColor: "#EAEFE2",
   },
-  mentionTriggerBtn: {
-    width: 38,
-    height: 44,
-    borderRadius: Radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
-  },
   mentionPanel: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
@@ -643,8 +638,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingLeft: 12,
+    paddingRight: 2,
+    minHeight: 44,
     backgroundColor: "#F8FAF4",
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.border,
@@ -655,18 +651,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   mentionHeaderTitle: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: "700",
     color: "#3E4239",
-    letterSpacing: 0.3,
   },
   mentionCloseBtn: {
-    padding: 4,
-    borderRadius: Radius.xs,
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: Radius.sm,
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   mentionListScroll: {
-    maxHeight: 220,
+    maxHeight: 240,
   },
   mentionEmptyText: {
     fontSize: 12,
@@ -780,8 +778,9 @@ const styles = StyleSheet.create({
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   attachmentClearBtnCompact: {
-    width: 30,
-    height: 30,
+    width: 44,
+    height: 44,
+    marginRight: -4,
     borderRadius: Radius.full,
     alignItems: "center",
     justifyContent: "center",
@@ -816,7 +815,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
-    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   sendButtonActive: {
     backgroundColor: "#B8F23E",

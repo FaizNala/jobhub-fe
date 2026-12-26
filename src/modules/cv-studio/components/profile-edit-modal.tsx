@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -17,6 +17,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 import { Body, Heading, Label, Text, TextInput } from '@/components/atoms/typography';
 import {
   CandidateProfile,
+  JobPreferences,
   UpdateProfileDto,
   WorkModelType,
 } from '../cv.types';
@@ -30,17 +31,93 @@ export interface ProfileEditModalProps {
 
 const AVAILABLE_WORK_MODELS: WorkModelType[] = ['Remote', 'Hybrid', 'On-Site'];
 const ROLE_SUGGESTIONS = [
+  'Fullstack Engineer',
   'Product Manager',
-  'Senior Engineer',
-  'Operations Lead',
-  'Growth Strategist',
+  'UI/UX Designer',
+  'Data Analyst',
 ];
 const LOCATION_SUGGESTIONS = [
-  'Remote (Global)',
-  'Jakarta / Hybrid',
+  'Indonesia',
+  'Jakarta',
+  'Bandung',
   'Singapore',
-  'San Francisco, CA',
+  'Remote (Global)',
 ];
+
+function normalizeList(items: string[]): string[] {
+  return Array.from(new Set(items.map(i => i.trim().toLowerCase()).filter(Boolean))).sort();
+}
+
+function deriveStructuredCompensation(
+  rawText: string,
+  existingPrefs?: JobPreferences
+): Pick<JobPreferences, 'minCompensation' | 'salaryMin' | 'salaryCurrency' | 'salaryPeriod'> {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return {
+      minCompensation: '',
+      salaryMin: undefined,
+      salaryCurrency: undefined,
+      salaryPeriod: undefined,
+    };
+  }
+
+  if (trimmed === (existingPrefs?.minCompensation ?? '').trim()) {
+    return {
+      minCompensation: trimmed,
+      salaryMin: existingPrefs?.salaryMin,
+      salaryCurrency: existingPrefs?.salaryCurrency,
+      salaryPeriod: existingPrefs?.salaryPeriod,
+    };
+  }
+
+  const lower = trimmed.toLowerCase();
+  let salaryCurrency: string | undefined;
+  if (/\b(rp|idr)\b/.test(lower) || lower.startsWith('rp')) {
+    salaryCurrency = 'IDR';
+  } else if (lower.includes('s$') || /\bsgd\b/.test(lower)) {
+    salaryCurrency = 'SGD';
+  } else if (lower.includes('€') || /\beur\b/.test(lower)) {
+    salaryCurrency = 'EUR';
+  } else if (lower.includes('$') || /\busd\b/.test(lower)) {
+    salaryCurrency = 'USD';
+  }
+
+  let salaryPeriod: 'monthly' | 'yearly' | undefined;
+  if (/\/\s*yr|\byear|\bannual|\bpa\b/.test(lower)) {
+    salaryPeriod = 'yearly';
+  } else if (/\/\s*mo|\bmonth|\bbln\b|\bbulan/.test(lower)) {
+    salaryPeriod = 'monthly';
+  } else if (salaryCurrency === 'IDR' || salaryCurrency === 'SGD') {
+    salaryPeriod = 'monthly';
+  } else if (salaryCurrency === 'USD' || salaryCurrency === 'EUR') {
+    salaryPeriod = 'yearly';
+  }
+
+  const amountMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(jt|juta|m|k)?/);
+  let salaryMin: number | undefined;
+  if (amountMatch) {
+    const rawNum = amountMatch[1].replace(/,/g, '');
+    const parsed = Number.parseFloat(rawNum);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const unit = amountMatch[2];
+      if (unit === 'jt' || unit === 'juta' || unit === 'm') {
+        salaryMin = Math.round(parsed * 1_000_000);
+      } else if (unit === 'k') {
+        salaryMin = Math.round(parsed * 1_000);
+      } else {
+        salaryMin = Math.round(parsed);
+      }
+    }
+  }
+
+  return {
+    minCompensation: trimmed,
+    salaryMin,
+    salaryCurrency,
+    salaryPeriod,
+  };
+}
 
 export const ProfileEditModal: React.FC<ProfileEditModalProps> = (props) => {
   if (!props.visible) return null;
@@ -60,24 +137,29 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
+  const initialRoles = useMemo(
+    () => profile?.preferences?.targetRoles ?? [],
+    [profile?.preferences?.targetRoles]
+  );
+  const initialModels = useMemo<WorkModelType[]>(() => {
+    const models = profile?.preferences?.workModels;
+    return models && models.length > 0 ? models : ['Remote', 'Hybrid'];
+  }, [profile?.preferences?.workModels]);
+  const initialLocations = useMemo(
+    () => profile?.preferences?.targetLocations ?? [],
+    [profile?.preferences?.targetLocations]
+  );
+
   const [fullName, setFullName] = useState(profile?.fullName ?? '');
   const [headline, setHeadline] = useState(profile?.headline ?? '');
   const [location, setLocation] = useState(profile?.location ?? '');
 
-  const [targetRoles, setTargetRoles] = useState<string[]>(
-    profile?.preferences?.targetRoles ?? []
-  );
+  const [targetRoles, setTargetRoles] = useState<string[]>(initialRoles);
   const [newRoleInput, setNewRoleInput] = useState('');
 
-  const [workModels, setWorkModels] = useState<WorkModelType[]>(
-    profile?.preferences?.workModels && profile.preferences.workModels.length > 0
-      ? profile.preferences.workModels
-      : ['Remote', 'Hybrid']
-  );
+  const [workModels, setWorkModels] = useState<WorkModelType[]>(initialModels);
 
-  const [targetLocations, setTargetLocations] = useState<string[]>(
-    profile?.preferences?.targetLocations ?? []
-  );
+  const [targetLocations, setTargetLocations] = useState<string[]>(initialLocations);
   const [newLocationInput, setNewLocationInput] = useState('');
 
   const [minCompensation, setMinCompensation] = useState(
@@ -85,12 +167,53 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
   );
 
   const [isSaving, setIsSaving] = useState(false);
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const handleRequestClose = () => {
-    if (!isSaving) {
-      onClose();
+  const isDirty = useMemo(() => {
+    if (fullName !== (profile?.fullName ?? '')) return true;
+    if (headline !== (profile?.headline ?? '')) return true;
+    if (location !== (profile?.location ?? '')) return true;
+    if (minCompensation !== (profile?.preferences?.minCompensation ?? '')) return true;
+    if (newRoleInput.trim().length > 0 || newLocationInput.trim().length > 0) return true;
+    if (normalizeList(targetRoles).join('|') !== normalizeList(initialRoles).join('|')) {
+      return true;
     }
+    if (normalizeList(workModels).join('|') !== normalizeList(initialModels).join('|')) {
+      return true;
+    }
+    if (
+      normalizeList(targetLocations).join('|') !== normalizeList(initialLocations).join('|')
+    ) {
+      return true;
+    }
+    return false;
+  }, [
+    fullName,
+    headline,
+    initialLocations,
+    initialModels,
+    initialRoles,
+    location,
+    minCompensation,
+    newLocationInput,
+    newRoleInput,
+    profile?.fullName,
+    profile?.headline,
+    profile?.location,
+    profile?.preferences?.minCompensation,
+    targetLocations,
+    targetRoles,
+    workModels,
+  ]);
+
+  const handleRequestClose = () => {
+    if (isSaving) return;
+    if (isDirty) {
+      setShowDiscardConfirm(true);
+      return;
+    }
+    onClose();
   };
 
   const handleAddRole = (roleToAdd?: string) => {
@@ -154,7 +277,6 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
       return;
     }
 
-    // Preserve any unsubmitted role/location typed into inputs when saving
     const pendingRole = newRoleInput.trim();
     const nextRoles =
       pendingRole && !targetRoles.some(r => r.toLowerCase() === pendingRole.toLowerCase())
@@ -168,7 +290,10 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
         ? [...targetLocations, pendingLocation]
         : targetLocations;
 
+    const structuredComp = deriveStructuredCompensation(minCompensation, profile?.preferences);
+
     setFormError(null);
+    setShowDiscardConfirm(false);
     setIsSaving(true);
     try {
       await onSave({
@@ -179,7 +304,7 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
           targetRoles: nextRoles,
           workModels,
           targetLocations: nextLocations,
-          minCompensation: minCompensation.trim(),
+          ...structuredComp,
         },
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -204,7 +329,6 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.sheetContainer}>
-        {/* Header */}
         <View style={styles.sheetHeader}>
           <View style={styles.sheetTitleBlock}>
             <Heading style={styles.sheetTitle}>Edit Profile</Heading>
@@ -213,7 +337,7 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
             </Body>
           </View>
           <Pressable
-            onPress={onClose}
+            onPress={handleRequestClose}
             disabled={isSaving}
             style={state => [
               styles.closeButton,
@@ -221,9 +345,6 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
                 ? styles.webSurfaceHover
                 : null,
               state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
             ]}
             accessibilityRole="button"
             accessibilityLabel="Close modal">
@@ -231,325 +352,340 @@ const ProfileEditModalBody: React.FC<ProfileEditModalProps> = ({
           </Pressable>
         </View>
 
-          {formError ? (
-            <View style={styles.formErrorBanner} accessibilityLiveRegion="polite">
-              <Text style={styles.formErrorText}>{formError}</Text>
+        {showDiscardConfirm ? (
+          <View style={styles.discardBanner} accessibilityLiveRegion="polite">
+            <Text style={styles.discardText}>Discard unsaved changes?</Text>
+            <View style={styles.discardActions}>
+              <Pressable
+                onPress={() => setShowDiscardConfirm(false)}
+                style={state => [
+                  styles.discardKeepBtn,
+                  state.pressed && styles.pressedFade,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Keep editing profile">
+                <Label style={styles.discardKeepText}>Keep Editing</Label>
+              </Pressable>
+              <Pressable
+                onPress={onClose}
+                style={state => [
+                  styles.discardConfirmBtn,
+                  state.pressed && styles.pressedFade,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Discard unsaved changes">
+                <Label style={styles.discardConfirmText}>Discard</Label>
+              </Pressable>
             </View>
-          ) : null}
+          </View>
+        ) : null}
 
-          <ScrollView
-            showsVerticalScrollIndicator={true}
-            style={styles.modalScrollView}
-            contentContainerStyle={styles.scrollBody}>
-            {/* Section 1: Identity */}
-            <View style={styles.formSection}>
-              <View style={styles.sectionHeaderRow}>
-                <View style={styles.sectionIcon}>
-                  <User size={13} color="#121212" />
-                </View>
-                <Label style={styles.sectionHeaderLabel}>PROFILE INFORMATION</Label>
-              </View>
+        {formError ? (
+          <View style={styles.formErrorBanner} accessibilityLiveRegion="polite">
+            <Text style={styles.formErrorText}>{formError}</Text>
+          </View>
+        ) : null}
 
-              <View style={styles.inputGroup}>
-                <Label style={styles.inputLabel}>FULL NAME *</Label>
-                <TextInput
-                  style={styles.input}
-                  value={fullName}
-                  onChangeText={text => {
-                    setFullName(text);
-                    if (formError) setFormError(null);
-                  }}
-                  placeholder="e.g. Jordan Mercer"
-                  placeholderTextColor="#5A5D54"
-                />
+        <ScrollView
+          showsVerticalScrollIndicator={true}
+          style={styles.modalScrollView}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollBody}>
+          <View style={styles.formSection}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionIcon}>
+                <User size={13} color="#121212" />
               </View>
-
-              <View style={styles.inputGroup}>
-                <Label style={styles.inputLabel}>CURRENT HEADLINE / ROLE *</Label>
-                <TextInput
-                  style={styles.input}
-                  value={headline}
-                  onChangeText={text => {
-                    setHeadline(text);
-                    if (formError) setFormError(null);
-                  }}
-                  placeholder="e.g. Senior Product Manager & Strategy Lead"
-                  placeholderTextColor="#5A5D54"
-                />
-              </View>
-
-              <View style={styles.inputGroup}>
-                <Label style={styles.inputLabel}>BASE LOCATION</Label>
-                <TextInput
-                  style={styles.input}
-                  value={location}
-                  onChangeText={setLocation}
-                  placeholder="e.g. San Francisco, CA or Remote"
-                  placeholderTextColor="#5A5D54"
-                />
-              </View>
+              <Label style={styles.sectionHeaderLabel}>PROFILE INFORMATION</Label>
             </View>
 
-            {/* Section 2: Job Preferences */}
-            <View style={styles.formSection}>
-              <View style={styles.sectionHeaderRow}>
-                <View style={styles.sectionIcon}>
-                  <Briefcase size={13} color="#121212" />
-                </View>
-                <Label style={styles.sectionHeaderLabel}>TARGET ROLES & PREFERENCES</Label>
+            <View style={styles.inputGroup}>
+              <Label style={styles.inputLabel}>FULL NAME *</Label>
+              <TextInput
+                style={styles.input}
+                value={fullName}
+                onChangeText={text => {
+                  setFullName(text);
+                  if (formError) setFormError(null);
+                  if (showDiscardConfirm) setShowDiscardConfirm(false);
+                }}
+                placeholder="Your full name"
+                placeholderTextColor="#5A5D54"
+                accessibilityLabel="Full name"
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Label style={styles.inputLabel}>CURRENT HEADLINE / ROLE *</Label>
+              <TextInput
+                style={styles.input}
+                value={headline}
+                onChangeText={text => {
+                  setHeadline(text);
+                  if (formError) setFormError(null);
+                  if (showDiscardConfirm) setShowDiscardConfirm(false);
+                }}
+                placeholder="e.g. Fullstack Engineer or Product Manager"
+                placeholderTextColor="#5A5D54"
+                accessibilityLabel="Current headline or role"
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Label style={styles.inputLabel}>BASE LOCATION</Label>
+              <TextInput
+                style={styles.input}
+                value={location}
+                onChangeText={text => {
+                  setLocation(text);
+                  if (showDiscardConfirm) setShowDiscardConfirm(false);
+                }}
+                placeholder="e.g. Jakarta, Indonesia or Remote"
+                placeholderTextColor="#5A5D54"
+                accessibilityLabel="Base location"
+              />
+            </View>
+          </View>
+
+          <View style={styles.formSection}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={styles.sectionIcon}>
+                <Briefcase size={13} color="#121212" />
+              </View>
+              <Label style={styles.sectionHeaderLabel}>TARGET ROLES & PREFERENCES</Label>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Label style={styles.inputLabel}>TARGET ROLES</Label>
+              <View style={styles.addTagRow}>
+                <TextInput
+                  style={[styles.input, styles.addTagInput]}
+                  value={newRoleInput}
+                  onChangeText={setNewRoleInput}
+                  placeholder="e.g. Backend Engineer"
+                  placeholderTextColor="#5A5D54"
+                  accessibilityLabel="Add a target role"
+                  onSubmitEditing={() => handleAddRole()}
+                  returnKeyType="done"
+                />
+                <Pressable
+                  onPress={() => handleAddRole()}
+                  style={state => [
+                    styles.addTagButton,
+                    process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                      ? styles.webLimeHover
+                      : null,
+                    state.pressed && styles.pressedFade,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add target role">
+                  <Plus size={15} color="#121212" />
+                  <Text style={styles.addTagButtonText}>Add</Text>
+                </Pressable>
               </View>
 
-              {/* Target Roles (Multi-tag) */}
-              <View style={styles.inputGroup}>
-                <Label style={styles.inputLabel}>TARGET ROLES</Label>
-                <View style={styles.addTagRow}>
-                  <TextInput
-                    style={[styles.input, styles.addTagInput]}
-                    value={newRoleInput}
-                    onChangeText={setNewRoleInput}
-                    placeholder="e.g. Staff Engineer"
-                    placeholderTextColor="#5A5D54"
-                    onSubmitEditing={() => handleAddRole()}
-                    returnKeyType="done"
-                  />
-                  <Pressable
-                    onPress={() => handleAddRole()}
-                    style={state => [
-                      styles.addTagButton,
-                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                        ? styles.webLimeHover
-                        : null,
-                      state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
-                    ]}
-                    accessibilityRole="button"
-                    accessibilityLabel="Add target role">
-                    <Plus size={15} color="#121212" />
-                    <Text style={styles.addTagButtonText}>ADD</Text>
-                  </Pressable>
-                </View>
-
-                {targetRoles.length > 0 ? (
-                  <View style={styles.tagsWrapper}>
-                    {targetRoles.map(role => (
-                      <View key={role} style={styles.tagChip}>
-                        <Text style={styles.tagChipText}>{role}</Text>
-                        <Pressable
-                          onPress={() => handleRemoveRole(role)}
-                          style={state => [
-                            styles.tagRemoveBtn,
-                            state.pressed && styles.pressedFade,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Remove role ${role}`}>
-                          <X size={13} color="#2F4F00" />
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-
-                <View style={styles.suggestionsRow}>
-                  {ROLE_SUGGESTIONS.filter(
-                    s => !targetRoles.some(r => r.toLowerCase() === s.toLowerCase())
-                  ).map(s => (
-                    <Pressable
-                      key={s}
-                      onPress={() => handleAddRole(s)}
-                      style={state => [
-                        styles.suggestionPill,
-                        process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                          ? styles.webSurfaceHover
-                          : null,
-                        state.pressed && styles.pressedFade,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add suggested role ${s}`}>
-                      <Text style={styles.suggestionText}>+ {s}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              </View>
-
-              {/* Work Models */}
-              <View style={styles.inputGroup}>
-                <Label style={styles.inputLabel}>WORK MODEL PREFERENCE</Label>
-                <View style={styles.pillsRow}>
-                  {AVAILABLE_WORK_MODELS.map(model => {
-                    const isSelected = workModels.includes(model);
-                    return (
+              {targetRoles.length > 0 ? (
+                <View style={styles.tagsWrapper}>
+                  {targetRoles.map(role => (
+                    <View key={role} style={styles.tagChip}>
+                      <Text style={styles.tagChipText}>{role}</Text>
                       <Pressable
-                        key={model}
-                        onPress={() => handleToggleWorkModel(model)}
+                        onPress={() => handleRemoveRole(role)}
                         style={state => [
-                          styles.selectorPill,
-                          isSelected && styles.selectorPillActive,
-                          process.env.EXPO_OS === 'web' &&
-                          !isSelected &&
-                          (state as { hovered?: boolean }).hovered
-                            ? styles.webSurfaceHover
-                            : null,
+                          styles.tagRemoveBtn,
                           state.pressed && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
                         ]}
                         accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        accessibilityLabel={`Work model ${model}`}>
-                        <Text
-                          style={[
-                            styles.selectorPillText,
-                            isSelected && styles.selectorPillTextActive,
-                          ]}>
-                          {model}
-                        </Text>
+                        accessibilityLabel={`Remove role ${role}`}>
+                        <X size={13} color="#2F4F00" />
                       </Pressable>
-                    );
-                  })}
+                    </View>
+                  ))}
                 </View>
-                <Body style={styles.helperText}>
-                  Select one or more preferred arrangements (at least one required).
-                </Body>
-              </View>
+              ) : null}
 
-              {/* Target Locations */}
-              <View style={styles.inputGroup}>
-                <Label style={styles.inputLabel}>TARGET LOCATIONS / CITIES</Label>
-                <View style={styles.addTagRow}>
-                  <TextInput
-                    style={[styles.input, styles.addTagInput]}
-                    value={newLocationInput}
-                    onChangeText={setNewLocationInput}
-                    placeholder="e.g. Singapore / Remote"
-                    placeholderTextColor="#5A5D54"
-                    onSubmitEditing={() => handleAddLocation()}
-                    returnKeyType="done"
-                  />
+              <View style={styles.suggestionsRow}>
+                {ROLE_SUGGESTIONS.filter(
+                  s => !targetRoles.some(r => r.toLowerCase() === s.toLowerCase())
+                ).map(s => (
                   <Pressable
-                    onPress={() => handleAddLocation()}
+                    key={s}
+                    onPress={() => handleAddRole(s)}
                     style={state => [
-                      styles.addTagButton,
+                      styles.suggestionPill,
                       process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                        ? styles.webLimeHover
+                        ? styles.webSurfaceHover
                         : null,
                       state.pressed && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
                     ]}
                     accessibilityRole="button"
-                    accessibilityLabel="Add target location">
-                    <Plus size={15} color="#121212" />
-                    <Text style={styles.addTagButtonText}>ADD</Text>
+                    accessibilityLabel={`Add suggested role ${s}`}>
+                    <Text style={styles.suggestionText}>+ {s}</Text>
                   </Pressable>
-                </View>
+                ))}
+              </View>
+            </View>
 
-                {targetLocations.length > 0 ? (
-                  <View style={styles.tagsWrapper}>
-                    {targetLocations.map(loc => (
-                      <View key={loc} style={styles.tagChip}>
-                        <Text style={styles.tagChipText}>{loc}</Text>
-                        <Pressable
-                          onPress={() => handleRemoveLocation(loc)}
-                          style={state => [
-                            styles.tagRemoveBtn,
-                            state.pressed && styles.pressedFade,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Remove location ${loc}`}>
-                          <X size={13} color="#2F4F00" />
-                        </Pressable>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-
-                <View style={styles.suggestionsRow}>
-                  {LOCATION_SUGGESTIONS.filter(
-                    s => !targetLocations.some(l => l.toLowerCase() === s.toLowerCase())
-                  ).map(s => (
+            <View style={styles.inputGroup}>
+              <Label style={styles.inputLabel}>WORK MODEL PREFERENCE</Label>
+              <View style={styles.pillsRow}>
+                {AVAILABLE_WORK_MODELS.map(model => {
+                  const isSelected = workModels.includes(model);
+                  return (
                     <Pressable
-                      key={s}
-                      onPress={() => handleAddLocation(s)}
+                      key={model}
+                      onPress={() => handleToggleWorkModel(model)}
                       style={state => [
-                        styles.suggestionPill,
-                        process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        styles.selectorPill,
+                        isSelected && styles.selectorPillActive,
+                        process.env.EXPO_OS === 'web' &&
+                        !isSelected &&
+                        (state as { hovered?: boolean }).hovered
                           ? styles.webSurfaceHover
                           : null,
                         state.pressed && styles.pressedFade,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
                       ]}
                       accessibilityRole="button"
-                      accessibilityLabel={`Add suggested location ${s}`}>
-                      <Text style={styles.suggestionText}>+ {s}</Text>
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={`Work model ${model}`}>
+                      <Text
+                        style={[
+                          styles.selectorPillText,
+                          isSelected && styles.selectorPillTextActive,
+                        ]}>
+                        {model}
+                      </Text>
                     </Pressable>
+                  );
+                })}
+              </View>
+              <Body style={styles.helperText}>
+                Select one or more preferred arrangements (at least one required).
+              </Body>
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Label style={styles.inputLabel}>TARGET LOCATIONS / CITIES</Label>
+              <View style={styles.addTagRow}>
+                <TextInput
+                  style={[styles.input, styles.addTagInput]}
+                  value={newLocationInput}
+                  onChangeText={setNewLocationInput}
+                  placeholder="e.g. Yogyakarta or Singapore"
+                  placeholderTextColor="#5A5D54"
+                  accessibilityLabel="Add a target location"
+                  onSubmitEditing={() => handleAddLocation()}
+                  returnKeyType="done"
+                />
+                <Pressable
+                  onPress={() => handleAddLocation()}
+                  style={state => [
+                    styles.addTagButton,
+                    process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                      ? styles.webLimeHover
+                      : null,
+                    state.pressed && styles.pressedFade,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add target location">
+                  <Plus size={15} color="#121212" />
+                  <Text style={styles.addTagButtonText}>Add</Text>
+                </Pressable>
+              </View>
+
+              {targetLocations.length > 0 ? (
+                <View style={styles.tagsWrapper}>
+                  {targetLocations.map(loc => (
+                    <View key={loc} style={styles.tagChip}>
+                      <Text style={styles.tagChipText}>{loc}</Text>
+                      <Pressable
+                        onPress={() => handleRemoveLocation(loc)}
+                        style={state => [
+                          styles.tagRemoveBtn,
+                          state.pressed && styles.pressedFade,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Remove location ${loc}`}>
+                        <X size={13} color="#2F4F00" />
+                      </Pressable>
+                    </View>
                   ))}
                 </View>
-              </View>
+              ) : null}
 
-              {/* Target Compensation */}
-              <View style={styles.inputGroup}>
-                <Label style={styles.inputLabel}>EXPECTED COMPENSATION RANGE</Label>
-                <TextInput
-                  style={styles.input}
-                  value={minCompensation}
-                  onChangeText={setMinCompensation}
-                  placeholder="e.g. $120k - $160k / year or Rp 35M/mo"
-                  placeholderTextColor="#5A5D54"
-                />
+              <View style={styles.suggestionsRow}>
+                {LOCATION_SUGGESTIONS.filter(
+                  s => !targetLocations.some(l => l.toLowerCase() === s.toLowerCase())
+                ).map(s => (
+                  <Pressable
+                    key={s}
+                    onPress={() => handleAddLocation(s)}
+                    style={state => [
+                      styles.suggestionPill,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webSurfaceHover
+                        : null,
+                      state.pressed && styles.pressedFade,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Add suggested location ${s}`}>
+                    <Text style={styles.suggestionText}>+ {s}</Text>
+                  </Pressable>
+                ))}
               </View>
             </View>
-          </ScrollView>
 
-          {/* Action Footer */}
-          <View
-            style={[
-              styles.sheetFooter,
-              { paddingBottom: isDesktop ? 18 : Math.max(insets.bottom + 14, 20) },
-            ]}>
-            <Pressable
-              onPress={handleSave}
-              disabled={isSaving}
-              style={state => [
-                styles.saveButton,
-                isSaving && styles.disabledButton,
-                process.env.EXPO_OS === 'web' &&
-                !isSaving &&
-                (state as { hovered?: boolean }).hovered
-                  ? styles.webDarkHover
-                  : null,
-                state.pressed && !isSaving && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ busy: isSaving, disabled: isSaving }}
-              accessibilityLabel="Save profile changes">
-              {isSaving ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <>
-                  <Check size={16} color="#FFFFFF" />
-                  <Text style={styles.saveButtonText}>SAVE PROFILE</Text>
-                </>
-              )}
-            </Pressable>
+            <View style={styles.inputGroup}>
+              <Label style={styles.inputLabel}>EXPECTED COMPENSATION</Label>
+              <TextInput
+                style={styles.input}
+                value={minCompensation}
+                onChangeText={text => {
+                  setMinCompensation(text);
+                  if (showDiscardConfirm) setShowDiscardConfirm(false);
+                }}
+                placeholder="e.g. Rp 15jt - 25jt / mo or $90k - $130k / yr"
+                placeholderTextColor="#5A5D54"
+                accessibilityLabel="Expected compensation"
+              />
+              <Body style={styles.helperText}>
+                Include currency and period (e.g. Rp / mo or $ / yr) to keep match filters accurate.
+              </Body>
+            </View>
           </View>
+        </ScrollView>
+
+        <View
+          style={[
+            styles.sheetFooter,
+            { paddingBottom: isDesktop ? 18 : Math.max(insets.bottom + 14, 20) },
+          ]}>
+          <Pressable
+            onPress={handleSave}
+            disabled={isSaving}
+            style={state => [
+              styles.saveButton,
+              isSaving && styles.disabledButton,
+              process.env.EXPO_OS === 'web' &&
+              !isSaving &&
+              (state as { hovered?: boolean }).hovered
+                ? styles.webDarkHover
+                : null,
+              state.pressed && !isSaving && styles.pressedFade,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ busy: isSaving, disabled: isSaving }}
+            accessibilityLabel="Save profile changes">
+            {isSaving ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Check size={16} color="#FFFFFF" />
+                <Text style={styles.saveButtonText}>Save changes</Text>
+              </>
+            )}
+          </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </AdaptiveModal>
   );
@@ -610,6 +746,58 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
+  discardBanner: {
+    marginHorizontal: 20,
+    marginTop: 12,
+    backgroundColor: '#FFF8E1',
+    borderWidth: 1,
+    borderColor: '#F3E3A7',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  discardText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#7A5806',
+  },
+  discardActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  discardKeepBtn: {
+    ...ControlPresets.secondaryOutline,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  discardKeepText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  discardConfirmBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: Radius.full,
+    backgroundColor: '#991B1B',
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  discardConfirmText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   formErrorBanner: {
     marginHorizontal: 20,
     marginTop: 12,
@@ -665,7 +853,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
   helperText: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: '#5A5D54',
     lineHeight: 16,
   },
@@ -699,8 +887,8 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   addTagButtonText: {
-    fontSize: 11.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#121212',
   },
   tagsWrapper: {
@@ -801,10 +989,9 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   saveButtonText: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.5,
   },
   pressedFade: {
     opacity: 0.78,
@@ -818,10 +1005,4 @@ const styles = StyleSheet.create({
   webDarkHover: {
     backgroundColor: '#252622',
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

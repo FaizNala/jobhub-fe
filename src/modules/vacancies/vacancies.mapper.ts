@@ -102,11 +102,43 @@ function mapVacancyMatchMeta(raw: unknown): Job['matchMeta'] {
   };
 }
 
+function formatMillionIdr(digitsWithDots: string): string {
+  const numeric = Number(digitsWithDots.replace(/\./g, ''));
+  if (!Number.isFinite(numeric) || numeric < 1_000_000) return digitsWithDots;
+  const millions = Math.round((numeric / 1_000_000) * 10) / 10;
+  const label = Number.isInteger(millions) ? String(millions) : millions.toFixed(1);
+  return `${label}jt`;
+}
+
+function formatCompactIdrSalary(raw: string): string {
+  if (!/Rp\s*\d{1,3}(?:\.\d{3}){2,}/i.test(raw)) return raw;
+  const normalizePeriod = (tail: string): string => {
+    const t = tail.trim().toLowerCase();
+    if (/^(?:per\s+|\/\s*)?(?:month|mo|bulan)\b/.test(t)) return '/mo';
+    if (/^(?:per\s+|\/\s*)?(?:year|yr|tahun)\b/.test(t)) return '/yr';
+    return tail.trim() ? ` ${tail.trim()}` : '';
+  };
+
+  const rangeMatch = raw.match(
+    /Rp\s*(\d{1,3}(?:\.\d{3}){2,})\s*[-\u2013\u2014]\s*(?:Rp\s*)?(\d{1,3}(?:\.\d{3}){2,})(.*)/i,
+  );
+  if (rangeMatch) {
+    return `Rp ${formatMillionIdr(rangeMatch[1])} - ${formatMillionIdr(rangeMatch[2])}${normalizePeriod(rangeMatch[3] ?? '')}`;
+  }
+
+  const singleMatch = raw.match(/Rp\s*(\d{1,3}(?:\.\d{3}){2,})(.*)/i);
+  if (singleMatch) {
+    return `Rp ${formatMillionIdr(singleMatch[1])}${normalizePeriod(singleMatch[2] ?? '')}`;
+  }
+
+  return raw;
+}
+
 function sanitizeSalaryDisplay(value: unknown): string {
   if (typeof value !== 'string') return 'Competitive';
   const trimmed = value.trim();
   if (!trimmed) return 'Competitive';
-  if (/\d/.test(trimmed)) return trimmed;
+  if (/\d/.test(trimmed)) return formatCompactIdrSalary(trimmed);
   const normalized = trimmed.toLowerCase();
   if (normalized === 'competitive' || normalized === 'negotiable' || normalized === 'dirahasiakan' || normalized === 'undisclosed') {
     return trimmed;

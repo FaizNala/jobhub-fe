@@ -170,10 +170,12 @@ function GoogleButtonFrame({
       style={(state) => [
         styles.button,
         disabled && styles.buttonDisabled,
-        state.pressed && !disabled && styles.buttonPressed,
-        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-          ? styles.webFocusRing
+        Platform.OS === 'web' &&
+        !disabled &&
+        (state as { hovered?: boolean }).hovered
+          ? styles.buttonHovered
           : null,
+        state.pressed && !disabled && styles.buttonPressed,
       ]}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -232,6 +234,10 @@ const styles = StyleSheet.create({
     opacity: 0.6,
     ...(Platform.OS === 'web' ? ({ cursor: 'not-allowed' } as any) : null),
   },
+  buttonHovered: {
+    backgroundColor: '#FAFBF7',
+    borderColor: '#121212',
+  },
   buttonPressed: {
     backgroundColor: '#F4F6F0',
   },
@@ -246,10 +252,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.light.text,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: Colors.light.darkAnchor,
-    outlineOffset: 2,
-  } as any,
 });

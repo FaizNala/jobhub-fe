@@ -7,7 +7,7 @@ import {
   ChevronRight,
   FolderGit2,
   GraduationCap,
-  Sparkles,
+  Layers,
   UserRound,
   Users,
 } from 'lucide-react-native';
@@ -66,7 +66,7 @@ export const CvSectionIndex: React.FC<CvSectionIndexProps> = ({
       label: 'Skills',
       meta: totalSkills > 0 ? `${totalSkills} skills` : 'Add',
       complete: totalSkills > 0,
-      icon: Sparkles,
+      icon: Layers,
     },
     {
       key: 'experience',
@@ -124,7 +124,6 @@ export const CvSectionIndex: React.FC<CvSectionIndexProps> = ({
     <View style={styles.card}>
       <View style={styles.header}>
         <Label style={styles.eyebrow}>Sections</Label>
-        {!isReadOnly ? <Body style={styles.hint}>Tap to edit</Body> : null}
       </View>
 
       <View style={styles.list}>
@@ -144,9 +143,6 @@ export const CvSectionIndex: React.FC<CvSectionIndexProps> = ({
                   (state as { hovered?: boolean }).hovered &&
                   styles.rowHovered,
                 !isReadOnly && state.pressed && styles.rowPressed,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.focusRing
-                  : null,
                 Platform.OS === 'web' && !isReadOnly
                   ? ({ cursor: 'pointer' } as any)
                   : null,
@@ -175,7 +171,7 @@ export const CvSectionIndex: React.FC<CvSectionIndexProps> = ({
                   {row.meta}
                 </Body>
                 {!isReadOnly ? (
-                  <ChevronRight size={14} color="#8E9487" strokeWidth={2} />
+                  <ChevronRight size={14} color="#5A5D54" strokeWidth={2} />
                 ) : null}
               </View>
             </Pressable>
@@ -276,7 +272,4 @@ const styles = StyleSheet.create({
     color: '#343830',
     fontWeight: '500',
   },
-  focusRing: {
-    boxShadow: 'inset 0 0 0 2px rgba(18, 18, 18, 0.28)',
-  } as any,
 });

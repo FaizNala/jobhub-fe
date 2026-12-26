@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { ArrowUpRight } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { Colors, ControlPresets, Radius, Shadows, SurfacePresets } from '@/constants/theme';
+import { Colors, Radius, Shadows, SurfacePresets } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
-import { Heading, Body, Label } from '@/components/atoms/typography';
+import { Heading, Body, Label, Text } from '@/components/atoms/typography';
 import { BadgeChip } from '@/components/atoms/badge-chip';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { Job } from '../vacancies.types';
@@ -16,6 +15,7 @@ interface BentoJobCardProps {
   variant?: 'card' | 'row';
   selected?: boolean;
   trackedStage?: string;
+  showMatchedCvTitle?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -25,6 +25,7 @@ export function BentoJobCard({
   variant = 'card',
   selected = false,
   trackedStage,
+  showMatchedCvTitle = false,
   style,
 }: BentoJobCardProps) {
   const { isTabletUp } = useResponsive();
@@ -32,8 +33,16 @@ export function BentoJobCard({
   const scale = useSharedValue(1);
   const isRow = variant === 'row';
   const isDarkHero = !isRow && Boolean(job.isFeatured);
-  const showArrowCircle = !isRow && !isTabletUp;
   const hasDisclosedSalary = /\d/.test(job.salary);
+  const matchScore = job.matchMeta?.score;
+  const hasMatchScore = typeof matchScore === 'number' && matchScore > 0;
+  const isStrongMatch = hasMatchScore && matchScore >= 75;
+  const matchLabel = hasMatchScore
+    ? showMatchedCvTitle && job.matchMeta?.matchedCvTitle && !job.matchMeta.isFallback
+      ? `${matchScore}% · ${job.matchMeta.matchedCvTitle}`
+      : `${matchScore}% fit`
+    : null;
+  const isAppliedStage = trackedStage === 'Applied';
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -102,7 +111,7 @@ export function BentoJobCard({
             : null,
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}>
-        {/* Header row: Role Title & Company + Monogram Logo */}
+        {/* Header row: Monogram Logo + Role Title & Company */}
         <View style={styles.headerRow}>
           <View style={[styles.companyInfo, isRow && styles.companyInfoTop]}>
             <CompanyLogo company={job.company} size={isRow ? 38 : 42} />
@@ -131,63 +140,71 @@ export function BentoJobCard({
               </Body>
             </View>
           </View>
-
-          {showArrowCircle ? (
-            <View
-              style={[
-                styles.actionCircle,
-                isDarkHero ? styles.actionCircleHero : styles.actionCircleLight,
-              ]}>
-              <ArrowUpRight size={18} color="#121212" strokeWidth={2.4} />
-            </View>
-          ) : null}
         </View>
 
-        {/* Tags and Salary row */}
+        {/* Bottom chip row: single calm accent per card */}
         <View style={styles.bottomRow}>
-          <BadgeChip
-            label={job.salary}
-            variant={hasDisclosedSalary ? 'lime' : isDarkHero ? 'dark' : 'neutral'}
-            style={!hasDisclosedSalary && isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
-          />
+          {hasDisclosedSalary && !isDarkHero ? (
+            <View style={styles.disclosedSalaryChip}>
+              <Text numberOfLines={1} style={styles.disclosedSalaryText}>
+                {job.salary}
+              </Text>
+            </View>
+          ) : (
+            <BadgeChip
+              label={job.salary}
+              variant={isDarkHero ? 'dark' : 'neutral'}
+              style={isDarkHero ? styles.darkChipBg : undefined}
+            />
+          )}
+
           <BadgeChip
             label={job.employmentType}
             variant={isDarkHero ? 'dark' : 'neutral'}
-            style={isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
+            style={isDarkHero ? styles.darkChipBg : undefined}
           />
-          {typeof job.matchMeta?.score === 'number' && job.matchMeta.score > 0 ? (
-            <BadgeChip
-              label={
-                job.matchMeta.matchedCvTitle && !job.matchMeta.isFallback
-                  ? `${job.matchMeta.score}% · ${job.matchMeta.matchedCvTitle}`
-                  : `${job.matchMeta.score}%`
-              }
-              variant={
-                isDarkHero
-                  ? 'dark'
-                  : job.matchMeta.score >= 75
-                    ? 'lime'
-                    : 'outline'
-              }
-              style={isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
-            />
+
+          {matchLabel ? (
+            isStrongMatch && !isDarkHero ? (
+              <View style={styles.strongFitChip}>
+                <Text numberOfLines={1} style={styles.strongFitText}>
+                  {matchLabel}
+                </Text>
+              </View>
+            ) : (
+              <BadgeChip
+                label={matchLabel}
+                variant={isDarkHero ? 'dark' : 'outline'}
+                style={isDarkHero ? styles.darkChipBg : undefined}
+              />
+            )
           ) : !isRow && job.tags[0] ? (
             <BadgeChip
               label={job.tags[0]}
               variant={isDarkHero ? 'dark' : 'neutral'}
-              style={isDarkHero ? { backgroundColor: 'rgba(255,255,255,0.14)' } : undefined}
+              style={isDarkHero ? styles.darkChipBg : undefined}
             />
           ) : null}
+
           {trackedStage ? (
-            <BadgeChip
-              label={trackedStage}
-              variant={isDarkHero ? 'dark' : 'outline'}
-              style={
-                isDarkHero
-                  ? { backgroundColor: 'rgba(184,242,62,0.18)', borderColor: '#B8F23E' }
-                  : styles.trackedChip
-              }
-            />
+            isDarkHero ? (
+              <BadgeChip
+                label={trackedStage}
+                variant="dark"
+                style={styles.trackedChipDark}
+              />
+            ) : (
+              <View style={[styles.trackedChip, isAppliedStage && styles.trackedChipApplied]}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.trackedChipText,
+                    isAppliedStage && styles.trackedChipTextApplied,
+                  ]}>
+                  {trackedStage}
+                </Text>
+              </View>
+            )
           ) : null}
         </View>
       </Pressable>
@@ -276,24 +293,11 @@ const styles = StyleSheet.create({
     color: '#5A5D54',
     marginTop: 1,
   },
-  actionCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 9999,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  actionCircleLight: {
-    ...ControlPresets.iconCircle,
-  },
-  actionCircleHero: {
-    backgroundColor: Colors.light.primary,
-  },
   jobTitle: {
-    fontSize: 18,
-    lineHeight: 23,
+    fontSize: 17,
+    lineHeight: 22,
     fontWeight: '800',
-    letterSpacing: -0.4,
+    letterSpacing: -0.35,
     color: '#121212',
   },
   jobTitleGrid: {
@@ -313,9 +317,64 @@ const styles = StyleSheet.create({
     gap: 6,
     alignItems: 'center',
   },
-  trackedChip: {
+  darkChipBg: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  disclosedSalaryChip: {
+    backgroundColor: '#F4F6F0',
+    borderWidth: 1,
+    borderColor: '#DCE2D3',
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    maxWidth: '100%',
+  },
+  disclosedSalaryText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
+    letterSpacing: -0.1,
+  },
+  strongFitChip: {
     backgroundColor: '#EFFCD3',
-    borderColor: '#98DA18',
+    borderWidth: 1,
+    borderColor: '#C5E88B',
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    maxWidth: '100%',
+  },
+  strongFitText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#2F4F00',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.1,
+  },
+  trackedChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#8E9487',
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    maxWidth: '100%',
+  },
+  trackedChipApplied: {
+    backgroundColor: '#121212',
+    borderColor: '#121212',
+  },
+  trackedChipText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  trackedChipTextApplied: {
+    color: '#FFFFFF',
+  },
+  trackedChipDark: {
+    backgroundColor: 'rgba(184,242,62,0.18)',
+    borderColor: '#B8F23E',
   },
   textWhite: {
     color: '#FFFFFF',

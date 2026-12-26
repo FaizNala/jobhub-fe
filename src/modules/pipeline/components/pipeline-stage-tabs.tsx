@@ -17,6 +17,7 @@ const STAGE_OPTIONS: StageOption[] = [
   { id: 'interviewing', label: 'Interview' },
   { id: 'offered', label: 'Offer' },
   { id: 'scouted', label: 'Scouted' },
+  { id: 'rejected', label: 'Closed' },
 ];
 
 interface PipelineStageTabsProps {
@@ -58,7 +59,6 @@ export function PipelineStageTabs({
             style={state => [
               styles.pill,
               compact && styles.pillCompact,
-              compact && process.env.EXPO_OS === 'web' && styles.pillCompactWeb,
               isSelected ? styles.pillSelected : styles.pillDefault,
               process.env.EXPO_OS === 'web' &&
               !isSelected &&
@@ -66,9 +66,6 @@ export function PipelineStageTabs({
                 ? styles.pillHovered
                 : null,
               state.pressed && styles.pillPressed,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
               Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
             ]}>
             <Text style={[styles.pillText, isSelected ? styles.textSelected : styles.textDefault]}>
@@ -118,11 +115,8 @@ const styles = StyleSheet.create({
   },
   pillCompact: {
     borderRadius: Radius.full,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-  },
-  pillCompactWeb: {
-    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
   },
   pillDefault: {
     ...ControlPresets.tabDefault,
@@ -173,10 +167,4 @@ const styles = StyleSheet.create({
   badgeTextSelected: {
     color: Colors.light.primary,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: "#121212",
-    outlineOffset: 2,
-  } as any,
 });

@@ -34,6 +34,7 @@ import { StageStepCard } from './stage-step-card';
 interface JobDetailContentProps {
   job: Job;
   mode?: 'modal' | 'embedded';
+  showMatchedCvTitle?: boolean;
   onClose?: () => void;
   onOpenTracker?: (pipelineItemId: string) => void;
 }
@@ -50,6 +51,7 @@ const STAGE_PILL_LABELS: Record<string, string> = {
 export function JobDetailContent({
   job,
   mode = 'modal',
+  showMatchedCvTitle = false,
   onClose,
   onOpenTracker,
 }: JobDetailContentProps) {
@@ -64,11 +66,13 @@ export function JobDetailContent({
   );
   const interviewStages = job.interviewStages ?? [];
   const hasDisclosedSalary = /\d/.test(job.salary);
+  const matchScore = job.matchMeta?.score;
+  const isStrongMatch = typeof matchScore === 'number' && matchScore >= 75;
   const matchBadgeLabel =
-    typeof job.matchMeta?.score === 'number' && job.matchMeta.score > 0
-      ? job.matchMeta.matchedCvTitle && !job.matchMeta.isFallback
-        ? `${job.matchMeta.score}% · ${job.matchMeta.matchedCvTitle}`
-        : `${job.matchMeta.score}% match`
+    typeof matchScore === 'number' && matchScore > 0
+      ? showMatchedCvTitle && job.matchMeta?.matchedCvTitle && !job.matchMeta.isFallback
+        ? `${matchScore}% · ${job.matchMeta.matchedCvTitle}`
+        : `${matchScore}% fit`
       : null;
   const isEmbedded = mode === 'embedded';
   const embeddedScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -161,6 +165,9 @@ export function JobDetailContent({
     return !normalizedDescription || !normalizedDescription.includes(cleanReq);
   });
 
+  const hasRoleDetails = Boolean(job.description?.trim() || uniqueRequirements.length > 0);
+  const showHeaderSourceLink = Boolean(job.rawUrl && hasRoleDetails);
+
   const renderDetailsSections = (embedded: boolean) => (
     <>
       {job.description?.trim() ? (
@@ -192,17 +199,41 @@ export function JobDetailContent({
         </View>
       ) : null}
 
-      {!job.description?.trim() && uniqueRequirements.length === 0 ? (
+      {!hasRoleDetails ? (
         <View style={embedded ? styles.embeddedSection : undefined}>
           <View style={embedded ? styles.embeddedSectionHeader : styles.sectionHeader}>
             <Heading style={styles.sectionTitle}>Role Details</Heading>
           </View>
-          <View style={embedded ? styles.embeddedCard : styles.emptyStagesCard}>
+          <View
+            style={[
+              embedded ? styles.embeddedCard : styles.emptyStagesCard,
+              styles.emptyDetailsContent,
+              !embedded && styles.emptyDetailsContentCentered,
+            ]}>
             <Body style={[styles.emptyStagesText, embedded && styles.textLeft]}>
-              {job.rawUrl
-                ? 'Full description and requirements were not provided by the source board. Use Original listing for the complete posting.'
-                : 'Full description and requirements were not provided by the source board.'}
+              Full description and requirements were not provided by the source board.
             </Body>
+            {job.rawUrl ? (
+              <Pressable
+                onPress={() => {
+                  void WebBrowser.openBrowserAsync(job.rawUrl!);
+                }}
+                {...focusHandlers('empty-original')}
+                style={state => [
+                  styles.inlineSourceBtn,
+                  embedded && styles.selfStart,
+                  process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                    ? styles.webSurfaceHover
+                    : null,
+                  state.pressed && styles.pressedFade,
+                  webFocusStyle('empty-original'),
+                ]}
+                accessibilityRole="link"
+                accessibilityLabel="Open original job listing">
+                <ExternalLink size={14} color="#121212" />
+                <Label style={styles.inlineSourceText}>Open original listing</Label>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       ) : null}
@@ -255,7 +286,7 @@ export function JobDetailContent({
                 </View>
               </View>
 
-              {job.rawUrl ? (
+              {showHeaderSourceLink ? (
                 <Pressable
                   onPress={() => {
                     void WebBrowser.openBrowserAsync(job.rawUrl!);
@@ -279,17 +310,22 @@ export function JobDetailContent({
 
             <View style={styles.embeddedToolbarRow}>
               <View style={styles.embeddedBadges}>
-                <BadgeChip
-                  label={job.salary}
-                  variant={hasDisclosedSalary ? 'lime' : 'neutral'}
-                />
+                {hasDisclosedSalary ? (
+                  <View style={styles.salaryMetaPill}>
+                    <Label style={styles.salaryMetaPillText}>{job.salary}</Label>
+                  </View>
+                ) : (
+                  <BadgeChip label={job.salary} variant="neutral" />
+                )}
                 {matchBadgeLabel ? (
-                  <BadgeChip
-                    label={matchBadgeLabel}
-                    variant={(job.matchMeta?.score ?? 0) >= 75 ? 'lime' : 'outline'}
-                  />
+                  isStrongMatch ? (
+                    <View style={styles.strongFitMetaPill}>
+                      <Label style={styles.strongFitMetaPillText}>{matchBadgeLabel}</Label>
+                    </View>
+                  ) : (
+                    <BadgeChip label={matchBadgeLabel} variant="outline" />
+                  )
                 ) : null}
-                <BadgeChip label={job.workplaceType} variant="neutral" />
                 <BadgeChip label={job.employmentType} variant="outline" />
               </View>
 
@@ -457,21 +493,26 @@ export function JobDetailContent({
           </View>
 
           <View style={styles.metaPillsRow}>
-            <BadgeChip
-              label={job.salary}
-              variant={hasDisclosedSalary ? 'lime' : 'neutral'}
-            />
+            {hasDisclosedSalary ? (
+              <View style={styles.salaryMetaPill}>
+                <Label style={styles.salaryMetaPillText}>{job.salary}</Label>
+              </View>
+            ) : (
+              <BadgeChip label={job.salary} variant="neutral" />
+            )}
             {matchBadgeLabel ? (
-              <BadgeChip
-                label={matchBadgeLabel}
-                variant={(job.matchMeta?.score ?? 0) >= 75 ? 'lime' : 'outline'}
-              />
+              isStrongMatch ? (
+                <View style={styles.strongFitMetaPill}>
+                  <Label style={styles.strongFitMetaPillText}>{matchBadgeLabel}</Label>
+                </View>
+              ) : (
+                <BadgeChip label={matchBadgeLabel} variant="outline" />
+              )
             ) : null}
-            <BadgeChip label={job.workplaceType} variant="neutral" />
             <BadgeChip label={job.employmentType} variant="outline" />
           </View>
 
-          {job.rawUrl ? (
+          {showHeaderSourceLink ? (
             <Pressable
               onPress={() => {
                 void WebBrowser.openBrowserAsync(job.rawUrl!);
@@ -692,6 +733,60 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flex: 1,
     minWidth: 0,
+  },
+  salaryMetaPill: {
+    backgroundColor: '#F4F6F0',
+    borderWidth: 1,
+    borderColor: '#DCE2D3',
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  salaryMetaPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  strongFitMetaPill: {
+    backgroundColor: '#EFFCD3',
+    borderWidth: 1,
+    borderColor: '#C5E88B',
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  strongFitMetaPillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#2F4F00',
+    fontVariant: ['tabular-nums'],
+  },
+  emptyDetailsContent: {
+    gap: 12,
+  },
+  emptyDetailsContentCentered: {
+    alignItems: 'center',
+  },
+  selfStart: {
+    alignSelf: 'flex-start',
+  },
+  inlineSourceBtn: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  inlineSourceText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#121212',
   },
   embeddedSourceLink: {
     alignSelf: 'flex-start',

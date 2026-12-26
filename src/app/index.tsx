@@ -11,14 +11,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AlertCircle, ArrowRight, Search } from 'lucide-react-native';
+import { AlertCircle, ChevronRight, Search } from 'lucide-react-native';
 import { Colors, Layout, Radius } from '@/constants/theme';
 import { useDockClearance } from '@/components/organisms/floating-dock';
 import { WorkspaceHeader } from '@/components/organisms/workspace-header';
 import { useResponsive } from '@/hooks/use-responsive';
 import { Body, Heading, Label, Text } from '@/components/atoms/typography';
 import { CompanyLogo } from '@/components/atoms/company-logo';
-import { useCandidateProfile, useCvHealth } from '@/modules/cv-studio';
+import {
+  useCandidateProfile,
+  useCvAudits,
+  useCvDocuments,
+  useCvHealth,
+} from '@/modules/cv-studio';
 import { usePipeline } from '@/modules/pipeline';
 import {
   buildJobMatchScoreMap,
@@ -59,6 +64,27 @@ export default function HomeScreen() {
   const { profile, refresh: refreshProfile } = useCandidateProfile();
   const cvHealth = useCvHealth(profile);
   const {
+    documents: cvDocuments,
+    activeBaseCount,
+    activeTailoredCount,
+    refresh: refreshCvDocuments,
+  } = useCvDocuments(isAuthenticated);
+  const primaryCv = useMemo(
+    () =>
+      cvDocuments.find(doc => doc.kind === 'base' && doc.isPrimary) ??
+      cvDocuments.find(doc => doc.kind === 'base') ??
+      cvDocuments[0],
+    [cvDocuments],
+  );
+  const { audits: cvAudits, refresh: refreshCvAudits } = useCvAudits(
+    isAuthenticated && Boolean(primaryCv?.id),
+    primaryCv?.id,
+  );
+  const latestCvAudit = useMemo(
+    () => cvAudits.find(audit => !audit.vacancyId) ?? cvAudits[0],
+    [cvAudits],
+  );
+  const {
     allItems,
     countsByStage,
     getAll: refreshPipeline,
@@ -97,19 +123,35 @@ export default function HomeScreen() {
     return base;
   }, [unreviewedJobs, profile]);
   const curatedOpenings = useMemo(() => {
-    const list = unreviewedJobs.length > 1 ? unreviewedJobs.slice(1, 5) : unreviewedJobs.slice(0, 4);
+    const limit = isTabletUp ? 4 : 3;
+    const list =
+      unreviewedJobs.length > 1
+        ? unreviewedJobs.slice(1, 1 + limit)
+        : unreviewedJobs.slice(0, limit);
     return list;
-  }, [unreviewedJobs]);
+  }, [isTabletUp, unreviewedJobs]);
+
   const scoutedCount = countsByStage.scouted ?? 0;
+  const shortlistedCount = countsByStage.shortlisted ?? 0;
+  const appliedCount = countsByStage.applied ?? 0;
+  const interviewingCount = countsByStage.interviewing ?? 0;
+  const offerCount = countsByStage.offered ?? 0;
+  const totalTrackedCount =
+    shortlistedCount + appliedCount + interviewingCount + offerCount + scoutedCount;
   const nextInterviewItem = allItems.find(item => item.stage === 'interviewing');
 
   const handleRefresh = () => {
-    Promise.all([
+    const tasks: Promise<unknown>[] = [
       refresh(),
       dailyDeck.refresh(),
       refreshProfile(),
       refreshPipeline(undefined, { silent: true }),
-    ]).catch(() => {});
+      refreshCvDocuments(),
+    ];
+    if (primaryCv?.id) {
+      tasks.push(refreshCvAudits());
+    }
+    Promise.all(tasks).catch(() => {});
   };
 
   const greetingTitle = `${getTimeGreeting()}, ${candidateName}`;
@@ -129,14 +171,120 @@ export default function HomeScreen() {
           ? styles.exploreHeaderBtnHover
           : null,
         state.pressed && styles.pressedFade,
-        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-          ? styles.webFocusRing
-          : null,
       ]}>
       <Search size={15} color="#121212" strokeWidth={2.2} />
       <Label style={styles.exploreHeaderBtnText}>Browse Jobs</Label>
     </Pressable>
   );
+
+  const careerPulseCardProps = {
+    hasScheduledInterview: Boolean(nextInterviewItem),
+    nextInterviewCompany: nextInterviewItem?.job.company,
+    nextInterviewStage: nextInterviewItem?.job.title,
+    nextInterviewTime:
+      nextInterviewItem?.nextInterviewDate ||
+      (nextInterviewItem?.job.interviewStages?.[0]?.title
+        ? `${nextInterviewItem.job.interviewStages[0].title} · Active loop`
+        : 'Interview loop active'),
+    hunterDiscoveredCount: scoutedCount,
+    shortlistedCount,
+    appliedCount,
+    offerCount,
+    totalTrackedCount,
+  };
+
+  const dossierCardProps = {
+    candidateName: profile?.fullName,
+    primaryCvTitle: primaryCv?.title,
+    baseCvCount: activeBaseCount,
+    tailoredCvCount: activeTailoredCount,
+    latestAuditScore: latestCvAudit?.result.overallScore,
+    latestAuditTier: latestCvAudit?.tier,
+    completedSections: cvHealth?.completedSections,
+    totalSections: cvHealth?.totalSections,
+    summaryText: profile?.headline
+      ? `Primary CV aligned for ${profile.headline}.`
+      : undefined,
+  };
+
+  const curatedOpeningsSection =
+    curatedOpenings.length > 0 ? (
+      <View style={!isTabletUp ? styles.curatedSectionMobilePad : undefined}>
+        <View style={styles.curatedListCard}>
+          <View style={styles.curatedListHeader}>
+            <Label style={styles.curatedListTitle}>More Curated Openings</Label>
+            <Pressable
+              onPress={() => router.push('/explore')}
+              accessibilityRole="button"
+              accessibilityLabel="View all openings in Explore Jobs"
+              style={state => [
+                styles.viewAllLinkBtn,
+                process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                  ? styles.viewAllLinkHover
+                  : null,
+                state.pressed && styles.pressedFade,
+              ]}>
+              <Text style={styles.viewAllLinkText}>View all</Text>
+              <ChevronRight size={14} color="#2F4F00" strokeWidth={2.2} />
+            </Pressable>
+          </View>
+
+          <View style={styles.curatedRows}>
+            {curatedOpenings.map((job, idx) => {
+              const rowScore = matchScores[job.id];
+              const metaLine = isTabletUp
+                ? `${job.company} · ${job.location} · ${job.workplaceType}`
+                : `${job.company} · ${job.workplaceType} · ${job.salary}`;
+              return (
+                <Pressable
+                  key={`${job.id || 'job'}-${idx}`}
+                  onPress={() => setActiveJob(job)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Inspect ${job.title} at ${job.company}`}
+                  style={state => [
+                    styles.curatedRow,
+                    idx === curatedOpenings.length - 1 && styles.curatedRowLast,
+                    process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                      ? styles.curatedRowHover
+                      : null,
+                    state.pressed && styles.pressedFade,
+                  ]}>
+                  <CompanyLogo company={job.company} size={36} />
+                  <View style={styles.curatedRowInfo}>
+                    <Heading style={styles.curatedJobTitle} numberOfLines={1}>
+                      {job.title}
+                    </Heading>
+                    <Body style={styles.curatedJobSub} numberOfLines={1}>
+                      {metaLine}
+                    </Body>
+                  </View>
+                  <View style={styles.curatedRowRight}>
+                    {isTabletUp ? (
+                      <View
+                        style={[
+                          styles.curatedSalaryBadge,
+                          !/\d/.test(job.salary) && styles.curatedSalaryBadgeNeutral,
+                        ]}>
+                        <Label
+                          style={[
+                            styles.curatedSalaryText,
+                            !/\d/.test(job.salary) && styles.curatedSalaryTextNeutral,
+                          ]}>
+                          {job.salary}
+                        </Label>
+                      </View>
+                    ) : null}
+                    {typeof rowScore === 'number' ? (
+                      <Label style={styles.curatedMatchText}>{rowScore}%</Label>
+                    ) : null}
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      </View>
+    ) : null;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -164,7 +312,6 @@ export default function HomeScreen() {
           {/* 1. Header: Unified WorkspaceHeader on Tablet/Desktop, Candidate Greeting on Mobile */}
           {isTabletUp ? (
             <WorkspaceHeader
-              eyebrow="CAREER WORKSPACE"
               title={greetingTitle}
               subtitle={headerSubtitle}
               rightAccessory={searchShortcutBtn}
@@ -192,9 +339,6 @@ export default function HomeScreen() {
                 style={state => [
                   styles.retryBtn,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Retry loading opportunities">
@@ -216,108 +360,17 @@ export default function HomeScreen() {
                   onNavigateAction={route => router.push(route)}
                 />
 
-                {curatedOpenings.length > 0 ? (
-                  <View style={styles.curatedListCard}>
-                    <View style={styles.curatedListHeader}>
-                      <Label style={styles.curatedListTitle}>More Curated Openings</Label>
-                      <Pressable
-                        onPress={() => router.push('/explore')}
-                        accessibilityRole="button"
-                        accessibilityLabel="View all openings in Explore Jobs"
-                        style={state => [
-                          styles.viewAllLinkBtn,
-                          process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                            ? styles.viewAllLinkHover
-                            : null,
-                          state.pressed && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
-                        ]}>
-                        <Text style={styles.viewAllLinkText}>View all</Text>
-                        <ArrowRight size={13} color="#2F4F00" strokeWidth={2.2} />
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.curatedRows}>
-                      {curatedOpenings.map((job, idx) => {
-                        const rowScore = matchScores[job.id];
-                        return (
-                          <Pressable
-                            key={`${job.id || 'job'}-${idx}`}
-                            onPress={() => setActiveJob(job)}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Inspect ${job.title} at ${job.company}`}
-                            style={state => [
-                              styles.curatedRow,
-                              idx === curatedOpenings.length - 1 && styles.curatedRowLast,
-                              process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                                ? styles.curatedRowHover
-                                : null,
-                              state.pressed && styles.pressedFade,
-                              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                                ? styles.webFocusRing
-                                : null,
-                            ]}>
-                            <CompanyLogo company={job.company} size={36} />
-                            <View style={styles.curatedRowInfo}>
-                              <Heading style={styles.curatedJobTitle} numberOfLines={1}>
-                                {job.title}
-                              </Heading>
-                              <Body style={styles.curatedJobSub} numberOfLines={1}>
-                                {job.company} · {job.location} · {job.workplaceType}
-                              </Body>
-                            </View>
-                            <View style={styles.curatedRowRight}>
-                              <View
-                                style={[
-                                  styles.curatedSalaryBadge,
-                                  !/\d/.test(job.salary) && styles.curatedSalaryBadgeNeutral,
-                                ]}>
-                                <Label
-                                  style={[
-                                    styles.curatedSalaryText,
-                                    !/\d/.test(job.salary) && styles.curatedSalaryTextNeutral,
-                                  ]}>
-                                  {job.salary}
-                                </Label>
-                              </View>
-                              {typeof rowScore === 'number' ? (
-                                <Label style={styles.curatedMatchText}>{rowScore}%</Label>
-                              ) : null}
-                            </View>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                ) : null}
+                {curatedOpeningsSection}
               </View>
 
               <View style={styles.desktopSecondaryCol}>
                 <CareerPulseCard
-                  hasScheduledInterview={Boolean(nextInterviewItem)}
-                  nextInterviewCompany={nextInterviewItem?.job.company}
-                  nextInterviewStage={nextInterviewItem?.job.title}
-                  nextInterviewTime={
-                    nextInterviewItem?.nextInterviewDate ||
-                    (nextInterviewItem?.job.interviewStages?.[0]?.title
-                      ? `${nextInterviewItem.job.interviewStages[0].title} · Active loop`
-                      : 'Interview loop active')
-                  }
-                  hunterDiscoveredCount={scoutedCount}
+                  {...careerPulseCardProps}
                   containerStyle={styles.flushCard}
                 />
 
                 <DossierReadinessCard
-                  candidateName={profile?.fullName}
-                  completedSections={cvHealth?.completedSections}
-                  totalSections={cvHealth?.totalSections}
-                  summaryText={
-                    profile?.headline
-                      ? `Master dossier tailored for ${profile.headline}. Open CV Studio to review or export.`
-                      : undefined
-                  }
+                  {...dossierCardProps}
                   containerStyle={styles.flushCard}
                 />
               </View>
@@ -340,31 +393,18 @@ export default function HomeScreen() {
               {/* Section B & C: Responsive 2-Column Row on Tablet / Stacked on Mobile */}
               <View style={isTabletUp ? styles.bentoRow : styles.bentoStack}>
                 <CareerPulseCard
-                  hasScheduledInterview={Boolean(nextInterviewItem)}
-                  nextInterviewCompany={nextInterviewItem?.job.company}
-                  nextInterviewStage={nextInterviewItem?.job.title}
-                  nextInterviewTime={
-                    nextInterviewItem?.nextInterviewDate ||
-                    (nextInterviewItem?.job.interviewStages?.[0]?.title
-                      ? `${nextInterviewItem.job.interviewStages[0].title} · Active loop`
-                      : 'Interview loop active')
-                  }
-                  hunterDiscoveredCount={scoutedCount}
+                  {...careerPulseCardProps}
                   containerStyle={isTabletUp ? styles.bentoCol : undefined}
                 />
 
                 <DossierReadinessCard
-                  candidateName={profile?.fullName}
-                  completedSections={cvHealth?.completedSections}
-                  totalSections={cvHealth?.totalSections}
-                  summaryText={
-                    profile?.headline
-                      ? `Master dossier tailored for ${profile.headline}. Open CV Studio to review or export.`
-                      : undefined
-                  }
+                  {...dossierCardProps}
                   containerStyle={isTabletUp ? styles.bentoCol : undefined}
                 />
               </View>
+
+              {/* Section D: More Curated Openings on Tablet & Mobile */}
+              {curatedOpeningsSection}
             </View>
           )}
         </View>
@@ -416,7 +456,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
   },
   exploreHeaderBtn: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: Radius.full,
     borderCurve: 'continuous',
@@ -452,6 +492,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
     gap: 16,
   },
+  curatedSectionMobilePad: {
+    paddingHorizontal: 20,
+  },
   curatedListCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: Radius.lg,
@@ -459,7 +502,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.border,
     padding: 16,
-    gap: 10,
+    gap: 8,
   },
   curatedListHeader: {
     flexDirection: 'row',
@@ -474,12 +517,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   viewAllLinkBtn: {
-    minHeight: 32,
+    minHeight: 44,
     paddingHorizontal: 10,
+    marginRight: -10,
     borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   viewAllLinkHover: {
@@ -612,10 +656,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

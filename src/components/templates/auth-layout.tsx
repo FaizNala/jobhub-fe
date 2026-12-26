@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { AlertCircle, Briefcase } from 'lucide-react-native';
+import { AlertCircle } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { BrandWordmark } from '@/components/atoms/brand-wordmark';
 import { DisplayText, Text } from '@/components/atoms/typography';
@@ -42,8 +42,6 @@ export function AuthLayout({
   const isTablet = width >= 768 && width < 960;
   const wideIllustWidth = Math.min(420, Math.max(280, Math.round(width * 0.36)));
   const wideIllustHeight = Math.round(wideIllustWidth * (896 / 1200));
-  const mobileIllustWidth = Math.min(240, Math.max(180, width - 80));
-  const mobileIllustHeight = Math.round(mobileIllustWidth * (896 / 1200));
 
   const renderFormContent = () => (
     <View style={styles.formContainer}>
@@ -89,9 +87,6 @@ export function AuthLayout({
           style={state => [
             styles.switchAction,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
           ]}
           accessibilityRole="button"
           accessibilityLabel={switcherActionLabel}>
@@ -121,12 +116,6 @@ export function AuthLayout({
                     height={wideIllustHeight}
                   />
                   <View style={styles.illustrationTextGroup}>
-                    <View style={styles.illustrationBadge}>
-                      <Briefcase size={14} color="#121212" />
-                      <Text style={styles.illustrationBadgeText}>
-                        Built for modern professionals
-                      </Text>
-                    </View>
                     <DisplayText style={styles.illustrationTitle}>
                       Your next career leap, organized.
                     </DisplayText>
@@ -148,16 +137,7 @@ export function AuthLayout({
             ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            <View style={styles.mobileColumn}>
-              <View style={styles.mobileIllustrationWrapper}>
-                <AuthStorysetIllustration
-                  width={mobileIllustWidth}
-                  height={mobileIllustHeight}
-                />
-              </View>
-
-              {renderFormContent()}
-            </View>
+            <View style={styles.mobileColumn}>{renderFormContent()}</View>
           </ScrollView>
         )}
       </KeyboardAvoidingView>
@@ -223,21 +203,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  illustrationBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#B8F23E',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: Radius.sm,
-  },
-  illustrationBadgeText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#121212',
-    letterSpacing: 0.2,
-  },
   illustrationTitle: {
     fontSize: 20,
     fontWeight: '900',
@@ -260,14 +225,9 @@ const styles = StyleSheet.create({
   mobileScrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 24,
+    paddingTop: 32,
     paddingBottom: 40,
     width: '100%',
-  },
-  mobileIllustrationWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
   },
   formContainer: {
     width: '100%',
@@ -357,10 +317,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

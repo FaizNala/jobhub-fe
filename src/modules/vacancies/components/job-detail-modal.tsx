@@ -11,6 +11,7 @@ import { JobDetailContent } from './job-detail-content';
 interface JobDetailModalProps {
   job: Job | null;
   visible: boolean;
+  showMatchedCvTitle?: boolean;
   onClose: () => void;
   onOpenTracker?: (pipelineItemId: string) => void;
 }
@@ -18,6 +19,7 @@ interface JobDetailModalProps {
 export function JobDetailModal({
   job,
   visible,
+  showMatchedCvTitle = false,
   onClose,
   onOpenTracker,
 }: JobDetailModalProps) {
@@ -50,6 +52,7 @@ export function JobDetailModal({
         <JobDetailContent
           job={job}
           mode="modal"
+          showMatchedCvTitle={showMatchedCvTitle}
           onClose={onClose}
           onOpenTracker={onOpenTracker}
         />
@@ -67,6 +70,7 @@ export function JobDetailModal({
         <JobDetailContent
           job={job}
           mode="modal"
+          showMatchedCvTitle={showMatchedCvTitle}
           onClose={onClose}
           onOpenTracker={onOpenTracker}
         />

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/services/api/query-client';
 import {
@@ -31,6 +31,11 @@ import { WorkspaceHeader } from '@/components/organisms/workspace-header';
 import { Colors, ControlPresets, Layout, Radius, SurfacePresets } from '@/constants/theme';
 import { useResponsive } from '@/hooks/use-responsive';
 import {
+  formatBillingFeatureLabel,
+  formatLedgerBucketLabel,
+  formatLedgerDate,
+  formatLedgerEntryTitle,
+  formatShortRenewalDate,
   formatUsdFromCents,
   PaymentTransaction,
   useBillingLedger,
@@ -71,6 +76,26 @@ export default function BillingScreen() {
 
   const [activeOrder, setActiveOrder] = useState<PaymentTransaction | null>(null);
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
+  const [visibleLedgerCount, setVisibleLedgerCount] = useState(10);
+
+  const handleRefreshAll = useCallback(() => {
+    Promise.all([
+      refreshWallet(),
+      refreshLedger(),
+      queryClient.invalidateQueries({ queryKey: queryKeys.cv.documents() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.cv.audits() }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all }),
+    ]).catch(() => {});
+  }, [queryClient, refreshLedger, refreshWallet]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onFocus = () => {
+      handleRefreshAll();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [handleRefreshAll]);
 
   const handleStartCheckout = async (kind: 'topup' | 'subscription', targetSlug: string) => {
     if (isCheckingOut) return;
@@ -96,24 +121,29 @@ export default function BillingScreen() {
     await WebBrowser.openBrowserAsync(url).catch(() => {});
   };
 
-  const handleRefreshAll = () => {
-    Promise.all([
-      refreshWallet(),
-      refreshLedger(),
-      queryClient.invalidateQueries({ queryKey: queryKeys.cv.documents() }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.cv.audits() }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all }),
-    ]).catch(() => {});
+  const handleBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/profile' as any);
+    }
   };
 
   const monthlyCredits = Math.floor((wallet?.monthlyAllowanceMicroUsd ?? 0) / 1000);
   const topupCredits = Math.floor((wallet?.topupBalanceMicroUsd ?? 0) / 1000);
   const reservedCredits = Math.floor((wallet?.reservedMicroUsd ?? 0) / 1000);
   const availableCredits = wallet?.availableCredits ?? 0;
+  const renewalDate =
+    subscription?.planSlug && subscription.planSlug !== 'free'
+      ? formatShortRenewalDate(subscription.currentPeriodEnd)
+      : '';
+
+  const visibleEntries = entries.slice(0, visibleLedgerCount);
+  const remainingLedgerCount = Math.max(0, entries.length - visibleLedgerCount);
 
   const backButton = !showSidebar ? (
     <Pressable
-      onPress={() => router.back()}
+      onPress={handleBack}
       style={state => [
         styles.backBtn,
         isTablet && styles.backBtnTablet,
@@ -121,9 +151,6 @@ export default function BillingScreen() {
           ? styles.webSurfaceHover
           : null,
         state.pressed && styles.pressedFade,
-        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-          ? styles.webFocusRing
-          : null,
       ]}
       accessibilityRole="button"
       accessibilityLabel="Go back">
@@ -131,32 +158,6 @@ export default function BillingScreen() {
       {isTablet ? <Text style={styles.backText}>Back</Text> : null}
     </Pressable>
   ) : undefined;
-
-  const syncButton = (
-    <Pressable
-      onPress={handleRefreshAll}
-      disabled={isRefetching}
-      style={state => [
-        styles.refreshBtn,
-        isTabletUp && styles.refreshBtnWide,
-        process.env.EXPO_OS === 'web' && !isRefetching && (state as { hovered?: boolean }).hovered
-          ? styles.webSurfaceHover
-          : null,
-        state.pressed && styles.pressedFade,
-        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-          ? styles.webFocusRing
-          : null,
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel="Refresh wallet balances">
-      {isRefetching ? (
-        <ActivityIndicator size="small" color="#121212" />
-      ) : (
-        <RefreshCw size={14} color="#121212" />
-      )}
-      <Label style={styles.refreshLabel}>SYNC</Label>
-    </Pressable>
-  );
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
@@ -175,10 +176,8 @@ export default function BillingScreen() {
             isDesktop && styles.containerDesktop,
           ]}>
           <WorkspaceHeader
-            eyebrow="WALLET & SUBSCRIPTION"
             title="Credits & Billing"
             leftAccessory={backButton}
-            rightAccessory={syncButton}
           />
 
           {isWalletLoading && !wallet ? (
@@ -200,13 +199,10 @@ export default function BillingScreen() {
                     ? styles.webDarkHover
                     : null,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Retry loading wallet">
-                <Label style={styles.retryBtnText}>RETRY</Label>
+                <Label style={styles.retryBtnText}>Retry</Label>
               </Pressable>
             </View>
           ) : (
@@ -226,7 +222,7 @@ export default function BillingScreen() {
                 <View style={styles.planTag}>
                   <ShieldCheck size={13} color="#121212" />
                   <Label style={styles.planTagText}>
-                    {(subscription?.planName || 'Free').toUpperCase()} PLAN
+                    {subscription?.planName || 'Free'} Plan
                   </Label>
                 </View>
               </View>
@@ -235,6 +231,9 @@ export default function BillingScreen() {
                 <View style={styles.bucketItem}>
                   <Label style={styles.bucketLabel}>MONTHLY ALLOWANCE</Label>
                   <Text style={styles.bucketValue}>{monthlyCredits.toLocaleString()} cr</Text>
+                  {renewalDate ? (
+                    <Text style={styles.bucketSub}>Resets {renewalDate}</Text>
+                  ) : null}
                 </View>
                 <View style={styles.bucketDivider} />
                 <View style={styles.bucketItem}>
@@ -265,7 +264,7 @@ export default function BillingScreen() {
             <View style={[styles.checkoutNotice, isTabletUp && styles.cardFlatWide]}>
               <View style={styles.checkoutNoticeContent}>
                 <Label style={styles.checkoutEyebrow}>
-                  CHECKOUT CREATED · {activeOrder.status.toUpperCase()}
+                  Checkout created · {activeOrder.status.toUpperCase()}
                 </Label>
                 <Heading style={styles.checkoutTitle}>
                   Order {activeOrder.externalOrderId}
@@ -276,27 +275,48 @@ export default function BillingScreen() {
                 </Body>
               </View>
 
-              {activeOrder.checkoutUrl &&
-              !activeOrder.checkoutUrl.startsWith('https://sandbox.jobhub.local') ? (
+              <View style={styles.checkoutActions}>
+                {activeOrder.checkoutUrl &&
+                !activeOrder.checkoutUrl.startsWith('https://sandbox.jobhub.local') ? (
+                  <Pressable
+                    onPress={() => handleOpenCheckoutUrl(activeOrder.checkoutUrl)}
+                    style={state => [
+                      styles.checkoutLinkBtn,
+                      isTabletUp && styles.btnWide,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webLimeHover
+                        : null,
+                      state.pressed && styles.pressedFade,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Complete payment in browser">
+                    <Label style={styles.checkoutLinkText}>Open invoice</Label>
+                    <ExternalLink size={13} color="#121212" />
+                  </Pressable>
+                ) : null}
+
                 <Pressable
-                  onPress={() => handleOpenCheckoutUrl(activeOrder.checkoutUrl)}
+                  onPress={handleRefreshAll}
+                  disabled={isRefetching}
                   style={state => [
-                    styles.checkoutLinkBtn,
-                    isTabletUp && styles.btnWide,
-                    process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
-                      ? styles.webLimeHover
+                    styles.checkoutStatusBtn,
+                    process.env.EXPO_OS === 'web' &&
+                    !isRefetching &&
+                    (state as { hovered?: boolean }).hovered
+                      ? styles.webSurfaceHover
                       : null,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
+                    state.pressed && !isRefetching && styles.pressedFade,
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel="Complete payment in browser">
-                  <Label style={styles.checkoutLinkText}>OPEN INVOICE</Label>
-                  <ExternalLink size={13} color="#121212" />
+                  accessibilityLabel="Check payment status">
+                  {isRefetching ? (
+                    <ActivityIndicator size="small" color="#121212" />
+                  ) : (
+                    <RefreshCw size={13} color="#121212" />
+                  )}
+                  <Label style={styles.checkoutStatusText}>Check payment status</Label>
                 </Pressable>
-              ) : null}
+              </View>
             </View>
           ) : null}
 
@@ -327,60 +347,67 @@ export default function BillingScreen() {
                             ? styles.gridItemThird
                             : styles.gridItemHalf),
                       ]}>
-                      <View style={styles.cardHeaderRow}>
-                        <Heading style={styles.cardTitle}>{plan.name}</Heading>
-                        <Heading style={styles.cardPrice}>
-                          {plan.priceCents === 0
-                            ? 'Free'
-                            : `${formatUsdFromCents(plan.priceCents, plan.currency)}/mo`}
-                        </Heading>
-                      </View>
-                      {plan.description ? (
-                        <Body style={styles.cardDesc}>{plan.description}</Body>
-                      ) : null}
-                      <View style={styles.featuresList}>
-                        {plan.features.map(feat => (
-                          <View key={feat} style={styles.featureRow}>
-                            <Check size={13} color="#2F4F00" />
-                            <Body style={styles.featureText}>{feat}</Body>
-                          </View>
-                        ))}
+                      <View style={styles.planBody}>
+                        <View style={styles.cardHeaderRow}>
+                          <Heading style={styles.cardTitle}>{plan.name}</Heading>
+                          <Heading style={styles.cardPrice}>
+                            {plan.priceCents === 0
+                              ? '$0/mo'
+                              : `${formatUsdFromCents(plan.priceCents, plan.currency)}/mo`}
+                          </Heading>
+                        </View>
+                        {plan.description ? (
+                          <Body style={styles.cardDesc}>{plan.description}</Body>
+                        ) : null}
+                        <View style={styles.featuresList}>
+                          {plan.features.map(feat => (
+                            <View key={feat} style={styles.featureRow}>
+                              <Check size={13} color="#2F4F00" />
+                              <Body style={styles.featureText}>
+                                {formatBillingFeatureLabel(feat)}
+                              </Body>
+                            </View>
+                          ))}
+                        </View>
                       </View>
 
-                      {isCurrent ? (
-                        <View style={[styles.currentPill, isTabletUp && styles.currentBadgeWide]}>
-                          <Check size={13} color="#2F4F00" strokeWidth={2.5} />
-                          <Label style={styles.currentPillText}>ACTIVE PLAN</Label>
-                        </View>
-                      ) : plan.priceCents > 0 ? (
-                        <Pressable
-                          onPress={() => handleStartCheckout('subscription', plan.slug)}
-                          disabled={isCheckingOut}
-                          style={state => [
-                            styles.primaryBtn,
-                            isTabletUp && styles.ctaCompactWide,
-                            isCheckingOut && styles.disabledBtn,
-                            process.env.EXPO_OS === 'web' &&
-                            !isCheckingOut &&
-                            (state as { hovered?: boolean }).hovered
-                              ? styles.webDarkHover
-                              : null,
-                            state.pressed && !isCheckingOut && styles.pressedFade,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Upgrade to ${plan.name} plan`}>
-                          {isBusy ? (
-                            <ActivityIndicator size="small" color="#FFFFFF" />
-                          ) : (
-                            <Label style={styles.primaryBtnText}>
-                              UPGRADE TO {plan.name.toUpperCase()}
-                            </Label>
-                          )}
-                        </Pressable>
-                      ) : null}
+                      <View style={styles.planFooter}>
+                        {isCurrent ? (
+                          <View
+                            style={styles.activeStatusBadge}
+                            accessibilityLabel={`${plan.name} is your active plan`}>
+                            <Check size={13} color="#2F4F00" strokeWidth={2.5} />
+                            <Label style={styles.activeStatusText}>Active plan</Label>
+                          </View>
+                        ) : plan.priceCents > 0 ? (
+                          <Pressable
+                            onPress={() => handleStartCheckout('subscription', plan.slug)}
+                            disabled={isCheckingOut}
+                            style={state => [
+                              styles.primaryBtn,
+                              isTabletUp && styles.ctaCompactWide,
+                              isCheckingOut && styles.disabledBtn,
+                              process.env.EXPO_OS === 'web' &&
+                              !isCheckingOut &&
+                              (state as { hovered?: boolean }).hovered
+                                ? styles.webDarkHover
+                                : null,
+                              state.pressed && !isCheckingOut && styles.pressedFade,
+                            ]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Upgrade to ${plan.name} plan`}>
+                            {isBusy ? (
+                              <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                              <Label style={styles.primaryBtnText}>
+                                Upgrade to {plan.name}
+                              </Label>
+                            )}
+                          </Pressable>
+                        ) : (
+                          <Body style={styles.includedNote}>Included with your account</Body>
+                        )}
+                      </View>
                     </View>
                   );
                 })}
@@ -416,7 +443,7 @@ export default function BillingScreen() {
                       <View style={styles.pkgBadge}>
                         <Coins size={12} color="#2F4F00" />
                         <Label style={styles.pkgBadgeText}>
-                          {pkg.credits.toLocaleString()} CREDITS
+                          {pkg.credits.toLocaleString()} credits
                         </Label>
                       </View>
                       <Heading style={styles.cardTitle}>{pkg.name}</Heading>
@@ -436,9 +463,6 @@ export default function BillingScreen() {
                             ? styles.webLimeHover
                             : null,
                           state.pressed && !isCheckingOut && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
                         ]}
                         accessibilityRole="button"
                         accessibilityLabel={`Purchase ${pkg.name} for ${formatUsdFromCents(pkg.priceCents, pkg.currency)}`}>
@@ -446,7 +470,7 @@ export default function BillingScreen() {
                           <ActivityIndicator size="small" color="#121212" />
                         ) : (
                           <Label style={styles.secondaryBtnText}>
-                            BUY · {formatUsdFromCents(pkg.priceCents, pkg.currency)}
+                            Buy · {formatUsdFromCents(pkg.priceCents, pkg.currency)}
                           </Label>
                         )}
                       </Pressable>
@@ -458,7 +482,14 @@ export default function BillingScreen() {
           </View>
 
           <View style={styles.section}>
-            <Heading style={styles.sectionTitle}>Ledger History</Heading>
+            <View style={styles.sectionHeader}>
+              <Heading style={styles.sectionTitle}>Ledger History</Heading>
+              {entries.length > 0 ? (
+                <Body style={styles.sectionNote}>
+                  {entries.length} {entries.length === 1 ? 'transaction' : 'transactions'}
+                </Body>
+              ) : null}
+            </View>
             {isLedgerLoading ? (
               <ActivityIndicator size="small" color="#121212" />
             ) : ledgerError ? (
@@ -472,47 +503,71 @@ export default function BillingScreen() {
                 </Body>
               </View>
             ) : (
-              <View style={[styles.ledgerCard, isTabletUp && styles.cardFlatWide]}>
-                {entries.map((entry, idx) => {
-                  const isCredit = entry.deltaMicroUsd >= 0;
-                  return (
-                    <View
-                      key={entry.id}
-                      style={[
-                        styles.ledgerRow,
-                        idx === entries.length - 1 && styles.ledgerRowLast,
-                      ]}>
-                      <View style={styles.ledgerLeft}>
-                        <View
-                          style={[
-                            styles.ledgerIcon,
-                            isCredit ? styles.ledgerCreditBg : styles.ledgerSpendBg,
-                          ]}>
-                          {isCredit ? (
-                            <ArrowDownLeft size={14} color="#2F4F00" />
-                          ) : (
-                            <ArrowUpRight size={14} color="#121212" />
-                          )}
+              <>
+                <View style={[styles.ledgerCard, isTabletUp && styles.cardFlatWide]}>
+                  {visibleEntries.map((entry, idx) => {
+                    const isCredit = entry.deltaMicroUsd >= 0;
+                    const metaLine = [
+                      formatLedgerBucketLabel(entry.bucket),
+                      formatLedgerDate(entry.createdAt),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
+                    return (
+                      <View
+                        key={entry.id}
+                        style={[
+                          styles.ledgerRow,
+                          idx === visibleEntries.length - 1 && styles.ledgerRowLast,
+                        ]}>
+                        <View style={styles.ledgerLeft}>
+                          <View
+                            style={[
+                              styles.ledgerIcon,
+                              isCredit ? styles.ledgerCreditBg : styles.ledgerSpendBg,
+                            ]}>
+                            {isCredit ? (
+                              <ArrowDownLeft size={14} color="#2F4F00" />
+                            ) : (
+                              <ArrowUpRight size={14} color="#121212" />
+                            )}
+                          </View>
+                          <View style={styles.ledgerTextCol}>
+                            <Text style={styles.ledgerType} numberOfLines={1}>
+                              {formatLedgerEntryTitle(entry)}
+                            </Text>
+                            <Body style={styles.ledgerMeta} numberOfLines={1}>
+                              {metaLine}
+                            </Body>
+                          </View>
                         </View>
-                        <View>
-                          <Text style={styles.ledgerType}>
-                            {entry.entryType.replace(/_/g, ' ').toUpperCase()}
-                          </Text>
-                          <Body style={styles.ledgerMeta}>
-                            {entry.bucket === 'monthly_allowance'
-                              ? 'Monthly Allowance'
-                              : 'Top-Up Bucket'}
-                          </Body>
-                        </View>
+                        <Text style={[styles.ledgerAmount, isCredit && styles.ledgerAmountCredit]}>
+                          {isCredit ? '+' : ''}
+                          {entry.deltaCredits.toLocaleString()} cr
+                        </Text>
                       </View>
-                      <Text style={[styles.ledgerAmount, isCredit && styles.ledgerAmountCredit]}>
-                        {isCredit ? '+' : ''}
-                        {entry.deltaCredits.toLocaleString()} cr
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
+                    );
+                  })}
+                </View>
+
+                {remainingLedgerCount > 0 ? (
+                  <Pressable
+                    onPress={() => setVisibleLedgerCount(prev => prev + 20)}
+                    style={state => [
+                      styles.showMoreBtn,
+                      process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
+                        ? styles.webSurfaceHover
+                        : null,
+                      state.pressed && styles.pressedFade,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show more ledger entries, ${remainingLedgerCount} remaining`}>
+                    <Label style={styles.showMoreText}>
+                      Show more ({remainingLedgerCount} remaining)
+                    </Label>
+                  </Pressable>
+                ) : null}
+              </>
             )}
           </View>
         </View>
@@ -567,26 +622,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Colors.light.text,
   },
-  refreshBtn: {
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    ...SurfacePresets.cardStatic,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  refreshBtnWide: {
-    minHeight: 40,
-    borderRadius: Radius.full,
-    borderCurve: 'continuous',
-    boxShadow: 'none',
-  },
-  refreshLabel: {
-    fontSize: 11,
-    color: Colors.light.text,
-  },
   walletHero: {
     ...SurfacePresets.heroDark,
     borderRadius: Radius.lg,
@@ -617,6 +652,7 @@ const styles = StyleSheet.create({
   balanceValue: {
     fontSize: 34,
     color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
   },
   balanceUnit: {
     fontSize: 14,
@@ -633,12 +669,13 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   planTagText: {
-    fontSize: 11,
+    fontSize: 11.5,
+    fontWeight: '800',
     color: Colors.light.primaryForeground,
   },
   bucketRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexWrap: 'wrap',
     gap: 16,
     paddingTop: 14,
@@ -656,10 +693,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#FFFFFF',
+    fontVariant: ['tabular-nums'],
+  },
+  bucketSub: {
+    fontSize: 11,
+    color: '#A0A49B',
+    marginTop: 1,
   },
   bucketDivider: {
     width: 1,
-    height: 24,
+    height: 28,
     backgroundColor: '#2A2D26',
   },
   errorBanner: {
@@ -683,13 +726,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.md,
     padding: 16,
-    gap: 10,
+    gap: 12,
   },
   checkoutNoticeContent: {
     gap: 4,
   },
   checkoutEyebrow: {
-    fontSize: 10,
+    fontSize: 10.5,
+    fontWeight: '700',
     color: '#2F4F00',
   },
   checkoutTitle: {
@@ -700,19 +744,39 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#365314',
   },
+  checkoutActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 10,
+  },
   checkoutLinkBtn: {
     ...ControlPresets.primaryLime,
     minHeight: 44,
     borderRadius: Radius.full,
     paddingHorizontal: 16,
-    alignSelf: 'flex-start',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   checkoutLinkText: {
-    fontSize: 12,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  checkoutStatusBtn: {
+    ...ControlPresets.secondaryOutline,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  checkoutStatusText: {
+    fontSize: 12.5,
+    fontWeight: '700',
     color: '#121212',
   },
   section: {
@@ -722,6 +786,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
+    gap: 12,
   },
   sectionTitle: {
     fontSize: 16,
@@ -771,11 +836,24 @@ const styles = StyleSheet.create({
     ...SurfacePresets.cardInteractive,
     borderRadius: Radius.md,
     padding: 18,
-    gap: 12,
+    gap: 16,
+    justifyContent: 'space-between',
   },
   planCardActive: {
     borderColor: '#121212',
     borderWidth: 1.5,
+  },
+  planBody: {
+    gap: 10,
+  },
+  planFooter: {
+    minHeight: 38,
+    justifyContent: 'center',
+  },
+  includedNote: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: Colors.light.textSecondary,
   },
   pkgCard: {
     ...SurfacePresets.cardInteractive,
@@ -795,6 +873,7 @@ const styles = StyleSheet.create({
   cardPrice: {
     fontSize: 16,
     color: Colors.light.text,
+    fontVariant: ['tabular-nums'],
   },
   cardDesc: {
     fontSize: 13,
@@ -802,43 +881,36 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   featuresList: {
-    flex: 1,
-    gap: 6,
+    gap: 7,
+    marginTop: 2,
   },
   featureRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    alignItems: 'flex-start',
+    gap: 7,
   },
   featureText: {
     fontSize: 13,
     color: Colors.light.text,
+    lineHeight: 18,
     flex: 1,
   },
-  currentPill: {
-    ...ControlPresets.primaryLime,
-    minHeight: 40,
-    borderRadius: Radius.full,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 'auto',
-  },
-  currentBadgeWide: {
+  activeStatusBadge: {
     alignSelf: 'flex-start',
-    minHeight: 38,
-    paddingHorizontal: 14,
+    minHeight: 34,
+    paddingHorizontal: 12,
     borderRadius: Radius.full,
     backgroundColor: '#EFFCD3',
     borderWidth: 1,
     borderColor: '#B8F23E',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  currentPillText: {
-    fontSize: 11,
-    fontWeight: '800',
+  activeStatusText: {
+    fontSize: 12,
+    fontWeight: '700',
     color: '#2F4F00',
-    letterSpacing: 0.4,
   },
   primaryBtn: {
     ...ControlPresets.primaryObsidian,
@@ -846,12 +918,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    marginTop: 'auto',
+    paddingHorizontal: 18,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   primaryBtnText: {
-    fontSize: 12,
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   secondaryBtn: {
@@ -860,23 +932,24 @@ const styles = StyleSheet.create({
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     marginTop: 'auto',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   ctaCompactWide: {
     alignSelf: 'flex-start',
-    minHeight: 42,
+    minHeight: 44,
     paddingHorizontal: 18,
     borderRadius: Radius.full,
     borderCurve: 'continuous',
   },
   btnWide: {
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: Radius.full,
   },
   secondaryBtnText: {
-    fontSize: 12,
+    fontSize: 13,
+    fontWeight: '700',
     color: '#121212',
   },
   pkgBadge: {
@@ -887,11 +960,13 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   pkgBadgeText: {
-    fontSize: 10,
+    fontSize: 11,
+    fontWeight: '700',
     color: '#2F4F00',
+    fontVariant: ['tabular-nums'],
   },
   ledgerCard: {
     ...SurfacePresets.cardStatic,
@@ -902,7 +977,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    gap: 12,
+    paddingVertical: 13,
     borderBottomWidth: 1,
     borderBottomColor: Colors.light.border,
   },
@@ -910,16 +986,24 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
   },
   ledgerLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  ledgerTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
   ledgerIcon: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   ledgerCreditBg: {
     backgroundColor: '#ECFCCB',
@@ -928,7 +1012,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.cardMuted,
   },
   ledgerType: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: Colors.light.text,
   },
@@ -937,13 +1021,28 @@ const styles = StyleSheet.create({
     color: Colors.light.textSecondary,
   },
   ledgerAmount: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: Colors.light.text,
     fontVariant: ['tabular-nums'],
+    flexShrink: 0,
   },
   ledgerAmountCredit: {
     color: '#2F4F00',
+  },
+  showMoreBtn: {
+    ...ControlPresets.secondaryOutline,
+    minHeight: 44,
+    alignSelf: 'center',
+    paddingHorizontal: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  showMoreText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.light.text,
   },
   stateCard: {
     ...SurfacePresets.cardStatic,
@@ -972,7 +1071,8 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   retryBtnText: {
-    fontSize: 12,
+    fontSize: 12.5,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   disabledBtn: {
@@ -990,9 +1090,4 @@ const styles = StyleSheet.create({
   webDarkHover: {
     backgroundColor: '#252622',
   },
-  webFocusRing: {
-    outlineStyle: 'solid',
-    outlineWidth: 2,
-    outlineColor: Colors.light.darkAnchor,
-  } as any,
 });

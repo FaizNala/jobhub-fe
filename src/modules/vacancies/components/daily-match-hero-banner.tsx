@@ -24,13 +24,24 @@ interface DailyMatchHeroBannerProps {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-function HeroDarkScoreRing({ score, label = 'FIT' }: { score: number; label?: 'FIT' | 'ATS' }) {
+function HeroDarkScoreRing({
+  score,
+  label = 'FIT',
+  isLowMatch = false,
+}: {
+  score: number;
+  label?: 'FIT' | 'ATS';
+  isLowMatch?: boolean;
+}) {
   const size = 46;
   const strokeWidth = 3.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const progress = Math.min(Math.max(score, 0), 100);
   const strokeDashoffset = circumference - (progress / 100) * circumference;
+
+  const trackFill = isLowMatch ? 'rgba(255, 255, 255, 0.04)' : 'rgba(184, 242, 62, 0.08)';
+  const strokeColor = isLowMatch ? '#A0A49B' : '#B8F23E';
 
   return (
     <View style={styles.scoreGaugeWrapper}>
@@ -42,13 +53,13 @@ function HeroDarkScoreRing({ score, label = 'FIT' }: { score: number; label?: 'F
             r={radius}
             stroke="rgba(255, 255, 255, 0.14)"
             strokeWidth={strokeWidth}
-            fill="rgba(184, 242, 62, 0.08)"
+            fill={trackFill}
           />
           <Circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
-            stroke="#B8F23E"
+            stroke={strokeColor}
             strokeWidth={strokeWidth}
             strokeDasharray={`${circumference} ${circumference}`}
             strokeDashoffset={strokeDashoffset}
@@ -59,11 +70,13 @@ function HeroDarkScoreRing({ score, label = 'FIT' }: { score: number; label?: 'F
         </Svg>
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <View style={styles.gaugeCenterLabel}>
-            <Text style={styles.gaugeScoreText}>{score}%</Text>
+            <Text style={[styles.gaugeScoreText, isLowMatch && styles.gaugeTextNeutral]}>
+              {score}%
+            </Text>
           </View>
         </View>
       </View>
-      <Text style={styles.gaugeSublabel}>{label}</Text>
+      <Text style={[styles.gaugeSublabel, isLowMatch && styles.gaugeTextNeutral]}>{label}</Text>
     </View>
   );
 }
@@ -81,9 +94,11 @@ export function DailyMatchHeroBanner({
   containerStyle,
 }: DailyMatchHeroBannerProps) {
   const { isTabletUp } = useResponsive();
-  const hero = resolveDailyMatchHeroState(topJob, profile, count, quotaReached);
+  const hero = resolveDailyMatchHeroState(topJob, profile, count, quotaReached, topScore);
+  const isLowMatch = Boolean(hero.isLowMatch);
   const companyName = topJob?.company || 'Verified Employer';
   const salaryLabel = hero.mode === 'curated' ? topJob?.salary : undefined;
+  const hasNumericSalary = Boolean(salaryLabel && /\d/.test(salaryLabel));
 
   const handlePrimaryPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -122,15 +137,19 @@ export function DailyMatchHeroBanner({
             </View>
           </View>
 
-          {typeof topScore === 'number' ? <HeroDarkScoreRing score={topScore} label={scoreLabel} /> : null}
+          {typeof topScore === 'number' ? (
+            <HeroDarkScoreRing score={topScore} label={scoreLabel} isLowMatch={isLowMatch} />
+          ) : null}
         </View>
 
         {/* Salary & Top Skill Tags */}
         {salaryLabel || hero.tags.length > 0 ? (
           <View style={styles.badgesRow}>
             {salaryLabel ? (
-              <View style={styles.salaryPill}>
-                <Text style={styles.salaryText}>{salaryLabel}</Text>
+              <View style={hasNumericSalary ? styles.salaryPill : styles.tagPill}>
+                <Text style={hasNumericSalary ? styles.salaryText : styles.tagText}>
+                  {salaryLabel}
+                </Text>
               </View>
             ) : null}
             {hero.tags.map((tag, idx) => (
@@ -156,8 +175,10 @@ export function DailyMatchHeroBanner({
         {/* Top Meta Header */}
         <View style={styles.topHeaderRow}>
           {hero.mode === 'curated' ? (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{hero.badgeLabel}</Text>
+            <View style={[styles.badge, isLowMatch && styles.badgeNeutral]}>
+              <Text style={[styles.badgeText, isLowMatch && styles.badgeTextNeutral]}>
+                {hero.badgeLabel}
+              </Text>
             </View>
           ) : (
             <Text style={styles.quietEyebrow}>{hero.badgeLabel}</Text>
@@ -181,9 +202,6 @@ export function DailyMatchHeroBanner({
                 ? styles.webInspectHover
                 : null,
               state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webDarkFocusRing
-                : null,
             ]}
             accessibilityRole="button"
             accessibilityLabel={`Inspect details for ${hero.title} at ${companyName}`}>
@@ -203,9 +221,6 @@ export function DailyMatchHeroBanner({
               ? styles.webActionHover
               : null,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webDarkFocusRing
-              : null,
           ]}
           accessibilityRole="button"
           accessibilityLabel={
@@ -253,11 +268,19 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: Radius.full,
   },
+  badgeNeutral: {
+    backgroundColor: '#1C1E1A',
+    borderWidth: 1,
+    borderColor: '#2A2D26',
+  },
   badgeText: {
     fontSize: 10,
     fontWeight: '800',
     color: '#121212',
     letterSpacing: 0.4,
+  },
+  badgeTextNeutral: {
+    color: '#D1D5DB',
   },
   countBadge: {
     backgroundColor: '#1C1E1A',
@@ -366,6 +389,9 @@ const styles = StyleSheet.create({
     color: '#B8F23E',
     letterSpacing: 0.5,
   },
+  gaugeTextNeutral: {
+    color: '#E5E7EB',
+  },
   badgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -443,10 +469,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.82,
   },
-  webDarkFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#B8F23E',
-    outlineOffset: 2,
-  } as any,
 });

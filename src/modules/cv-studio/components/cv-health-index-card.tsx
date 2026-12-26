@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { ArrowRight, Bot } from 'lucide-react-native';
+import { FileSearch } from 'lucide-react-native';
 import { Colors, Radius } from '@/constants/theme';
 import { Body, Display, Label } from '@/components/atoms/typography';
 import { CvHealthMetrics } from '../cv.types';
@@ -16,7 +16,7 @@ export interface CvHealthIndexCardProps {
   containerStyle?: StyleProp<ViewStyle>;
 }
 
-/** Uniform score card across Base and Tailored CVs: Deep Audit -> ATS Fit -> Not Audited. */
+/** Score card across Base and Tailored CVs: Deep Audit -> ATS Fit -> Not Audited. */
 export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
   metrics,
   latestAuditScore,
@@ -31,13 +31,12 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
   const { completedSections, totalSections } = metrics;
   const hasAudit = typeof latestAuditScore === 'number';
   const hasAtsFallback = !hasAudit && typeof fallbackAtsScore === 'number';
-  const checklistPct =
-    totalSections > 0 ? Math.round((completedSections / totalSections) * 100) : 0;
+  const hasNumericScore = hasAudit || hasAtsFallback;
   const barPct = hasAudit
     ? Math.max(0, Math.min(100, latestAuditScore))
     : hasAtsFallback
       ? Math.max(0, Math.min(100, fallbackAtsScore))
-      : checklistPct;
+      : 0;
 
   const displayScore = hasAudit
     ? String(latestAuditScore)
@@ -55,7 +54,7 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
     ? 'Deep Audit'
     : hasAtsFallback
       ? 'Not audited yet'
-      : `${completedSections}/${totalSections} sections`;
+      : `${completedSections}/${totalSections} core checks`;
 
   const handleAudit = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -76,9 +75,11 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
         </View>
       </View>
 
-      <View style={styles.progressTrack} accessibilityElementsHidden>
-        <View style={[styles.progressFill, { width: `${barPct}%` }]} />
-      </View>
+      {hasNumericScore ? (
+        <View style={styles.progressTrack} accessibilityElementsHidden>
+          <View style={[styles.progressFill, { width: `${barPct}%` }]} />
+        </View>
+      ) : null}
 
       <Pressable
         onPress={handleAudit}
@@ -88,21 +89,15 @@ export const CvHealthIndexCard: React.FC<CvHealthIndexCardProps> = ({
             ? styles.auditBtnHovered
             : null,
           state.pressed && styles.pressedFade,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.focusRing
-            : null,
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}
         accessibilityRole="button"
         accessibilityLabel="Open Deep CV Audit"
       >
-        <View style={styles.auditBtnLeft}>
-          <Bot size={15} color="#121212" strokeWidth={2.2} />
-          <Label style={styles.auditBtnLabel}>
-            {hasAudit ? 'Review Deep Audit' : 'Run Deep CV Audit'}
-          </Label>
-        </View>
-        <ArrowRight size={14} color="#121212" strokeWidth={2.3} />
+        <FileSearch size={15} color="#121212" strokeWidth={2.1} />
+        <Label style={styles.auditBtnLabel}>
+          {hasAudit ? 'Review Deep Audit' : 'Deep CV Audit'}
+        </Label>
       </Pressable>
     </View>
   );
@@ -152,7 +147,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F6F0',
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: Radius.full,
+    borderRadius: Radius.sm,
     overflow: 'hidden',
   },
   sectionCount: {
@@ -171,33 +166,23 @@ const styles = StyleSheet.create({
     backgroundColor: '#2E6F00',
     borderRadius: Radius.full,
   },
-  tipText: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: '#4A4E45',
-  },
-  tipStrong: {
-    fontWeight: '700',
-    color: '#121212',
-  },
   auditBtn: {
-    minHeight: 42,
-    backgroundColor: '#B8F23E',
+    minHeight: 44,
+    backgroundColor: '#F4F6F0',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: Radius.full,
+    borderRadius: Radius.md,
     borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 8,
   },
   auditBtnHovered: {
-    backgroundColor: '#C5F65D',
-  },
-  auditBtnLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+    backgroundColor: '#EAEFE2',
+    borderColor: '#121212',
   },
   auditBtnLabel: {
     fontSize: 12.5,
@@ -207,7 +192,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.85,
   },
-  focusRing: {
-    boxShadow: '0 0 0 2px rgba(18, 18, 18, 0.28)',
-  } as any,
 });

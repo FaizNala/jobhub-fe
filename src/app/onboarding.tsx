@@ -40,10 +40,10 @@ export default function OnboardingScreen() {
   const slides: SlideItem[] = [
     {
       id: 'jobs',
-      tag: 'VERIFIED ROLES',
-      title: 'Zero noise. Only verified roles.',
+      tag: 'CURATED ROLES',
+      title: 'Curated openings, matched to your CV.',
       subtitle:
-        'Bypass spam and agency recruiters. Direct access to high-signal professional positions matching your experience and goals.',
+        'Review daily matches scored against your real skills and work preferences, or browse open roles without recruiter noise.',
       illustration: (
         <OnboardingJobsIllustration
           width={illustWidth}
@@ -53,10 +53,10 @@ export default function OnboardingScreen() {
     },
     {
       id: 'hunter',
-      tag: '24/7 CAREER AGENT',
-      title: 'Your personal 24/7 career agent.',
+      tag: 'TRACKER & HUNTER AI',
+      title: 'Track applications and prepare faster.',
       subtitle:
-        'The agent monitors market openings around the clock, tracks application pipelines, and prepares you for upcoming interviews.',
+        'Organize shortlisted roles in Tracker, tailor your CV to each job description, and ask Hunter AI for interview prep or email drafts.',
       illustration: (
         <OnboardingHunterIllustration
           width={illustWidth}
@@ -66,10 +66,10 @@ export default function OnboardingScreen() {
     },
     {
       id: 'cv',
-      tag: 'ATS CV STUDIO',
-      title: 'Tailored resumes built to get you hired.',
+      tag: 'CV STUDIO',
+      title: 'ATS-ready CVs with instant PDF export.',
       subtitle:
-        'Generate clean, ATS-compliant CVs tailored for each opportunity in one tap with instant Markdown and PDF export.',
+        'Manage role-specific CVs, run Deep CV Audits for concrete bullet rewrites, and print or save exact A4 PDFs anytime.',
       illustration: (
         <OnboardingCvIllustration
           width={illustWidth}
@@ -102,7 +102,7 @@ export default function OnboardingScreen() {
   const handleSkip = () => {
     Haptics.selectionAsync().catch(() => {});
     completeWalkthrough();
-    router.replace('/login');
+    router.replace('/register');
   };
 
   const handleSignIn = () => {
@@ -123,9 +123,8 @@ export default function OnboardingScreen() {
             {currentSlideIndex > 0 ? (
               <Pressable
                 onPress={handleBack}
-                style={({ pressed, focused }: any) => [
+                style={({ pressed }) => [
                   styles.backButton,
-                  Platform.OS === 'web' && focused && styles.webFocusRing,
                   pressed && styles.buttonPressed,
                 ]}
                 accessibilityRole="button"
@@ -140,13 +139,12 @@ export default function OnboardingScreen() {
           <View style={[styles.headerSideSlot, styles.headerSideRight]}>
             <Pressable
               onPress={handleSkip}
-              style={({ pressed, focused }: any) => [
+              style={({ pressed }) => [
                 styles.skipButton,
-                Platform.OS === 'web' && focused && styles.webFocusRing,
                 pressed && styles.buttonPressed,
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Skip onboarding walkthrough">
+              accessibilityLabel="Skip walkthrough and create account">
               <Text style={styles.skipText}>Skip</Text>
             </Pressable>
           </View>
@@ -186,9 +184,8 @@ export default function OnboardingScreen() {
                 <Pressable
                   key={slide.id}
                   onPress={() => handleJumpToSlide(idx)}
-                  style={({ pressed, focused }: any) => [
+                  style={({ pressed }) => [
                     styles.dotButton,
-                    Platform.OS === 'web' && focused && styles.webFocusRing,
                     pressed && styles.buttonPressed,
                   ]}
                   accessibilityRole="tab"
@@ -208,9 +205,8 @@ export default function OnboardingScreen() {
           {/* Primary Action Button (Deep Obsidian CTA per design.md) */}
           <Pressable
             onPress={handleNext}
-            style={({ pressed, focused }: any) => [
+            style={({ pressed }) => [
               styles.primaryButton,
-              Platform.OS === 'web' && focused && styles.webFocusRing,
               pressed && styles.primaryButtonPressed,
             ]}
             accessibilityRole="button"
@@ -226,9 +222,8 @@ export default function OnboardingScreen() {
           {/* Secondary Sign In Link */}
           <Pressable
             onPress={handleSignIn}
-            style={({ pressed, focused }: any) => [
+            style={({ pressed }) => [
               styles.signInButton,
-              Platform.OS === 'web' && focused && styles.webFocusRing,
               pressed && styles.buttonPressed,
             ]}
             accessibilityRole="button"
@@ -439,13 +434,4 @@ const styles = StyleSheet.create({
     color: '#121212',
     textDecorationLine: 'underline',
   },
-  webFocusRing: Platform.select({
-    web: {
-      outlineWidth: 2,
-      outlineColor: '#121212',
-      outlineStyle: 'solid',
-      outlineOffset: 2,
-    } as any,
-    default: {},
-  }),
 });

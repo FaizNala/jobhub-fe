@@ -1,4 +1,4 @@
-import { Body, Heading, Label, Text } from "@/components/atoms/typography";
+import { Body, Heading, Label, Text, TextInput } from "@/components/atoms/typography";
 import { Colors, ControlPresets, Layout, Radius } from "@/constants/theme";
 import { useDockClearance } from "@/components/organisms/floating-dock";
 import { WorkspaceHeader } from "@/components/organisms/workspace-header";
@@ -6,6 +6,7 @@ import { useResponsive } from "@/hooks/use-responsive";
 import { useAuth } from "@/modules/auth";
 import { useCvDocuments, type CvDocument } from "@/modules/cv-studio";
 import {
+  filterAndSortPipelineItems,
   PipelineCard,
   PipelineEmptyState,
   PipelineFilterModal,
@@ -20,7 +21,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { AlertCircle, SlidersHorizontal } from "lucide-react-native";
+import { AlertCircle, Search, SlidersHorizontal, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -46,19 +47,9 @@ const VALID_STAGES: ReadonlySet<string> = new Set([
 
 const VALID_TABS: ReadonlySet<string> = new Set(["cv", "progress", "spec"]);
 
-const STAGE_LABELS: Record<string, string> = {
-  all: "All Applications",
-  shortlisted: "Shortlist",
-  applied: "Applied",
-  interviewing: "Interview",
-  offered: "Offer",
-  scouted: "Scouted",
-  rejected: "Closed",
-};
-
 const SORT_OPTIONS: { id: PipelineSortOption; label: string }[] = [
   { id: "updated", label: "Recent" },
-  { id: "score", label: "ATS Score" },
+  { id: "score", label: "Match Score" },
   { id: "interview", label: "Interview" },
 ];
 
@@ -152,6 +143,7 @@ export default function JobsScreen() {
     [allItems, managingItemId],
   );
   const [filterVisible, setFilterVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<PipelineSortOption>("updated");
   const [workplaceFilter, setWorkplaceFilter] =
     useState<PipelineWorkplaceFilter>("all");
@@ -166,29 +158,23 @@ export default function JobsScreen() {
     }, [getAll]),
   );
 
+  const hasSearch = searchQuery.trim().length > 0;
+  const hasSecondaryFilters = workplaceFilter !== "all" || hasSearch;
   const activeFilterCount =
-    (sortBy !== "updated" ? 1 : 0) + (workplaceFilter !== "all" ? 1 : 0);
+    (sortBy !== "updated" ? 1 : 0) +
+    (workplaceFilter !== "all" ? 1 : 0) +
+    (hasSearch ? 1 : 0);
 
-  const visibleItems = useMemo(() => {
-    const filtered =
-      workplaceFilter === "all"
-        ? [...items]
-        : items.filter((item) => item.job.workplaceType === workplaceFilter);
-
-    filtered.sort((a, b) => {
-      if (sortBy === "score") {
-        return (b.atsScore ?? 0) - (a.atsScore ?? 0);
-      }
-      if (sortBy === "interview") {
-        const aHas = a.nextInterviewDate ? 1 : 0;
-        const bHas = b.nextInterviewDate ? 1 : 0;
-        if (aHas !== bHas) return bHas - aHas;
-      }
-      return b.updatedAt - a.updatedAt;
-    });
-
-    return filtered;
-  }, [items, sortBy, workplaceFilter]);
+  const visibleItems = useMemo(
+    () =>
+      filterAndSortPipelineItems(items, {
+        query: searchQuery,
+        workplaceFilter,
+        sortBy,
+        tailoredCvByVacancyId,
+      }),
+    [items, searchQuery, sortBy, tailoredCvByVacancyId, workplaceFilter],
+  );
 
   const handleOpenFilter = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -196,6 +182,7 @@ export default function JobsScreen() {
   };
 
   const handleResetFilters = () => {
+    setSearchQuery("");
     setSortBy("updated");
     setWorkplaceFilter("all");
   };
@@ -209,35 +196,64 @@ export default function JobsScreen() {
       ? Math.floor((contentWidth - 48 - 16) / 2)
       : undefined;
 
+  const searchInputNode = (
+    <View style={[styles.searchBox, isDesktop && styles.searchBoxDesktop]}>
+      <Search size={16} color="#5A5D54" />
+      <TextInput
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="Search role, company, or city..."
+        placeholderTextColor="#5A5D54"
+        returnKeyType="search"
+        style={styles.searchInput}
+        accessibilityLabel="Search tracked applications"
+      />
+      {searchQuery.length > 0 ? (
+        <Pressable
+          onPress={() => setSearchQuery("")}
+          accessibilityRole="button"
+          accessibilityLabel="Clear tracker search"
+          style={(state) => [
+            styles.clearSearchBtn,
+            state.pressed && styles.pressedFade,
+          ]}
+        >
+          <X size={15} color="#5A5D54" />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
   const filterButton = !isDesktop ? (
     <Pressable
       onPress={handleOpenFilter}
       style={(state) => [
         styles.filterButton,
         isTablet && styles.filterButtonTablet,
-        activeFilterCount > 0 && styles.filterButtonActive,
+        (sortBy !== "updated" || workplaceFilter !== "all") &&
+          styles.filterButtonActive,
         state.pressed && styles.pressedFade,
-        Platform.OS === "web" && (state as { focused?: boolean }).focused
-          ? styles.webFocusRing
-          : null,
         Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null,
       ]}
       accessibilityRole="button"
-      accessibilityLabel={
-        activeFilterCount > 0
-          ? `Sort and filter applications, ${activeFilterCount} active`
-          : "Sort and filter applications"
-      }
+      accessibilityLabel="Sort and filter applications"
     >
       <SlidersHorizontal size={16} color="#121212" strokeWidth={2.2} />
       <Text style={styles.filterButtonText}>Filter</Text>
-      {activeFilterCount > 0 ? (
+      {sortBy !== "updated" || workplaceFilter !== "all" ? (
         <View style={styles.filterCountBadge}>
-          <Text style={styles.filterCountText}>{activeFilterCount}</Text>
+          <Text style={styles.filterCountText}>
+            {(sortBy !== "updated" ? 1 : 0) +
+              (workplaceFilter !== "all" ? 1 : 0)}
+          </Text>
         </View>
       ) : null}
     </Pressable>
   ) : undefined;
+
+  const headerSubtitle = hasSecondaryFilters
+    ? `${visibleItems.length} of ${items.length} matching roles`
+    : `${allItems.length} tracked ${allItems.length === 1 ? "role" : "roles"}`;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -245,6 +261,7 @@ export default function JobsScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: dockClearance + 24 }}
       >
         <View
@@ -257,15 +274,15 @@ export default function JobsScreen() {
         >
           {/* Header Section */}
           <WorkspaceHeader
-            eyebrow="APPLICATION TRACKER"
-            title="Tracked Pipeline"
-            subtitle={
-              visibleItems.length === 1
-                ? "1 tracked application in active view"
-                : `${visibleItems.length} tracked applications in active view`
-            }
-            rightAccessory={filterButton}
+            title="Application Tracker"
+            subtitle={headerSubtitle}
+            rightAccessory={isDesktop ? searchInputNode : filterButton}
           />
+
+          {/* Compact Search Bar on Mobile & Tablet */}
+          {!isDesktop ? (
+            <View style={styles.compactSearchRow}>{searchInputNode}</View>
+          ) : null}
 
           {/* Stage Filter Pills */}
           <PipelineStageTabs
@@ -280,7 +297,7 @@ export default function JobsScreen() {
           {isDesktop ? (
             <View style={styles.desktopFiltersRow}>
               <View style={styles.desktopFilterGroup}>
-                <Label style={styles.desktopFilterLabel}>SORT</Label>
+                <Label style={styles.desktopFilterLabel}>Sort</Label>
                 {SORT_OPTIONS.map((opt) => {
                   const selected = sortBy === opt.id;
                   return (
@@ -296,10 +313,6 @@ export default function JobsScreen() {
                           : (state as { hovered?: boolean }).hovered &&
                             styles.desktopFilterPillHovered,
                         state.pressed && styles.pressedFade,
-                        process.env.EXPO_OS === "web" &&
-                        (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
                       ]}
                     >
                       <Text
@@ -316,7 +329,7 @@ export default function JobsScreen() {
               </View>
 
               <View style={styles.desktopFilterGroup}>
-                <Label style={styles.desktopFilterLabel}>WORKPLACE</Label>
+                <Label style={styles.desktopFilterLabel}>Workplace</Label>
                 {WORKPLACE_OPTIONS.map((opt) => {
                   const selected = workplaceFilter === opt.id;
                   return (
@@ -332,10 +345,6 @@ export default function JobsScreen() {
                           : (state as { hovered?: boolean }).hovered &&
                             styles.desktopFilterPillHovered,
                         state.pressed && styles.pressedFade,
-                        process.env.EXPO_OS === "web" &&
-                        (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
                       ]}
                     >
                       <Text
@@ -353,116 +362,101 @@ export default function JobsScreen() {
             </View>
           ) : null}
 
-          {/* List Header */}
-          <View style={styles.listHeader}>
-            <Heading style={styles.listTitle}>
-              {selectedStage === "all"
-                ? STAGE_LABELS.all
-                : `${STAGE_LABELS[selectedStage]} Stage`}
-            </Heading>
-
-            <View style={styles.listMetaRight}>
-              {activeFilterCount > 0 ? (
-                <Pressable
-                  onPress={handleResetFilters}
-                  style={(state) => [
-                    styles.resetChip,
-                    state.pressed && styles.pressedFade,
-                    Platform.OS === "web" &&
-                    (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Reset active sort and workplace filter"
-                >
-                  <Text style={styles.resetChipText}>Reset filters</Text>
-                </Pressable>
-              ) : null}
-              <Body style={styles.countText}>
-                {visibleItems.length}{" "}
-                {visibleItems.length === 1 ? "Role" : "Roles"}
+          {/* Contextual Reset Bar only when sort/filter/search is active */}
+          {activeFilterCount > 0 ? (
+            <View style={styles.activeFiltersBar}>
+              <Body style={styles.activeFiltersText}>
+                {`Showing ${visibleItems.length} ${visibleItems.length === 1 ? "role" : "roles"}`}
               </Body>
-            </View>
-          </View>
-
-          {/* Data View States: Loading, Error, List, Empty */}
-          {isLoading && allItems.length === 0 ? (
-            <View style={styles.stateBox} accessibilityLiveRegion="polite">
-              <ActivityIndicator size="small" color="#121212" />
-              <Body style={styles.stateBody}>
-                Loading your tracked pipeline...
-              </Body>
-            </View>
-          ) : error && allItems.length === 0 ? (
-            <View style={styles.stateBox} accessibilityLiveRegion="polite">
-              <AlertCircle size={22} color="#991B1B" />
-              <Heading style={styles.stateTitle}>
-                Unable to load tracker
-              </Heading>
-              <Body style={styles.stateBody}>{error}</Body>
               <Pressable
-                onPress={() => getAll()}
+                onPress={handleResetFilters}
                 style={(state) => [
-                  styles.retryBtn,
+                  styles.resetChip,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === "web" &&
-                  (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel="Retry loading applications"
+                accessibilityLabel="Reset active search, sort, and workplace filter"
               >
-                <Label style={styles.retryBtnText}>RETRY</Label>
+                <Text style={styles.resetChipText}>Reset filters</Text>
               </Pressable>
             </View>
-          ) : visibleItems.length > 0 ? (
-            <View
-              style={[
-                styles.cardsGrid,
-                isThreeCol
-                  ? styles.cardsGridDesktop
-                  : isTwoCol
-                    ? styles.cardsGridTablet
-                    : null,
-              ]}
-            >
-              {visibleItems.map((item) => {
-                const cardStyle: StyleProp<ViewStyle> = isThreeCol
-                  ? [
-                      styles.cardGridItemDesktop,
-                      desktopCardWidth ? { width: desktopCardWidth } : null,
-                    ]
-                  : isTwoCol
+          ) : null}
+
+          {/* Data View States: Loading, Error, List, Empty */}
+          <View style={styles.gridSpacer}>
+            {isLoading && allItems.length === 0 ? (
+              <View style={styles.stateBox} accessibilityLiveRegion="polite">
+                <ActivityIndicator size="small" color="#121212" />
+                <Body style={styles.stateBody}>
+                  Loading your tracked pipeline...
+                </Body>
+              </View>
+            ) : error && allItems.length === 0 ? (
+              <View style={styles.stateBox} accessibilityLiveRegion="polite">
+                <AlertCircle size={22} color="#991B1B" />
+                <Heading style={styles.stateTitle}>
+                  Unable to load tracker
+                </Heading>
+                <Body style={styles.stateBody}>{error}</Body>
+                <Pressable
+                  onPress={() => getAll()}
+                  style={(state) => [
+                    styles.retryBtn,
+                    state.pressed && styles.pressedFade,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry loading applications"
+                >
+                  <Label style={styles.retryBtnText}>Retry</Label>
+                </Pressable>
+              </View>
+            ) : visibleItems.length > 0 ? (
+              <View
+                style={[
+                  styles.cardsGrid,
+                  isThreeCol
+                    ? styles.cardsGridDesktop
+                    : isTwoCol
+                      ? styles.cardsGridTablet
+                      : null,
+                ]}
+              >
+                {visibleItems.map((item) => {
+                  const cardStyle: StyleProp<ViewStyle> = isThreeCol
                     ? [
-                        styles.cardGridItemTablet,
-                        tabletCardWidth ? { width: tabletCardWidth } : null,
+                        styles.cardGridItemDesktop,
+                        desktopCardWidth ? { width: desktopCardWidth } : null,
                       ]
-                    : styles.cardGridItemMobile;
-                return (
-                  <View key={item.id} style={cardStyle}>
-                    <PipelineCard
-                      item={item}
-                      tailoredCv={tailoredCvByVacancyId.get(item.job.id) ?? null}
-                      onOpenWorkspace={(i, tab) => {
-                        setManagingInitialTab(tab);
-                        setManagingItemId(i.id);
-                      }}
-                    />
-                  </View>
-                );
-              })}
-            </View>
-          ) : (
-            <PipelineEmptyState
-              selectedStage={selectedStage}
-              onSwitchStage={setSelectedStage}
-              counts={countsByStage}
-              hasSecondaryFilter={workplaceFilter !== "all"}
-              onClearSecondaryFilters={handleResetFilters}
-            />
-          )}
+                    : isTwoCol
+                      ? [
+                          styles.cardGridItemTablet,
+                          tabletCardWidth ? { width: tabletCardWidth } : null,
+                        ]
+                      : styles.cardGridItemMobile;
+                  return (
+                    <View key={item.id} style={cardStyle}>
+                      <PipelineCard
+                        item={item}
+                        tailoredCv={tailoredCvByVacancyId.get(item.job.id) ?? null}
+                        onOpenWorkspace={(i, tab) => {
+                          setManagingInitialTab(tab);
+                          setManagingItemId(i.id);
+                        }}
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <PipelineEmptyState
+                selectedStage={selectedStage}
+                onSwitchStage={setSelectedStage}
+                counts={countsByStage}
+                hasSecondaryFilter={hasSecondaryFilters}
+                onClearSecondaryFilters={handleResetFilters}
+              />
+            )}
+          </View>
         </View>
       </ScrollView>
 
@@ -475,7 +469,10 @@ export default function JobsScreen() {
           setSortBy(nextSort);
           setWorkplaceFilter(nextWorkplace);
         }}
-        onReset={handleResetFilters}
+        onReset={() => {
+          setSortBy("updated");
+          setWorkplaceFilter("all");
+        }}
         onClose={() => setFilterVisible(false)}
       />
 
@@ -513,9 +510,45 @@ const styles = StyleSheet.create({
   pageColumnDesktop: {
     maxWidth: Layout.maxWidthWorkspace,
   },
+  compactSearchRow: {
+    paddingBottom: 6,
+  },
+  searchBox: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    borderRadius: Radius.full,
+    paddingLeft: 14,
+    paddingRight: 4,
+  },
+  searchBoxDesktop: {
+    width: 300,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: 40,
+    fontSize: 13.5,
+    color: "#121212",
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null),
+  },
+  clearSearchBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: Radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
+  },
   flushStageTabs: {
     paddingHorizontal: 0,
     paddingVertical: 8,
+  },
+  gridSpacer: {
+    marginTop: 14,
   },
   cardsGrid: {
     display: "flex",
@@ -530,6 +563,7 @@ const styles = StyleSheet.create({
           display: "grid",
           gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
           gap: 16,
+          alignItems: "stretch",
         } as any)
       : null),
   },
@@ -539,6 +573,7 @@ const styles = StyleSheet.create({
           display: "grid",
           gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
           gap: 16,
+          alignItems: "stretch",
         } as any)
       : null),
   },
@@ -548,12 +583,10 @@ const styles = StyleSheet.create({
   cardGridItemTablet: {
     width: "100%",
     minWidth: 0,
-    minHeight: 260,
   },
   cardGridItemDesktop: {
     width: "100%",
     minWidth: 0,
-    minHeight: 260,
   },
   filterButton: {
     ...ControlPresets.secondaryOutline,
@@ -598,7 +631,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
-    marginTop: 12,
+    marginTop: 10,
   },
   desktopFilterGroup: {
     flexDirection: "row",
@@ -607,16 +640,15 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   desktopFilterLabel: {
-    fontSize: 10.5,
-    fontWeight: "800",
-    letterSpacing: 0.7,
+    fontSize: 12,
+    fontWeight: "600",
     color: "#5A5D54",
     marginRight: 2,
   },
   desktopFilterPill: {
-    minHeight: 36,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: Radius.full,
     borderCurve: "continuous",
     backgroundColor: Colors.light.card,
@@ -634,7 +666,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.light.darkAnchor,
   },
   desktopFilterPillText: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: "600",
     color: Colors.light.text,
   },
@@ -642,28 +674,21 @@ const styles = StyleSheet.create({
     color: Colors.light.primary,
     fontWeight: "700",
   },
-  listHeader: {
+  activeFiltersBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 20,
-    marginBottom: 10,
-    gap: 8,
-  },
-  listTitle: {
-    fontSize: 16,
-    color: "#121212",
-    fontWeight: "700",
-  },
-  listMetaRight: {
-    flexDirection: "row",
-    alignItems: "center",
+    marginTop: 12,
     gap: 10,
+  },
+  activeFiltersText: {
+    fontSize: 12.5,
+    color: "#5A5D54",
+    fontWeight: "600",
   },
   resetChip: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
     borderRadius: Radius.full,
     backgroundColor: "#EFF3E8",
     borderWidth: 1,
@@ -672,14 +697,9 @@ const styles = StyleSheet.create({
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   resetChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: "700",
     color: "#121212",
-  },
-  countText: {
-    fontSize: 12,
-    color: "#5A5D54",
-    fontWeight: "600",
   },
   stateBox: {
     paddingHorizontal: 24,
@@ -712,18 +732,12 @@ const styles = StyleSheet.create({
     ...(Platform.OS === "web" ? ({ cursor: "pointer" } as any) : null),
   },
   retryBtnText: {
-    fontSize: 11.5,
+    fontSize: 13,
     fontWeight: "700",
-    letterSpacing: 0.6,
+    letterSpacing: 0.1,
     color: "#FFFFFF",
   },
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: "#121212",
-    outlineOffset: 2,
-  } as any,
 });

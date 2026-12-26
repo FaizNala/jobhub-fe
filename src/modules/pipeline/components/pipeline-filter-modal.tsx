@@ -28,7 +28,7 @@ interface PipelineFilterModalProps {
 
 const SORT_OPTIONS: { id: PipelineSortOption; label: string }[] = [
   { id: 'updated', label: 'Recently Updated' },
-  { id: 'score', label: 'Highest CV Match' },
+  { id: 'score', label: 'Highest Match' },
   { id: 'interview', label: 'Upcoming Interview' },
 ];
 
@@ -121,9 +121,6 @@ function PipelineFilterModalBody({
                 style={state => [
                   styles.closeButton,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Close filter options">
@@ -147,9 +144,6 @@ function PipelineFilterModalBody({
                         styles.optionPill,
                         selected ? styles.optionPillActive : styles.optionPillDefault,
                         state.pressed && styles.pressedFade,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
                       ]}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
@@ -186,9 +180,6 @@ function PipelineFilterModalBody({
                         styles.optionPill,
                         selected ? styles.optionPillActive : styles.optionPillDefault,
                         state.pressed && styles.pressedFade,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
                       ]}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
@@ -215,9 +206,6 @@ function PipelineFilterModalBody({
                 style={state => [
                   styles.resetButton,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Reset sort and filter options">
@@ -230,13 +218,10 @@ function PipelineFilterModalBody({
                 style={state => [
                   styles.applyButton,
                   state.pressed && styles.pressedFade,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Apply sort and filter options">
-                <Text style={styles.applyButtonText}>APPLY</Text>
+                <Text style={styles.applyButtonText}>Apply</Text>
               </Pressable>
             </View>
           </View>
@@ -375,18 +360,12 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   applyButtonText: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 0.7,
+    fontSize: 13.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
     color: '#FFFFFF',
   },
   pressedFade: {
     opacity: 0.8,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

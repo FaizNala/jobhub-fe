@@ -24,15 +24,14 @@ import Animated, {
 import { router } from 'expo-router';
 import {
   AlertCircle,
-  ArrowUpRight,
-  Bot,
   Check,
   CheckCircle2,
+  ChevronRight,
   Coins,
+  FileSearch,
+  MessageSquare,
   Pencil,
   RefreshCw,
-  ShieldCheck,
-  Sparkles,
   X,
 } from 'lucide-react-native';
 import { Colors, Radius, SurfacePresets } from '@/constants/theme';
@@ -76,9 +75,6 @@ function pressableStyle(base: StyleProp<ViewStyle>, disabled = false) {
   return (state: PressableStateCallbackType): StyleProp<ViewStyle> => [
     base,
     state.pressed && !disabled ? styles.pressedFade : null,
-    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-      ? styles.webFocusRing
-      : null,
     Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer' } as any) : null,
   ];
 }
@@ -144,6 +140,15 @@ function mapRewriteToEditorStep(rw: CvAuditRewrite): TabKey {
   if (t.includes('org')) return 'organizations';
   if (t.includes('cert')) return 'certifications';
   if (t.includes('skill')) return 'skills';
+  return 'identity';
+}
+
+function mapChecklistSectionToStep(section: string): TabKey {
+  const s = section.toLowerCase();
+  if (s.includes('skill')) return 'skills';
+  if (s.includes('exp')) return 'experience';
+  if (s.includes('edu')) return 'education';
+  if (s.includes('proof')) return 'projects';
   return 'identity';
 }
 
@@ -363,7 +368,9 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
     const resolvedCvLabel = cvLabel?.trim() || 'CV Studio Profile';
     const contextLabel =
       roleLabel && cvDocumentId
-        ? `${resolvedCvLabel} · ${roleLabel}`
+        ? resolvedCvLabel.toLowerCase() === roleLabel.toLowerCase()
+          ? roleLabel
+          : `${resolvedCvLabel} · ${roleLabel}`
         : roleLabel
           ? `Audit: ${roleLabel}`
           : resolvedCvLabel;
@@ -384,6 +391,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
         kind: roleLabel && cvDocumentId ? 'dual' : 'cv',
         ...(cvDocumentId ? { cvDocumentId, cvLabel: resolvedCvLabel } : {}),
         ...(scopedVacId ? { vacancyId: scopedVacId } : {}),
+        ...(roleLabel ? { roleLabel } : {}),
         ...(activeAudit ? { auditId: activeAudit.id } : {}),
         label: contextLabel,
       },
@@ -414,7 +422,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
         if (typeof res.version === 'number') {
           setLastAppliedVersion(res.version);
         }
-        setApplyNotice({ kind: 'ok', text: 'Rewrite applied to your CV (0 credits).' });
+        setApplyNotice({ kind: 'ok', text: 'Rewrite applied to your CV.' });
       } else {
         const reason = res.skippedRewrites.find((s) => s.index === idx)?.reason;
         const msg =
@@ -442,7 +450,9 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
     const resolvedCvLabel = cvLabel?.trim() || 'CV Studio Profile';
     const contextLabel =
       roleLabel && cvDocumentId
-        ? `${resolvedCvLabel} · ${roleLabel}`
+        ? resolvedCvLabel.toLowerCase() === roleLabel.toLowerCase()
+          ? roleLabel
+          : `${resolvedCvLabel} · ${roleLabel}`
         : roleLabel
           ? `Audit: ${roleLabel}`
           : resolvedCvLabel;
@@ -458,6 +468,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
         kind: roleLabel && cvDocumentId ? 'dual' : 'cv',
         ...(cvDocumentId ? { cvDocumentId, cvLabel: resolvedCvLabel } : {}),
         ...(scopedVacId ? { vacancyId: scopedVacId } : {}),
+        ...(roleLabel ? { roleLabel } : {}),
         ...(activeAudit ? { auditId: activeAudit.id } : {}),
         label: contextLabel,
       },
@@ -486,20 +497,22 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
     isTailoredLocked ||
     activeAudit?.result.scoreMode === 'vacancy_match' ||
     activeAudit?.vacancyId
-      ? 'ROLE FIT'
-      : 'GENERAL CV';
+      ? 'Role Fit'
+      : 'General CV';
   const displaySubline = isRunning
-    ? 'REVIEWING YOUR CV'
+    ? 'Reviewing your CV'
     : activeAudit
-      ? `AI DEEP AUDIT · ${auditModeTag} · ${activeAudit.costCredits} CREDITS${isAuditOutdated ? ' · OUTDATED' : ''}`
-      : 'PROFILE CHECKLIST';
+      ? `${auditModeTag} · ${formatShortDate(activeAudit.createdAt)}${isAuditOutdated ? ' · Outdated' : ''}`
+      : 'Readiness Checklist';
   const displaySummary = isRunning
     ? 'Scanning role alignment, keywords, and measurable impact across your experience.'
     : activeAudit
       ? activeAudit.result.summary
-      : 'Checklist of core CV sections. Run Deep CV Audit for an AI quality score and tailored rewrite suggestions.';
+      : 'Complete missing items below, then run Deep CV Audit for an AI quality score and rewrite suggestions.';
 
   const showFixAsPrimary = Boolean(activeAudit && !isAuditOutdated && !isRunning && !isInsufficientCredits);
+  const incompleteChecklist = metrics.auditItems.filter((item) => item.type !== 'strength');
+  const completeChecklist = metrics.auditItems.filter((item) => item.type === 'strength');
 
   return (
     <AdaptiveModal
@@ -514,11 +527,10 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
         {/* Header */}
         <View style={styles.sheetHeader}>
           <View style={styles.headerLeft}>
-            <View style={styles.hunterBadge}>
-              <Sparkles size={14} color="#2F4F00" />
-              <Label style={styles.hunterBadgeText}>DEEP CV AUDIT</Label>
-            </View>
-            <Heading style={styles.sheetTitle}>Dossier Strength Review</Heading>
+            <Heading style={styles.sheetTitle}>Deep CV Audit</Heading>
+            <Body style={styles.sheetSubtitle} numberOfLines={1}>
+              {cvLabel?.trim() || 'CV Studio'}
+            </Body>
           </View>
           <Pressable
             onPress={onClose}
@@ -626,10 +638,10 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
           <View style={styles.findingsSection}>
             <Label style={styles.findingsHeader}>
               {isRunning
-                ? 'ANALYZING SECTIONS'
+                ? 'Analyzing sections'
                 : activeAudit
-                  ? 'AI AUDIT FINDINGS'
-                  : 'BASELINE AUDIT FINDINGS'}
+                  ? 'Audit findings'
+                  : 'Pre-audit checklist'}
             </Label>
 
             {isRunning ? (
@@ -640,9 +652,6 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                   <>
                     {activeAudit.result.bulletRewrites.length === 0 ? (
                       <View style={styles.findingCard}>
-                        <View style={styles.findingIconBlock}>
-                          <AlertCircle size={16} color="#5A5D54" />
-                        </View>
                         <View style={styles.findingContent}>
                           <Heading style={styles.findingSectionName}>No automatic rewrites</Heading>
                           <Body style={styles.findingMessage}>
@@ -658,7 +667,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                               accessibilityRole="button"
                               accessibilityLabel="Tighten bullets with Hunter"
                             >
-                              <Bot size={13} color="#FFFFFF" />
+                              <MessageSquare size={14} color="#FFFFFF" />
                               <Label style={styles.rewriteActionPrimaryText}>
                                 Tighten bullets with Hunter
                               </Label>
@@ -667,6 +676,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                         </View>
                       </View>
                     ) : null}
+
                     {activeAudit.result.bulletRewrites.map((rw, idx) => {
                       const hasUnverified =
                         rw.verified === false ||
@@ -678,9 +688,6 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                       );
                       return (
                         <View key={`rw-${idx}`} style={styles.findingCard}>
-                          <View style={styles.findingIconBlock}>
-                            <ArrowUpRight size={16} color="#2F4F00" />
-                          </View>
                           <View style={styles.findingContent}>
                             <View style={styles.findingTitleRow}>
                               <Heading style={styles.findingSectionName}>
@@ -694,16 +701,22 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                                   hasUnverified ? styles.findingTypeTip : styles.findingTypeStrength,
                                 ]}
                               >
-                                {hasUnverified ? 'CHECK NUMBERS' : 'REWRITE'}
+                                {hasUnverified ? 'Check numbers' : 'Rewrite'}
                               </Label>
                             </View>
-                            <Body style={styles.findingMessage}>{rw.original}</Body>
-                            <View style={styles.suggestionBox}>
-                              <ArrowUpRight size={13} color="#2F4F00" />
-                              <Body style={styles.suggestionText}>{rw.suggested}</Body>
+
+                            <View style={styles.diffBlockBefore}>
+                              <Label style={styles.diffLabelBefore}>Before</Label>
+                              <Body style={styles.diffTextBefore}>{rw.original}</Body>
                             </View>
+
+                            <View style={styles.diffBlockSuggested}>
+                              <Label style={styles.diffLabelSuggested}>Suggested</Label>
+                              <Body style={styles.diffTextSuggested}>{rw.suggested}</Body>
+                            </View>
+
                             {rw.reason ? (
-                              <Body style={styles.summaryDesc}>{rw.reason}</Body>
+                              <Body style={styles.rewriteReason}>{rw.reason}</Body>
                             ) : null}
                             {hasUnverified ? (
                               <Body style={styles.unverifiedText}>
@@ -723,7 +736,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                                     accessibilityRole="button"
                                     accessibilityLabel="Add verified numbers with Hunter"
                                   >
-                                    <Bot size={13} color="#FFFFFF" />
+                                    <MessageSquare size={14} color="#FFFFFF" />
                                     <Label style={styles.rewriteActionPrimaryText}>
                                       Add numbers with Hunter
                                     </Label>
@@ -742,22 +755,20 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                                     )}
                                     accessibilityRole="button"
                                     accessibilityLabel={
-                                      isApplied ? 'Rewrite applied' : 'Apply rewrite at 0 credits'
+                                      isApplied ? 'Rewrite applied' : 'Apply rewrite to CV'
                                     }
                                   >
                                     {applyingIdx === idx ? (
                                       <ActivityIndicator size="small" color="#FFFFFF" />
                                     ) : isApplied ? (
-                                      <Check size={13} color="#FFFFFF" />
-                                    ) : (
-                                      <Sparkles size={13} color="#FFFFFF" />
-                                    )}
+                                      <Check size={14} color="#FFFFFF" />
+                                    ) : null}
                                     <Label style={styles.rewriteActionPrimaryText}>
                                       {applyingIdx === idx
                                         ? 'Applying...'
                                         : isApplied
                                           ? 'Applied'
-                                          : 'Apply · 0 cr'}
+                                          : 'Apply rewrite'}
                                     </Label>
                                   </Pressable>
                                 )}
@@ -769,7 +780,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                                     accessibilityRole="button"
                                     accessibilityLabel="Edit this section manually in CV Builder"
                                   >
-                                    <Pencil size={12} color="#5A5D54" />
+                                    <Pencil size={13} color="#5A5D54" />
                                     <Label style={styles.rewriteEditLinkText}>Edit manually</Label>
                                   </Pressable>
                                 ) : null}
@@ -780,100 +791,124 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                       );
                     })}
 
-                    {activeAudit.result.gaps.map((gap, idx) => (
-                      <View key={`gap-${idx}`} style={styles.findingCard}>
-                        <View style={styles.findingIconBlock}>
-                          <AlertCircle size={16} color="#8A6508" />
+                    {activeAudit.result.gaps.length > 0 ? (
+                      <View style={styles.groupedCard}>
+                        <View style={styles.groupedCardHeader}>
+                          <AlertCircle size={15} color="#8A6508" />
+                          <Heading style={styles.findingSectionName}>
+                            Gaps ({activeAudit.result.gaps.length})
+                          </Heading>
                         </View>
-                        <View style={styles.findingContent}>
-                          <View style={styles.findingTitleRow}>
-                            <Heading style={styles.findingSectionName}>Gap Detected</Heading>
-                            <Label style={[styles.findingTypeBadge, styles.findingTypeTip]}>
-                              GAP
-                            </Label>
-                          </View>
-                          <Body style={styles.findingMessage}>{gap}</Body>
-                        </View>
-                      </View>
-                    ))}
-
-                    {activeAudit.result.missingKeywords.length > 0 ? (
-                      <View style={styles.findingCard}>
-                        <View style={styles.findingIconBlock}>
-                          <AlertCircle size={16} color="#8A6508" />
-                        </View>
-                        <View style={styles.findingContent}>
-                          <View style={styles.findingTitleRow}>
-                            <Heading style={styles.findingSectionName}>Missing Keywords</Heading>
-                            <Label style={[styles.findingTypeBadge, styles.findingTypeTip]}>
-                              KEYWORDS
-                            </Label>
-                          </View>
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                            {activeAudit.result.missingKeywords.map((kw, kwIdx) => (
-                              <View key={`kw-${kwIdx}`} style={styles.filterPill}>
-                                <Label style={styles.filterPillText}>{kw}</Label>
-                              </View>
-                            ))}
-                          </View>
-                          <Body style={styles.summaryDesc}>
-                            Add matching skills with concrete project or role evidence via Edit CV or Hunter.
-                          </Body>
+                        <View style={styles.groupedList}>
+                          {activeAudit.result.gaps.map((gap, idx) => (
+                            <View key={`gap-${idx}`} style={styles.groupedListRow}>
+                              <Text style={styles.gapBulletDot}>•</Text>
+                              <Body style={styles.findingMessage}>{gap}</Body>
+                            </View>
+                          ))}
                         </View>
                       </View>
                     ) : null}
 
-                    {activeAudit.result.strengths.map((str, idx) => (
-                      <View key={`str-${idx}`} style={styles.findingCard}>
-                        <View style={styles.findingIconBlock}>
-                          <CheckCircle2 size={16} color="#2F4F00" />
+                    {activeAudit.result.missingKeywords.length > 0 ? (
+                      <View style={styles.groupedCard}>
+                        <View style={styles.groupedCardHeader}>
+                          <AlertCircle size={15} color="#8A6508" />
+                          <Heading style={styles.findingSectionName}>Missing keywords</Heading>
                         </View>
-                        <View style={styles.findingContent}>
-                          <View style={styles.findingTitleRow}>
-                            <Heading style={styles.findingSectionName}>Strength</Heading>
-                            <Label style={[styles.findingTypeBadge, styles.findingTypeStrength]}>
-                              STRENGTH
-                            </Label>
-                          </View>
-                          <Body style={styles.findingMessage}>{str}</Body>
+                        <View style={styles.keywordsWrap}>
+                          {activeAudit.result.missingKeywords.map((kw, kwIdx) => (
+                            <View key={`kw-${kwIdx}`} style={styles.keywordChip}>
+                              <Label style={styles.keywordChipText}>{kw}</Label>
+                            </View>
+                          ))}
+                        </View>
+                        <Body style={styles.summaryDesc}>
+                          Add matching skills only where backed by real experience or projects.
+                        </Body>
+                      </View>
+                    ) : null}
+
+                    {activeAudit.result.strengths.length > 0 ? (
+                      <View style={styles.groupedCard}>
+                        <View style={styles.groupedCardHeader}>
+                          <CheckCircle2 size={15} color="#2F4F00" />
+                          <Heading style={styles.findingSectionName}>
+                            Strengths ({activeAudit.result.strengths.length})
+                          </Heading>
+                        </View>
+                        <View style={styles.groupedList}>
+                          {activeAudit.result.strengths.map((str, idx) => (
+                            <View key={`str-${idx}`} style={styles.groupedListRow}>
+                              <Check size={13} color="#2F4F00" strokeWidth={2.5} />
+                              <Body style={styles.findingMessage}>{str}</Body>
+                            </View>
+                          ))}
                         </View>
                       </View>
-                    ))}
+                    ) : null}
                   </>
                 ) : (
-                  metrics.auditItems.map((item, idx) => (
-                    <View key={idx} style={styles.findingCard}>
-                      <View style={styles.findingIconBlock}>
-                        {item.type === 'strength' ? (
-                          <CheckCircle2 size={16} color="#2F4F00" />
-                        ) : (
-                          <AlertCircle size={16} color="#8A6508" />
-                        )}
-                      </View>
-                      <View style={styles.findingContent}>
-                        <View style={styles.findingTitleRow}>
-                          <Heading style={styles.findingSectionName}>{item.section}</Heading>
-                          <Label
-                            style={[
-                              styles.findingTypeBadge,
-                              item.type === 'strength'
-                                ? styles.findingTypeStrength
-                                : styles.findingTypeTip,
-                            ]}
-                          >
-                            {item.type.toUpperCase()}
-                          </Label>
-                        </View>
-                        <Body style={styles.findingMessage}>{item.message}</Body>
-                        {item.suggestion ? (
-                          <View style={styles.suggestionBox}>
-                            <ArrowUpRight size={13} color="#2F4F00" />
-                            <Body style={styles.suggestionText}>{item.suggestion}</Body>
+                  <View style={styles.checklistCard}>
+                    {incompleteChecklist.map((item, idx) => {
+                      const canEdit = Boolean(onOpenEditor && !isReadOnly);
+                      const isLast = idx === incompleteChecklist.length - 1 && completeChecklist.length === 0;
+                      const content = (
+                        <>
+                          <AlertCircle size={15} color="#8A6508" />
+                          <View style={styles.checklistRowBody}>
+                            <Heading style={styles.checklistRowTitle}>{item.section}</Heading>
+                            <Body style={styles.checklistRowSub}>
+                              {item.suggestion || item.message}
+                            </Body>
                           </View>
-                        ) : null}
+                          {canEdit ? (
+                            <View style={styles.checklistActionRight}>
+                              <Label style={styles.checklistActionText}>Edit</Label>
+                              <ChevronRight size={14} color="#5A5D54" />
+                            </View>
+                          ) : null}
+                        </>
+                      );
+                      return canEdit ? (
+                        <Pressable
+                          key={`todo-${idx}`}
+                          onPress={() => onOpenEditor?.(mapChecklistSectionToStep(item.section))}
+                          style={pressableStyle([
+                            styles.checklistRow,
+                            !isLast && styles.checklistDivider,
+                          ])}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit ${item.section}`}
+                        >
+                          {content}
+                        </Pressable>
+                      ) : (
+                        <View
+                          key={`todo-${idx}`}
+                          style={[
+                            styles.checklistRow,
+                            !isLast && styles.checklistDivider,
+                          ]}
+                        >
+                          {content}
+                        </View>
+                      );
+                    })}
+
+                    {completeChecklist.length > 0 ? (
+                      <View style={styles.checklistCompleteGroup}>
+                        {completeChecklist.map((item, idx) => (
+                          <View key={`done-${idx}`} style={styles.groupedListRow}>
+                            <CheckCircle2 size={14} color="#2F4F00" />
+                            <Body style={styles.checklistDoneText}>
+                              {item.section}: {item.message}
+                            </Body>
+                          </View>
+                        ))}
                       </View>
-                    </View>
-                  ))
+                    ) : null}
+                  </View>
                 )}
               </View>
             )}
@@ -953,8 +988,8 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Fix CV with Hunter using this audit"
               >
-                <Bot size={16} color="#FFFFFF" />
-                <Label style={styles.chatButtonText}>FIX WITH HUNTER</Label>
+                <MessageSquare size={16} color="#FFFFFF" />
+                <Label style={styles.chatButtonText}>Fix with Hunter</Label>
               </Pressable>
 
               <View style={styles.secondaryFooterRow}>
@@ -970,7 +1005,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                 >
                   <RefreshCw size={14} color="#121212" />
                   <Label style={styles.secondaryActionText}>
-                    Re-audit · ~{estimatedCredits} cr
+                    Re-run Deep Audit (~{estimatedCredits} cr)
                   </Label>
                 </Pressable>
               </View>
@@ -999,18 +1034,20 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                 {isRunning ? (
                   <>
                     <ActivityIndicator size="small" color="#FFFFFF" />
-                    <Label style={styles.chatButtonText}>ANALYZING CV (~10S)...</Label>
+                    <Label style={styles.chatButtonText}>Analyzing CV (~10s)...</Label>
                   </>
                 ) : isInsufficientCredits ? (
                   <>
                     <Coins size={16} color="#FFFFFF" />
-                    <Label style={styles.chatButtonText}>TOP UP CREDITS IN BILLING</Label>
+                    <Label style={styles.chatButtonText}>Top up credits in Billing</Label>
                   </>
                 ) : (
                   <>
-                    <ShieldCheck size={16} color="#FFFFFF" />
+                    <FileSearch size={16} color="#FFFFFF" />
                     <Label style={styles.chatButtonText}>
-                      {isAuditOutdated ? 'RE-RUN DEEP AUDIT' : 'RUN DEEP CV AUDIT'} · ~{estimatedCredits} CREDITS
+                      {isAuditOutdated
+                        ? `Re-run Deep Audit (~${estimatedCredits} cr)`
+                        : `Run Deep Audit (~${estimatedCredits} cr)`}
                     </Label>
                   </>
                 )}
@@ -1023,7 +1060,7 @@ export const HunterAuditModal: React.FC<HunterAuditModalProps> = ({
                   accessibilityRole="button"
                   accessibilityLabel="Open Hunter chat with this CV"
                 >
-                  <Bot size={14} color="#121212" />
+                  <MessageSquare size={14} color="#121212" />
                   <Label style={styles.secondaryActionText}>
                     {activeAudit ? 'Fix with Hunter' : 'Discuss in Hunter'}
                   </Label>
@@ -1062,23 +1099,19 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F4F6F0',
   },
   headerLeft: {
+    flex: 1,
+    minWidth: 0,
     gap: 2,
-  },
-  hunterBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  hunterBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#2F4F00',
-    letterSpacing: 0.5,
+    paddingRight: 10,
   },
   sheetTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
     color: '#121212',
+  },
+  sheetSubtitle: {
+    fontSize: 12.5,
+    color: '#5A5D54',
   },
   closeButton: {
     width: 44,
@@ -1168,11 +1201,11 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterPill: {
-    minHeight: 36,
+    minHeight: 44,
     maxWidth: 230,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radius.full,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Radius.md,
     backgroundColor: '#F4F6F0',
     borderWidth: 1,
     borderColor: '#E2E6DC',
@@ -1246,28 +1279,156 @@ const styles = StyleSheet.create({
     color: '#8A6508',
   },
   findingMessage: {
+    flex: 1,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#343830',
+  },
+  diffBlockBefore: {
+    backgroundColor: '#F7F8F5',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  diffLabelBefore: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#5A5D54',
+  },
+  diffTextBefore: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#5A5D54',
+  },
+  diffBlockSuggested: {
+    backgroundColor: '#F4F9EB',
+    borderLeftWidth: 3,
+    borderLeftColor: '#2F4F00',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 2,
+  },
+  diffLabelSuggested: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#2F4F00',
+  },
+  diffTextSuggested: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#121212',
+    fontWeight: '500',
+  },
+  rewriteReason: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#5A5D54',
+  },
+  groupedCard: {
+    ...SurfacePresets.cardStatic,
+    borderRadius: Radius.md,
+    padding: 14,
+    gap: 10,
+  },
+  groupedCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  groupedList: {
+    gap: 8,
+  },
+  groupedListRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  gapBulletDot: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    color: '#8A6508',
+    width: 10,
+  },
+  keywordsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  keywordChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: Radius.xs,
+    backgroundColor: '#F4F6F0',
+    borderWidth: 1,
+    borderColor: '#E2E6DC',
+  },
+  keywordChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#343830',
+  },
+  checklistCard: {
+    ...SurfacePresets.cardStatic,
+    borderRadius: Radius.md,
+    overflow: 'hidden',
+  },
+  checklistRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  checklistDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F0F2EC',
+  },
+  checklistRowBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  checklistRowTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  checklistRowSub: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#5A5D54',
+  },
+  checklistActionRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    flexShrink: 0,
+  },
+  checklistActionText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  checklistCompleteGroup: {
+    backgroundColor: '#F8FAF4',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF2E6',
+  },
+  checklistDoneText: {
+    flex: 1,
     fontSize: 12,
     lineHeight: 17,
     color: '#343830',
   },
-  suggestionBox: {
-    ...SurfacePresets.inset,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 6,
-    padding: 9,
-    borderRadius: Radius.sm,
-    marginTop: 2,
-  },
-  suggestionText: {
-    flex: 1,
-    fontSize: 11.5,
-    lineHeight: 16,
-    color: '#2F4F00',
-    fontWeight: '500',
-  },
   unverifiedText: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: '#8A6508',
     fontWeight: '600',
   },
@@ -1278,13 +1439,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   rewriteActionBtn: {
-    minHeight: 36,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: Radius.full,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: Radius.md,
     backgroundColor: '#F4F6F0',
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
@@ -1295,7 +1456,7 @@ const styles = StyleSheet.create({
   },
   rewriteEditLink: {
     minHeight: 44,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -1307,7 +1468,7 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   rewriteActionPrimaryText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -1412,10 +1573,9 @@ const styles = StyleSheet.create({
     opacity: 0.55,
   },
   chatButtonText: {
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.5,
   },
   secondaryLinkBtn: {
     minHeight: 44,
@@ -1432,10 +1592,4 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.82,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
 });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import {
+  formatBillingFeatureLabel,
+  formatLedgerBucketLabel,
+  formatLedgerDate,
+  formatLedgerEntryTitle,
+  formatShortRenewalDate,
   formatUsdFromCents,
   mapApiLedgerEntry,
   mapApiPaymentTransaction,
@@ -101,5 +106,57 @@ describe('billing.mapper', () => {
       target_slug: 'starter-pack',
       idempotency_key: 'idem-1',
     });
+  });
+
+  it('formats ledger titles, buckets, dates, plan features, and renewal dates', () => {
+    expect(
+      formatLedgerEntryTitle({ entryType: 'ai_spend', referenceType: 'cv_audit' })
+    ).toBe('Deep CV Audit');
+    expect(
+      formatLedgerEntryTitle({ entryType: 'ai_spend', referenceType: 'cv_tailor' })
+    ).toBe('Tailor CV');
+    expect(
+      formatLedgerEntryTitle({ entryType: 'ai_spend', referenceType: 'hunter_prompt' })
+    ).toBe('Hunter AI');
+    expect(
+      formatLedgerEntryTitle({
+        entryType: 'ai_spend',
+        referenceType: 'pipeline_email_draft',
+      })
+    ).toBe('Email Draft');
+    expect(formatLedgerEntryTitle({ entryType: 'topup', referenceType: 'payment' })).toBe(
+      'Credit Top-Up'
+    );
+    expect(
+      formatLedgerEntryTitle({ entryType: 'monthly_grant', referenceType: 'sub' })
+    ).toBe('Monthly Plan Credits');
+    expect(formatLedgerEntryTitle({ entryType: 'refund', referenceType: 'job' })).toBe(
+      'Credit Refund'
+    );
+    expect(formatLedgerEntryTitle({ entryType: 'custom_adjustment', referenceType: '' })).toBe(
+      'Custom Adjustment'
+    );
+
+    expect(formatLedgerBucketLabel('monthly_allowance')).toBe('Monthly allowance');
+    expect(formatLedgerBucketLabel('topup_balance')).toBe('Top-up credits');
+    expect(formatLedgerBucketLabel('other')).toBe('Credits');
+
+    expect(formatLedgerDate(0)).toBe('');
+    expect(formatLedgerDate(Date.parse('2026-12-26T02:15:00Z')).length > 0).toBe(true);
+
+    expect(formatBillingFeatureLabel('$5 monthly AI credit allowance')).toBe(
+      '5,000 monthly AI credits included'
+    );
+    expect(formatBillingFeatureLabel('64k context window')).toBe(
+      'Extended context for long CVs & job descriptions'
+    );
+    expect(formatBillingFeatureLabel('Kanban pipeline tracker')).toBe(
+      'Application pipeline tracker'
+    );
+    expect(formatBillingFeatureLabel('Priority support')).toBe('Priority support');
+
+    expect(formatShortRenewalDate('2027-01-15T00:00:00Z')).toBe('Jan 15');
+    expect(formatShortRenewalDate('')).toBe('');
+    expect(formatShortRenewalDate('not-a-date')).toBe('');
   });
 });

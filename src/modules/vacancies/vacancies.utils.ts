@@ -262,6 +262,7 @@ export interface DailyMatchHeroState {
   tags: string[];
   ctaLabel: string;
   ctaRoute?: '/setup-profile' | '/agent' | '/explore';
+  isLowMatch?: boolean;
 }
 
 /**
@@ -273,16 +274,19 @@ export function resolveDailyMatchHeroState(
   profile: CandidateProfile | null | undefined,
   totalCount = 0,
   quotaReached = false,
+  topScore?: number,
 ): DailyMatchHeroState {
   if (topJob) {
+    const isLowMatch = typeof topScore === 'number' && topScore < 50;
     return {
       mode: 'curated',
-      badgeLabel: "TODAY'S PICK",
+      badgeLabel: isLowMatch ? 'NEXT IN DECK' : "TODAY'S PICK",
       statusPill: `${totalCount} Curated`,
       title: topJob.title || 'Curated Match Queue',
       subtitle: `${topJob.location} (${topJob.workplaceType})`,
       tags: (topJob.tags ?? []).slice(0, 2),
       ctaLabel: 'Review Match Deck',
+      isLowMatch,
     };
   }
 
@@ -330,6 +334,42 @@ export function resolveDailyMatchHeroState(
     ctaLabel: 'Start Job Hunt',
     ctaRoute: '/agent',
   };
+}
+
+export interface DeckRolePreview {
+  summary: string | null;
+  requirements: string[];
+}
+
+/**
+ * Extracts real description and requirement highlights for the Match Deck card
+ * without duplicating scraped headings or repeating sentences already shown.
+ */
+export function extractDeckRolePreview(job: Job): DeckRolePreview {
+  const rawDescription = (job.description ?? '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+
+  const summary = rawDescription || null;
+  const summaryHeadLower = rawDescription.slice(0, 260).toLowerCase();
+  const seen = new Set<string>();
+  const requirements: string[] = [];
+
+  for (const rawReq of job.requirements ?? []) {
+    if (requirements.length >= 3) break;
+    if (isScrapedHeadingRequirement(rawReq)) continue;
+    const cleaned = rawReq.replace(/^[\s•\-*]+/, '').trim();
+    if (!cleaned) continue;
+    const lower = cleaned.toLowerCase();
+    if (seen.has(lower)) continue;
+    if (summaryHeadLower && summaryHeadLower.includes(lower)) continue;
+    seen.add(lower);
+    requirements.push(cleaned);
+  }
+
+  return { summary, requirements };
 }
 
 export function buildJobMatchScoreMap(

@@ -1,5 +1,5 @@
 import { Platform, StyleSheet } from 'react-native';
-import { Colors, ControlPresets, Radius, Shadows } from '@/constants/theme';
+import { Colors, Radius, Shadows } from '@/constants/theme';
 
 export const cvBuilderStyles = StyleSheet.create({
   sheetSurfaceMobile: {
@@ -41,14 +41,14 @@ export const cvBuilderStyles = StyleSheet.create({
     paddingBottom: 10,
   },
   railStepBtn: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: Radius.md,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: Radius.sm,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   railStepBtnActive: {
@@ -58,33 +58,6 @@ export const cvBuilderStyles = StyleSheet.create({
   },
   railStepBtnHovered: {
     backgroundColor: '#EDF1E7',
-  },
-  railStepLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 9,
-    flex: 1,
-    minWidth: 0,
-  },
-  railStepDot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#E8EDE0',
-    flexShrink: 0,
-  },
-  railStepDotActive: {
-    backgroundColor: '#121212',
-  },
-  railStepDotText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#5A5D54',
-  },
-  railStepDotTextActive: {
-    color: '#B8F23E',
   },
   railStepText: {
     fontSize: 13,
@@ -177,135 +150,53 @@ export const cvBuilderStyles = StyleSheet.create({
     fontWeight: '600',
     color: '#991B1B',
   },
-  stepperProgressWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 20,
+  mobileTabsBar: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.light.border,
+    backgroundColor: '#FFFFFF',
+  },
+  mobileTabsContent: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
     paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
+    gap: 6,
+    alignItems: 'center',
+    flexDirection: 'row',
   },
-  stepperProgressWrapEditing: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-  },
-  stepperSegmentsRow: {
-    flex: 1,
+  mobileTabItem: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-  },
-  stepperSegmentTouch: {
-    flex: 1,
-    paddingVertical: 8,
     justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Colors.light.border,
+    backgroundColor: '#F7F9F4',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  stepperProgressSegment: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#DCE1D5',
-  },
-  stepperProgressSegmentDone: {
+  mobileTabItemActive: {
     backgroundColor: '#121212',
+    borderColor: '#121212',
   },
-  stepperProgressSegmentActive: {
-    backgroundColor: '#2E6F00',
+  mobileTabText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#4A4E45',
   },
-  stepperProgressLabel: {
-    fontSize: 12,
+  mobileTabTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  mobileTabCount: {
+    fontSize: 11,
     fontWeight: '700',
     color: '#5A5D54',
-    letterSpacing: 0.2,
     fontVariant: ['tabular-nums'],
   },
-  stepperTabsContainer: {
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.light.border,
-  },
-  stepperScrollView: {
-    flexGrow: 0,
-    height: 58,
-  },
-  stepperScrollContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    gap: 8,
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  stepPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    minHeight: 44,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  stepPillDefault: {
-    ...ControlPresets.tabDefault,
-  },
-  stepPillSelected: {
-    ...ControlPresets.selectableActiveLime,
-  },
-  stepNumBadge: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepNumBadgeDefault: {
-    backgroundColor: '#F4F6F0',
-  },
-  stepNumBadgeSelected: {
-    backgroundColor: '#121212',
-  },
-  stepNumText: {
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  stepNumTextDefault: {
-    color: '#5A5D54',
-  },
-  stepNumTextSelected: {
+  mobileTabCountActive: {
     color: '#B8F23E',
-  },
-  stepPillText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  stepPillTextDefault: {
-    color: '#5A5D54',
-  },
-  stepPillTextSelected: {
-    color: '#121212',
-    fontWeight: '800',
-  },
-  stepCountBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: Radius.full,
-  },
-  stepCountBadgeDefault: {
-    backgroundColor: '#F4F6F0',
-  },
-  stepCountBadgeSelected: {
-    backgroundColor: 'rgba(18, 18, 18, 0.12)',
-  },
-  stepCountText: {
-    fontSize: 10,
-    fontWeight: '700',
-  },
-  stepCountTextDefault: {
-    color: '#5A5D54',
-  },
-  stepCountTextSelected: {
-    color: '#121212',
   },
   modalScroll: {
     flex: 1,
@@ -757,32 +648,66 @@ export const cvBuilderStyles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  backBtn: {
-    minHeight: 42,
+  discardConfirmBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    backgroundColor: '#FFF8E1',
+    borderWidth: 1,
+    borderColor: '#F3E3A7',
+    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  discardConfirmText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#7A5806',
+  },
+  discardConfirmActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
+    gap: 8,
+  },
+  discardKeepBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: Radius.sm,
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  backBtnText: {
-    fontSize: 12.5,
+  discardKeepText: {
+    fontSize: 12,
     fontWeight: '600',
     color: '#121212',
   },
+  discardDropBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: Radius.sm,
+    backgroundColor: '#991B1B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  discardDropText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   cancelBtn: {
-    minHeight: 42,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
+    paddingHorizontal: 16,
+    borderRadius: Radius.md,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
@@ -793,28 +718,11 @@ export const cvBuilderStyles = StyleSheet.create({
     fontWeight: '600',
     color: '#5A5D54',
   },
-  secondarySaveBtn: {
-    minHeight: 42,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  secondarySaveText: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: '#121212',
-  },
   nextBtn: {
-    minHeight: 42,
+    minHeight: 44,
     backgroundColor: '#121212',
     paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 18,
     borderRadius: Radius.full,
     flexDirection: 'row',
     alignItems: 'center',

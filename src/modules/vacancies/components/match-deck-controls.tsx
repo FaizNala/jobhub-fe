@@ -50,9 +50,6 @@ export function MatchDeckControls({
           styles.controlItem,
           undoDisabled && styles.undoDisabledBtn,
           state.pressed && !undoDisabled && styles.pressedFade,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.webFocusRing
-            : null,
           Platform.OS === 'web'
             ? ({ cursor: undoDisabled ? 'not-allowed' : 'pointer' } as any)
             : null,
@@ -60,14 +57,26 @@ export function MatchDeckControls({
         accessibilityRole="button"
         accessibilityState={{ disabled: undoDisabled }}
         accessibilityLabel="Undo last decision">
-        <View style={styles.undoCircle}>
-          <RotateCcw
-            size={17}
-            color={undoDisabled ? '#5A5D54' : '#121212'}
-            strokeWidth={2.2}
-          />
-        </View>
-        <Text style={styles.controlLabel}>Undo</Text>
+        {state => (
+          <>
+            <View
+              style={[
+                styles.undoCircle,
+                process.env.EXPO_OS === 'web' &&
+                !undoDisabled &&
+                (state as { hovered?: boolean }).hovered
+                  ? styles.secondaryCircleHover
+                  : null,
+              ]}>
+              <RotateCcw
+                size={17}
+                color={undoDisabled ? '#5A5D54' : '#121212'}
+                strokeWidth={2.2}
+              />
+            </View>
+            <Text style={styles.controlLabel}>Undo</Text>
+          </>
+        )}
       </Pressable>
 
       {/* Quiet Pass Circular Button */}
@@ -78,9 +87,6 @@ export function MatchDeckControls({
           styles.controlItem,
           disabled && styles.disabledBtn,
           state.pressed && !disabled && styles.pressedFade,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.webFocusRing
-            : null,
           Platform.OS === 'web'
             ? ({ cursor: disabled ? 'not-allowed' : 'pointer' } as any)
             : null,
@@ -90,7 +96,16 @@ export function MatchDeckControls({
         accessibilityLabel="Pass this opportunity">
         {state => (
           <>
-            <View style={[styles.passCircle, state.pressed && !disabled && styles.passCirclePressed]}>
+            <View
+              style={[
+                styles.passCircle,
+                process.env.EXPO_OS === 'web' &&
+                !disabled &&
+                (state as { hovered?: boolean }).hovered
+                  ? styles.secondaryCircleHover
+                  : null,
+                state.pressed && !disabled && styles.passCirclePressed,
+              ]}>
               <X size={20} color="#5A5D54" strokeWidth={2.4} />
             </View>
             <Text style={styles.controlLabel}>Pass</Text>
@@ -106,9 +121,6 @@ export function MatchDeckControls({
           styles.controlItem,
           disabled && styles.disabledBtn,
           state.pressed && !disabled && styles.pressedFade,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.webFocusRing
-            : null,
           Platform.OS === 'web'
             ? ({ cursor: disabled ? 'not-allowed' : 'pointer' } as any)
             : null,
@@ -116,10 +128,22 @@ export function MatchDeckControls({
         accessibilityRole="button"
         accessibilityState={{ disabled }}
         accessibilityLabel="Save to Tracker pipeline">
-        <View style={styles.trackCircle}>
-          <BookmarkPlus size={20} color="#B8F23E" strokeWidth={2.3} />
-        </View>
-        <Text style={styles.controlLabelStrong}>Track</Text>
+        {state => (
+          <>
+            <View
+              style={[
+                styles.trackCircle,
+                process.env.EXPO_OS === 'web' &&
+                !disabled &&
+                (state as { hovered?: boolean }).hovered
+                  ? styles.trackCircleHover
+                  : null,
+              ]}>
+              <BookmarkPlus size={20} color="#B8F23E" strokeWidth={2.3} />
+            </View>
+            <Text style={styles.controlLabelStrong}>Track</Text>
+          </>
+        )}
       </Pressable>
     </View>
   );
@@ -128,7 +152,7 @@ export function MatchDeckControls({
 const styles = StyleSheet.create({
   controlsRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'center',
     gap: 24,
     paddingTop: 6,
@@ -161,16 +185,10 @@ const styles = StyleSheet.create({
   pressedFade: {
     opacity: 0.78,
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: 'solid',
-    outlineColor: '#121212',
-    outlineOffset: 2,
-  } as any,
   undoCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: Colors.light.borderStrong,
@@ -187,6 +205,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  secondaryCircleHover: {
+    backgroundColor: '#F4F6F0',
+    borderColor: '#121212',
+  },
   passCirclePressed: {
     backgroundColor: '#FEE2E2',
     borderColor: '#B91C1C',
@@ -199,5 +221,8 @@ const styles = StyleSheet.create({
     borderWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  trackCircleHover: {
+    backgroundColor: '#262922',
   },
 });

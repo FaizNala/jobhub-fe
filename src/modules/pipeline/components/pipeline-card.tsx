@@ -4,6 +4,7 @@ import * as Haptics from 'expo-haptics';
 import { MapPin, Calendar, FileText } from 'lucide-react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { PipelineItem, PipelineStage } from '../pipeline.types';
+import { getVisiblePipelineNote, resolvePipelineCardScore } from '../pipeline.utils';
 import type { TrackerWorkspaceTab } from './pipeline-stage-modal';
 import type { CvDocument } from '@/modules/cv-studio/cv.types';
 import { Heading, Body, Label, Text } from '@/components/atoms/typography';
@@ -17,53 +18,33 @@ interface CircularScoreRingProps {
 }
 
 function getScoreColorMeta(score: number) {
-  if (score >= 90) {
+  if (score >= 75) {
     return {
       stroke: '#2E6F00',
       track: '#E2F7BE',
       fill: '#F4FDE8',
       textColor: '#1E4600',
-      statusText: 'Top Match',
-      statusColor: '#257000',
-    };
-  }
-  if (score >= 80) {
-    return {
-      stroke: '#2F4F00',
-      track: '#DCFCE7',
-      fill: '#F0FDF4',
-      textColor: '#14532D',
       statusText: 'Strong Fit',
-      statusColor: '#15803D',
-    };
-  }
-  if (score >= 70) {
-    return {
-      stroke: '#0C4A6E',
-      track: '#E0F2FE',
-      fill: '#F0F9FF',
-      textColor: '#0C4A6E',
-      statusText: 'Good Match',
-      statusColor: '#0C4A6E',
+      statusColor: '#2F4F00',
     };
   }
   if (score >= 50) {
     return {
-      stroke: '#92400E',
-      track: '#FEF3C7',
-      fill: '#FFFBEB',
-      textColor: '#92400E',
+      stroke: '#5A5D54',
+      track: '#E6E9E0',
+      fill: '#F7F8F4',
+      textColor: '#121212',
       statusText: 'Moderate Fit',
-      statusColor: '#B45309',
+      statusColor: '#5A5D54',
     };
   }
   return {
-    stroke: '#6B7280',
+    stroke: '#8E9487',
     track: '#E5E7EB',
     fill: '#F9FAFB',
-    textColor: '#374151',
-    statusText: 'Low Match',
-    statusColor: '#6B7280',
+    textColor: '#4B5563',
+    statusText: 'Low Fit',
+    statusColor: '#5A5D54',
   };
 }
 
@@ -124,10 +105,9 @@ export function PipelineCard({
   const { job, stage } = item;
   const isPreApply =
     !item.appliedCvSnapshotId && (stage === 'scouted' || stage === 'shortlisted');
-  const tailoredAtsScore = tailoredCv?.lastTailorReport?.atsAfterScore;
-  const displayScore =
-    item.appliedAtsScore ??
-    (typeof tailoredAtsScore === 'number' ? tailoredAtsScore : item.atsScore);
+  const resolvedScore = resolvePipelineCardScore(item, tailoredCv);
+  const latestNote = getVisiblePipelineNote(item.notes);
+  const hasNumericSalary = /\d/.test(job.salary);
 
   const handleCardPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -177,9 +157,6 @@ export function PipelineCard({
             ? styles.cardBodyHover
             : null,
           state.pressed && styles.cardPressed,
-          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-            ? styles.webFocusRing
-            : null,
           Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
         ]}
         accessibilityRole="button"
@@ -201,8 +178,11 @@ export function PipelineCard({
                   </Body>
                 </View>
               </View>
-              {/* Salary directly under company and location */}
-              <Body style={styles.salaryText}>{job.salary}</Body>
+              <Body
+                style={[styles.salaryText, !hasNumericSalary && styles.salaryTextMuted]}
+                numberOfLines={1}>
+                {job.salary}
+              </Body>
             </View>
           </View>
 
@@ -242,12 +222,12 @@ export function PipelineCard({
           </View>
         ) : null}
 
-        {/* Latest Note Snippet (if available) */}
-        {item.notes && item.notes.length > 0 ? (
+        {/* Latest User Note Snippet */}
+        {latestNote ? (
           <View style={styles.noteSnippetRow}>
             <FileText size={12} color="#5A5D54" />
             <Body style={styles.noteSnippetText} numberOfLines={1}>
-              {item.notes[item.notes.length - 1]}
+              {latestNote}
             </Body>
           </View>
         ) : null}
@@ -255,19 +235,17 @@ export function PipelineCard({
 
       {/* Card Action Footer: Circular Match Score Wheel & Stage-Aware CTA */}
       <View style={styles.cardFooter}>
-        {typeof displayScore === 'number' ? (
+        {resolvedScore ? (
           <View style={styles.matchScoreWheelGroup}>
-            <CircularScoreRing score={displayScore} size={36} />
+            <CircularScoreRing score={resolvedScore.score} size={36} />
             <View style={styles.scoreTextGroup}>
-              <Label style={styles.scoreLabelText}>
-                {isPreApply && tailoredCv ? 'ATS SCORE' : 'CV MATCH'}
-              </Label>
+              <Label style={styles.scoreLabelText}>{resolvedScore.label}</Label>
               <Text
                 style={[
                   styles.scoreSublabelText,
-                  { color: getScoreColorMeta(displayScore).statusColor },
+                  { color: getScoreColorMeta(resolvedScore.score).statusColor },
                 ]}>
-                {getScoreColorMeta(displayScore).statusText}
+                {getScoreColorMeta(resolvedScore.score).statusText}
               </Text>
             </View>
           </View>
@@ -284,9 +262,6 @@ export function PipelineCard({
               ? styles.advanceButtonHover
               : null,
             state.pressed && styles.advanceButtonPressed,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
             Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null,
           ]}
           accessibilityRole="button"
@@ -305,13 +280,13 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     flex: 1,
-    display: "flex",
-    flexDirection: "column",
+    display: 'flex',
+    flexDirection: 'column',
   },
   cardContainerWide: {
     borderRadius: Radius.lg,
-    borderCurve: "continuous",
-    boxShadow: "none",
+    borderCurve: 'continuous',
+    boxShadow: 'none',
   },
   cardBodyPressable: {
     gap: 10,
@@ -325,14 +300,14 @@ const styles = StyleSheet.create({
     opacity: 0.9,
   },
   topRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
     gap: 8,
   },
   headerLeft: {
-    flexDirection: "row",
-    alignItems: "flex-start",
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: 12,
     flex: 1,
     minWidth: 0,
@@ -343,56 +318,60 @@ const styles = StyleSheet.create({
   },
   jobTitle: {
     fontSize: 15,
-    fontWeight: "700",
-    color: "#121212",
+    fontWeight: '700',
+    color: '#121212',
     lineHeight: 19,
   },
   companyRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     columnGap: 8,
     rowGap: 2,
     marginTop: 2,
-    flexWrap: "wrap",
+    flexWrap: 'wrap',
   },
   companyName: {
     fontSize: 12,
-    fontWeight: "600",
-    color: "#5A5D54",
+    fontWeight: '600',
+    color: '#5A5D54',
   },
   locationInline: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 4,
     flexShrink: 1,
   },
   locationText: {
     fontSize: 11,
-    color: "#5A5D54",
+    color: '#5A5D54',
   },
   salaryText: {
     fontSize: 12.5,
-    fontWeight: "700",
-    color: "#121212",
+    fontWeight: '700',
+    color: '#121212',
     marginTop: 3,
+  },
+  salaryTextMuted: {
+    fontWeight: '600',
+    color: '#5A5D54',
   },
   stageBadge: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radius.full,
     borderWidth: 1,
-    alignSelf: "flex-start",
+    alignSelf: 'flex-start',
     flexShrink: 0,
   },
   stageBadgeText: {
     fontSize: 10,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: 0.6,
   },
   milestoneRow: {
     ...SurfacePresets.inset,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -403,87 +382,82 @@ const styles = StyleSheet.create({
   },
   milestoneText: {
     fontSize: 12,
-    fontWeight: "600",
-    color: "#2F4F00",
+    fontWeight: '600',
+    color: '#2F4F00',
   },
   milestoneTextMuted: {
     fontSize: 12,
-    color: "#5A5D54",
+    color: '#5A5D54',
   },
   noteSnippetRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 2,
   },
   noteSnippetText: {
     fontSize: 12,
-    color: "#5A5D54",
-    fontStyle: "italic",
+    color: '#5A5D54',
+    fontStyle: 'italic',
     flex: 1,
   },
   cardFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     borderTopWidth: 1,
-    borderTopColor: "#F0F3E9",
+    borderTopColor: '#F0F3E9',
     paddingTop: 12,
-    marginTop: "auto",
+    marginTop: 'auto',
   },
   matchScoreWheelGroup: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   scoreTextGroup: {
-    justifyContent: "center",
+    justifyContent: 'center',
   },
   scoreLabelText: {
     fontSize: 10,
-    fontWeight: "800",
-    color: "#121212",
+    fontWeight: '800',
+    color: '#121212',
     letterSpacing: 0.5,
   },
   scoreSublabelText: {
     fontSize: 9.5,
-    fontWeight: "700",
+    fontWeight: '700',
     marginTop: 1,
   },
   wheelScoreText: {
     fontSize: 9.5,
-    fontWeight: "800",
+    fontWeight: '800',
     letterSpacing: -0.4,
+    fontVariant: ['tabular-nums'],
   },
   advanceButton: {
     ...ControlPresets.secondaryOutline,
     minHeight: 44,
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 6,
     paddingHorizontal: 14,
   },
   advanceButtonWide: {
     borderRadius: Radius.full,
-    borderCurve: "continuous",
+    borderCurve: 'continuous',
     borderColor: Colors.light.borderStrong,
   },
   advanceButtonHover: {
-    backgroundColor: "#F4F6F0",
+    backgroundColor: '#F4F6F0',
   },
   advanceButtonPressed: {
-    backgroundColor: "#F4F6F0",
+    backgroundColor: '#F4F6F0',
   },
   advanceButtonText: {
     fontSize: 11.5,
-    fontWeight: "700",
+    fontWeight: '700',
     letterSpacing: 0.2,
-    color: "#121212",
+    color: '#121212',
   },
-  webFocusRing: {
-    outlineWidth: 2,
-    outlineStyle: "solid",
-    outlineColor: "#121212",
-    outlineOffset: 2,
-  } as any,
 });

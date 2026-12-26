@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { ArrowUpRight, Bot, Briefcase, Check, CheckCircle2, Copy, ExternalLink, FileText } from 'lucide-react-native';
+import { Briefcase, Check, CheckCircle2, Copy, ExternalLink, FileText } from 'lucide-react-native';
 import {
   extractCvTailoredUpdatesFromSteps,
   extractCvUpdateFromSteps,
@@ -25,6 +25,7 @@ import { useResponsive } from '@/hooks/use-responsive';
 
 interface HunterMessageBubbleProps {
   message: HunterMessage;
+  isFirstMessage?: boolean;
   isLatestMessage?: boolean;
   isSessionHunting?: boolean;
   onSelectJob?: (job: Job) => void;
@@ -33,6 +34,7 @@ interface HunterMessageBubbleProps {
 
 export const HunterMessageBubble = React.memo(function HunterMessageBubble({
   message,
+  isFirstMessage = false,
   isLatestMessage = false,
   isSessionHunting = false,
   onSelectJob,
@@ -84,19 +86,18 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
     if (onSelectPrompt) onSelectPrompt(prompt);
   };
 
+  const showFooterCopy =
+    !isUser &&
+    !message.isStreaming &&
+    hasBodyText &&
+    !(isFirstMessage && !message.steps?.length && !message.jobs?.length);
+
   return (
     <View
       style={[
         styles.rowContainer,
         isUser ? styles.rowUser : styles.rowAgent,
       ]}>
-      {/* Agent Avatar Icon */}
-      {!isUser ? (
-        <View style={styles.agentAvatarBox} accessibilityElementsHidden>
-          <Bot size={15} color="#121212" />
-        </View>
-      ) : null}
-
       <View
         style={[
           styles.bubbleWrapper,
@@ -166,91 +167,54 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
           </View>
         ) : null}
 
-        {/* Quiet Assistant Footer: Timestamp + Copy Action */}
-        {!isUser && !message.isStreaming && hasBodyText ? (
-          <View style={styles.agentFooterRow}>
-            <Label style={styles.timestampAgent}>{formatTime(message.timestamp)}</Label>
-            <Pressable
-              onPress={() => {
-                void copyTextToClipboard(parsedUserContent.bodyText).then((ok) => {
-                  if (ok) {
-                    Haptics.selectionAsync().catch(() => {});
-                    setCopiedReply(true);
-                  }
-                });
-              }}
-              hitSlop={6}
-              style={(state) => [
-                styles.copyReplyBtn,
-                (state as { hovered?: boolean }).hovered && styles.copyReplyBtnHovered,
-                state.pressed && styles.promptPillPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Copy assistant response"
-            >
-              {copiedReply ? (
-                <Check size={12} color="#2F4F00" />
-              ) : (
-                <Copy size={12} color="#5A5D54" />
-              )}
-              <Label style={[styles.copyReplyText, copiedReply && styles.copyReplyTextDone]}>
-                {copiedReply ? 'Copied' : 'Copy'}
-              </Label>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* Quiet CV Studio Update Summary Card */}
+        {/* Calm CV Studio Update Summary Card */}
         {cvUpdate ? (
           <View style={styles.cvUpdateCard}>
-            <View style={styles.cvUpdateTopRow}>
-              <View style={styles.cvUpdateTitleRow}>
+            <View style={styles.cvUpdateHeaderRow}>
+              <View style={styles.cvUpdateTitleGroup}>
                 <View style={styles.cvUpdateBadge}>
                   <CheckCircle2 size={14} color="#2F4F00" />
                 </View>
-                <Body style={styles.cvUpdateTitle}>
-                  {isPrefsOnlyUpdate ? 'Preferences Updated' : 'CV Studio Updated'}
-                </Body>
+                <View style={styles.cvUpdateTextCol}>
+                  <Body style={styles.cvUpdateTitle}>
+                    {isPrefsOnlyUpdate ? 'Preferences Updated' : 'CV Studio Updated'}
+                  </Body>
+                  {cvUpdate.summaryItems.length > 0 ? (
+                    <Body style={styles.cvUpdateSummaryLine}>
+                      {cvUpdate.summaryItems
+                        .map((item) => item.replace(/^updated\s+/i, '').trim())
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Body>
+                  ) : null}
+                </View>
               </View>
-              <Label style={styles.cvUpdateModePill}>
-                {cvUpdate.mode === 'replace' ? 'REPLACED' : 'MERGED'}
-              </Label>
+
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  if (isPrefsOnlyUpdate) {
+                    router.push('/profile' as any);
+                    return;
+                  }
+                  const target = cvUpdate.cvDocumentId
+                    ? `/cv?cvId=${encodeURIComponent(cvUpdate.cvDocumentId)}&view=preview`
+                    : '/cv?view=preview';
+                  router.push(target as any);
+                }}
+                style={(state) => [
+                  styles.cvStudioLinkBtn,
+                  (state as { hovered?: boolean }).hovered && styles.promptPillHovered,
+                  state.pressed && styles.promptPillPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={isPrefsOnlyUpdate ? 'Open Profile' : 'Open CV Studio'}
+              >
+                <Label style={styles.cvStudioLinkText}>
+                  {isPrefsOnlyUpdate ? 'Open Profile' : 'Open CV Studio'}
+                </Label>
+              </Pressable>
             </View>
-
-            {cvUpdate.summaryItems.length > 0 ? (
-              <View style={styles.cvUpdateSummaryWrap}>
-                {cvUpdate.summaryItems.map((item) => (
-                  <Label key={item} style={styles.cvUpdateSummaryChip}>
-                    {item}
-                  </Label>
-                ))}
-              </View>
-            ) : null}
-
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
-                if (isPrefsOnlyUpdate) {
-                  router.push('/profile' as any);
-                  return;
-                }
-                const target = cvUpdate.cvDocumentId
-                  ? `/cv?cvId=${encodeURIComponent(cvUpdate.cvDocumentId)}&view=preview`
-                  : '/cv?view=preview';
-                router.push(target as any);
-              }}
-              style={(state) => [
-                styles.cvStudioLinkBtn,
-                state.pressed && styles.promptPillPressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={isPrefsOnlyUpdate ? 'Open Profile' : 'Open CV Studio'}
-            >
-              <Label style={styles.cvStudioLinkText}>
-                {isPrefsOnlyUpdate ? 'Open Profile' : 'Open CV Studio'}
-              </Label>
-              <ArrowUpRight size={14} color="#121212" />
-            </Pressable>
           </View>
         ) : null}
 
@@ -262,29 +226,46 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
             typeof tailored.atsBefore === 'number' && typeof tailored.atsAfter === 'number';
           return (
             <View key={cardKey} style={styles.cvUpdateCard}>
-              <View style={styles.cvUpdateTopRow}>
-                <View style={styles.cvUpdateTitleRow}>
+              <View style={styles.cvUpdateHeaderRow}>
+                <View style={styles.cvUpdateTitleGroup}>
                   <View style={styles.cvUpdateBadge}>
                     <FileText size={14} color="#2F4F00" />
                   </View>
-                  <Body style={styles.cvUpdateTitle}>
-                    {tailored.updatedExisting ? 'Tailored CV Refreshed' : 'Tailored CV Created'}
-                  </Body>
+                  <View style={styles.cvUpdateTextCol}>
+                    <View style={styles.cardTitleBadgeRow}>
+                      <Body style={styles.cvUpdateTitle}>
+                        {tailored.updatedExisting ? 'Tailored CV Refreshed' : 'Tailored CV Created'}
+                      </Body>
+                      {hasAtsDelta ? (
+                        <Label style={styles.cvUpdateModePill}>
+                          {`ATS ${tailored.atsBefore}% -> ${tailored.atsAfter}%`}
+                        </Label>
+                      ) : null}
+                    </View>
+                    {subtitle ? (
+                      <Body style={styles.trackerRoleSubtitle} numberOfLines={2}>
+                        {subtitle}
+                      </Body>
+                    ) : null}
+                  </View>
                 </View>
-                {hasAtsDelta ? (
-                  <Label style={styles.cvUpdateModePill}>
-                    {`ATS ${tailored.atsBefore}% -> ${tailored.atsAfter}%`}
-                  </Label>
-                ) : (
-                  <Label style={styles.cvUpdateModePill}>TAILORED</Label>
-                )}
-              </View>
 
-              {subtitle ? (
-                <Body style={styles.trackerRoleSubtitle} numberOfLines={2}>
-                  {subtitle}
-                </Body>
-              ) : null}
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    router.push(`/cv?cvId=${encodeURIComponent(tailored.cvDocumentId)}&view=preview` as any);
+                  }}
+                  style={(state) => [
+                    styles.cvStudioLinkBtn,
+                    (state as { hovered?: boolean }).hovered && styles.promptPillHovered,
+                    state.pressed && styles.promptPillPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Tailored CV"
+                >
+                  <Label style={styles.cvStudioLinkText}>Open Tailored CV</Label>
+                </Pressable>
+              </View>
 
               {tailored.suggestedSkillsToConfirm.length > 0 ? (
                 <Body style={styles.draftMiniBody} numberOfLines={2}>
@@ -297,27 +278,11 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
                   {`Review numeric claim(s): ${tailored.unverifiedClaims.slice(0, 4).join(', ')}`}
                 </Body>
               ) : null}
-
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  router.push(`/cv?cvId=${encodeURIComponent(tailored.cvDocumentId)}&view=preview` as any);
-                }}
-                style={(state) => [
-                  styles.cvStudioLinkBtn,
-                  state.pressed && styles.promptPillPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Open Tailored CV"
-              >
-                <Label style={styles.cvStudioLinkText}>Open Tailored CV</Label>
-                <ArrowUpRight size={14} color="#121212" />
-              </Pressable>
             </View>
           );
         })}
 
-        {/* Tracker / Pipeline Update Cards */}
+        {/* Tracker Update Cards */}
         {pipelineUpdates.map((upd, idx) => {
           const cardKey = `${upd.pipelineItemId || upd.vacancyId}-${idx}`;
           const draftReady = hasEmailDraftContent(upd.emailDraft);
@@ -332,33 +297,47 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
 
           return (
             <View key={cardKey} style={styles.cvUpdateCard}>
-              <View style={styles.cvUpdateTopRow}>
-                <View style={styles.cvUpdateTitleRow}>
+              <View style={styles.cvUpdateHeaderRow}>
+                <View style={styles.cvUpdateTitleGroup}>
                   <View style={styles.cvUpdateBadge}>
                     <CheckCircle2 size={14} color="#2F4F00" />
                   </View>
-                  <Body style={styles.cvUpdateTitle}>{cardTitle}</Body>
+                  <View style={styles.cvUpdateTextCol}>
+                    <View style={styles.cardTitleBadgeRow}>
+                      <Body style={styles.cvUpdateTitle}>{cardTitle}</Body>
+                      <Label style={styles.cvUpdateModePill}>
+                        {upd.action === 'removed' ? 'REMOVED' : upd.stage.toUpperCase()}
+                      </Label>
+                    </View>
+                    {subtitle ? (
+                      <Body style={styles.trackerRoleSubtitle} numberOfLines={2}>
+                        {subtitle}
+                      </Body>
+                    ) : null}
+                    {upd.summaryItems.length > 0 ? (
+                      <Body style={styles.cvUpdateSummaryLine}>
+                        {upd.summaryItems.join(' · ')}
+                      </Body>
+                    ) : null}
+                  </View>
                 </View>
-                <Label style={styles.cvUpdateModePill}>
-                  {upd.action === 'removed' ? 'REMOVED' : upd.stage.toUpperCase()}
-                </Label>
+
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    router.push('/jobs' as any);
+                  }}
+                  style={(state) => [
+                    styles.cvStudioLinkBtn,
+                    (state as { hovered?: boolean }).hovered && styles.promptPillHovered,
+                    state.pressed && styles.promptPillPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Application Tracker"
+                >
+                  <Label style={styles.cvStudioLinkText}>Open Tracker</Label>
+                </Pressable>
               </View>
-
-              {subtitle ? (
-                <Body style={styles.trackerRoleSubtitle} numberOfLines={2}>
-                  {subtitle}
-                </Body>
-              ) : null}
-
-              {upd.summaryItems.length > 0 ? (
-                <View style={styles.cvUpdateSummaryWrap}>
-                  {upd.summaryItems.map((item) => (
-                    <Label key={item} style={styles.cvUpdateSummaryChip}>
-                      {item}
-                    </Label>
-                  ))}
-                </View>
-              ) : null}
 
               {draftReady && upd.emailDraft ? (
                 <View style={styles.draftMiniBox}>
@@ -419,22 +398,6 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
                   </View>
                 </View>
               ) : null}
-
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  router.push('/jobs' as any);
-                }}
-                style={(state) => [
-                  styles.cvStudioLinkBtn,
-                  state.pressed && styles.promptPillPressed,
-                ]}
-                accessibilityRole="button"
-                accessibilityLabel="Open Application Tracker"
-              >
-                <Label style={styles.cvStudioLinkText}>Open Tracker</Label>
-                <ArrowUpRight size={14} color="#121212" />
-              </Pressable>
             </View>
           );
         })}
@@ -455,6 +418,41 @@ export const HunterMessageBubble = React.memo(function HunterMessageBubble({
                 onViewDetail={onSelectJob}
               />
             ))}
+          </View>
+        ) : null}
+
+        {/* Quiet Assistant Footer placed cleanly at the BOTTOM of the response */}
+        {!isUser && !message.isStreaming && hasBodyText ? (
+          <View style={styles.agentFooterRow}>
+            <Label style={styles.timestampAgent}>{formatTime(message.timestamp)}</Label>
+            {showFooterCopy ? (
+              <Pressable
+                onPress={() => {
+                  void copyTextToClipboard(parsedUserContent.bodyText).then((ok) => {
+                    if (ok) {
+                      Haptics.selectionAsync().catch(() => {});
+                      setCopiedReply(true);
+                    }
+                  });
+                }}
+                style={(state) => [
+                  styles.copyReplyBtn,
+                  (state as { hovered?: boolean }).hovered && styles.copyReplyBtnHovered,
+                  state.pressed && styles.promptPillPressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Copy assistant response"
+              >
+                {copiedReply ? (
+                  <Check size={12} color="#2F4F00" />
+                ) : (
+                  <Copy size={12} color="#5A5D54" />
+                )}
+                <Label style={[styles.copyReplyText, copiedReply && styles.copyReplyTextDone]}>
+                  {copiedReply ? 'Copied' : 'Copy'}
+                </Label>
+              </Pressable>
+            ) : null}
           </View>
         ) : null}
 
@@ -491,24 +489,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: Layout.gutterMobile,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
   },
   rowUser: {
     justifyContent: 'flex-end',
   },
   rowAgent: {
     justifyContent: 'flex-start',
-  },
-  agentAvatarBox: {
-    width: 26,
-    height: 26,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
   },
   bubbleWrapper: {
     minWidth: 0,
@@ -591,9 +577,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    minHeight: 32,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    minHeight: 44,
+    paddingHorizontal: 10,
     borderRadius: Radius.sm,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
@@ -648,8 +633,8 @@ const styles = StyleSheet.create({
   promptPillInline: {
     maxWidth: '100%',
     borderRadius: Radius.full,
-    minHeight: 38,
-    paddingVertical: 7,
+    minHeight: 44,
+    paddingVertical: 10,
   },
   promptPillHovered: {
     backgroundColor: Colors.light.background,
@@ -668,22 +653,36 @@ const styles = StyleSheet.create({
   cvUpdateCard: {
     ...SurfacePresets.cardStatic,
     width: '100%',
-    marginTop: 6,
+    marginTop: 4,
     borderRadius: Radius.md,
     borderCurve: 'continuous',
-    padding: 12,
-    gap: 8,
+    padding: 13,
+    gap: 10,
   },
-  cvUpdateTopRow: {
+  cvUpdateHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 10,
   },
-  cvUpdateTitleRow: {
+  cvUpdateTitleGroup: {
+    flex: 1,
+    minWidth: 180,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+  },
+  cvUpdateTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  cardTitleBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    flexWrap: 'wrap',
+    gap: 6,
   },
   cvUpdateBadge: {
     width: 24,
@@ -694,51 +693,44 @@ const styles = StyleSheet.create({
     borderColor: '#B8F23E',
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 1,
+    flexShrink: 0,
   },
   cvUpdateTitle: {
     fontSize: 13,
     fontWeight: '700',
     color: '#121212',
   },
+  cvUpdateSummaryLine: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#5A5D54',
+  },
   cvUpdateModePill: {
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
     color: '#2F4F00',
     backgroundColor: '#EFFCD3',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-  },
-  cvUpdateSummaryWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  cvUpdateSummaryChip: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#343830',
-    backgroundColor: '#F4F6F0',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    borderRadius: Radius.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: Radius.xs,
   },
   cvStudioLinkBtn: {
     ...ControlPresets.secondaryOutline,
     minHeight: 44,
+    borderRadius: Radius.md,
+    borderCurve: 'continuous',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
     paddingHorizontal: 14,
+    flexShrink: 0,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   cvStudioLinkText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '600',
     color: '#121212',
   },
   trackerRoleSubtitle: {

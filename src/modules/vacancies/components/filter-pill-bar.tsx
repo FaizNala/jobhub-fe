@@ -63,7 +63,6 @@ export function FilterPillBar({
         style={state => [
           styles.pill,
           compact && styles.pillCompact,
-          compact && process.env.EXPO_OS === 'web' && styles.pillCompactWeb,
           isSelected ? styles.pillSelected : styles.pillDefault,
           process.env.EXPO_OS === 'web' &&
           !isSelected &&
@@ -125,11 +124,8 @@ const styles = StyleSheet.create({
   },
   pillCompact: {
     borderRadius: Radius.full,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-  },
-  pillCompactWeb: {
-    minHeight: 38,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
   },
   pillDefault: {
     ...ControlPresets.tabDefault,
