@@ -1,6 +1,7 @@
 import { apiClient } from '@/services/api/api-client';
 import { toNumericApiId } from '@/services/api/api-utils';
 import { ApiResponse } from '@/services/api/api.types';
+import { mapApiWalletSnapshot } from '@/modules/billing/billing.mapper';
 import { MOCK_JOBS } from '@/constants/mock-jobs';
 import {
   ApiPipelineItem,
@@ -16,6 +17,8 @@ import {
   UpdatePipelineStageDto,
   AddPipelineNoteDto,
   UpdatePipelineDraftDto,
+  GeneratePipelineDraftDto,
+  GeneratePipelineDraftOutcome,
 } from './pipeline.types';
 
 // In-memory mock store for frontend offline mode
@@ -236,6 +239,89 @@ export const pipelineService = {
     return {
       ...response,
       data: mapApiPipelineItem(response.data),
+    };
+  },
+
+  /**
+   * Generate a stage-aware, CV-grounded AI email draft and persist it to the pipeline item
+   */
+  generateDraft: async (
+    id: string,
+    dto?: GeneratePipelineDraftDto
+  ): Promise<ApiResponse<GeneratePipelineDraftOutcome>> => {
+    if (apiClient.getMockMode()) {
+      await new Promise(r => setTimeout(r, 220));
+      const idx = MOCK_PIPELINE_ITEMS.findIndex(i => i.id === id);
+      if (idx === -1) throw { status: 404, message: `Pipeline item '${id}' not found` };
+      const current = MOCK_PIPELINE_ITEMS[idx];
+      const existingTo = (current.emailDraft?.to ?? '').trim();
+      const stage = current.stage;
+      const subject =
+        stage === 'interviewing'
+          ? `Follow-up: ${current.job.title} interview at ${current.job.company}`
+          : stage === 'applied'
+            ? `Following up on my ${current.job.title} application`
+            : stage === 'offered'
+              ? `Thank you for the ${current.job.title} offer at ${current.job.company}`
+              : stage === 'rejected'
+                ? `Thank you for the update on ${current.job.title}`
+                : `Application: ${current.job.title} at ${current.job.company}`;
+      const body =
+        stage === 'interviewing'
+          ? `Hi ${current.job.company} Team,\n\nThank you for taking the time to speak with me about the ${current.job.title} role. I enjoyed learning more about the team and remain excited about the opportunity.\n\nPlease let me know if you need any additional information ahead of the next step.\n\nBest regards,`
+          : stage === 'applied'
+            ? `Hi ${current.job.company} Team,\n\nI wanted to follow up briefly on my application for the ${current.job.title} position. I am very interested in contributing to your team and would welcome the chance to discuss how my background fits.\n\nBest regards,`
+            : `Hi ${current.job.company} Team,\n\nI am writing to express my interest in the ${current.job.title} role. My background aligns well with the responsibilities of this position, and I have attached my resume for your review.\n\nThank you for your time and consideration.\n\nBest regards,`;
+
+      const updated: PipelineItem = {
+        ...current,
+        emailDraft: {
+          ...(existingTo ? { to: existingTo } : {}),
+          subject,
+          body,
+        },
+        updatedAt: Date.now(),
+      };
+      MOCK_PIPELINE_ITEMS[idx] = updated;
+      return {
+        success: true,
+        status: 200,
+        data: {
+          item: updated,
+          modelUsed: 'mock-draft',
+          costCredits: 0,
+        },
+      };
+    }
+
+    const payload: Record<string, unknown> = {};
+    if (dto?.cvDocumentId) {
+      const numCv = toNumericApiId(dto.cvDocumentId);
+      if (numCv > 0) payload.cv_document_id = numCv;
+    }
+    if (dto?.idempotencyKey?.trim()) {
+      payload.idempotency_key = dto.idempotencyKey.trim();
+    }
+
+    const response = await apiClient.post<Record<string, unknown>, Record<string, unknown>>(
+      `/api/v1/pipeline/${id}/draft/generate`,
+      payload
+    );
+    const raw = response.data ?? {};
+    const walletSnap = mapApiWalletSnapshot({
+      subscription: (raw.subscription as Record<string, unknown> | null) ?? undefined,
+      wallet: (raw.wallet as Record<string, unknown> | null) ?? undefined,
+    });
+    const costMicro = Number(raw.cost_micro_usd ?? 0);
+    return {
+      ...response,
+      data: {
+        item: mapApiPipelineItem((raw.item as ApiPipelineItem) ?? {}),
+        subscription: walletSnap.subscription,
+        wallet: walletSnap.wallet,
+        modelUsed: String(raw.model_used ?? ''),
+        costCredits: costMicro > 0 ? Math.max(1, Math.ceil(costMicro / 1000)) : 0,
+      },
     };
   },
 

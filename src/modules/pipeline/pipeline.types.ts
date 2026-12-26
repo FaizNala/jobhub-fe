@@ -1,4 +1,5 @@
 import { Job } from '@/modules/vacancies/vacancies.types';
+import type { SubscriptionView, WalletView } from '@/modules/auth/auth.types';
 
 export type PipelineStage =
   | 'scouted'
@@ -109,4 +110,17 @@ export interface UpdatePipelineDraftDto {
   to?: string;
   subject?: string;
   body?: string;
+}
+
+export interface GeneratePipelineDraftDto {
+  cvDocumentId?: string;
+  idempotencyKey?: string;
+}
+
+export interface GeneratePipelineDraftOutcome {
+  item: PipelineItem;
+  subscription?: SubscriptionView;
+  wallet?: WalletView;
+  modelUsed: string;
+  costCredits: number;
 }

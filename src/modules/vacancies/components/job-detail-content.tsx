@@ -74,6 +74,26 @@ export function JobDetailContent({
   const embeddedScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [focusVisibleId, setFocusVisibleId] = useState<string | null>(null);
+  const focusHandlers = (id: string) =>
+    Platform.OS === 'web'
+      ? {
+          onFocus: (event: any) => {
+            const target = event?.target as { matches?: (selector: string) => boolean } | null;
+            setFocusVisibleId(target?.matches?.(':focus-visible') ? id : null);
+          },
+          onBlur: () => {
+            setFocusVisibleId(prev => (prev === id ? null : prev));
+          },
+        }
+      : {};
+  const webFocusStyle = (id: string) =>
+    Platform.OS === 'web'
+      ? [
+          styles.webNoDefaultOutline,
+          focusVisibleId === id ? styles.webFocusRing : null,
+        ]
+      : null;
   const [lastJobId, setLastJobId] = useState<string>(job.id);
   if (job.id !== lastJobId) {
     setLastJobId(job.id);
@@ -240,15 +260,14 @@ export function JobDetailContent({
                   onPress={() => {
                     void WebBrowser.openBrowserAsync(job.rawUrl!);
                   }}
+                  {...focusHandlers('emb-original')}
                   style={state => [
                     styles.embeddedSourceLink,
                     process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
                       ? styles.webSurfaceHover
                       : null,
                     state.pressed && styles.pressedFade,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
+                    webFocusStyle('emb-original'),
                   ]}
                   accessibilityRole="link"
                   accessibilityLabel="View original job listing">
@@ -286,14 +305,13 @@ export function JobDetailContent({
                         accessibilityRole="button"
                         accessibilityState={{ disabled: isSaving }}
                         accessibilityLabel="Remove from Tracker"
+                        {...focusHandlers('emb-unsave')}
                         style={state => [
                           styles.embeddedIconBtn,
                           styles.savedActive,
                           isSaving && styles.disabledBtn,
                           state.pressed && !isSaving && styles.pressedFade,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
+                          webFocusStyle('emb-unsave'),
                         ]}>
                         <Bookmark size={17} color="#121212" fill="#B8F23E" />
                       </Pressable>
@@ -310,15 +328,14 @@ export function JobDetailContent({
                       onPress={handleOpenTracker}
                       accessibilityRole="button"
                       accessibilityLabel={`Open ${job.title} in Tracker`}
+                      {...focusHandlers('emb-open-tracker')}
                       style={state => [
                         styles.embeddedOpenTrackerBtn,
                         process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
                           ? styles.webLimeHover
                           : null,
                         state.pressed && styles.pressedFade,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
+                        webFocusStyle('emb-open-tracker'),
                       ]}>
                       <Briefcase size={15} color="#121212" strokeWidth={2.2} />
                       <Label style={styles.embeddedOpenTrackerText}>Open in Tracker</Label>
@@ -333,6 +350,7 @@ export function JobDetailContent({
                     accessibilityRole="button"
                     accessibilityState={{ disabled: isSaving }}
                     accessibilityLabel={`Save ${job.title} to Tracker`}
+                    {...focusHandlers('emb-save')}
                     style={state => [
                       styles.embeddedSaveBtn,
                       isSaving && styles.disabledBtn,
@@ -340,9 +358,7 @@ export function JobDetailContent({
                         ? styles.webDarkHover
                         : null,
                       state.pressed && !isSaving && styles.pressedFade,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
+                      webFocusStyle('emb-save'),
                     ]}>
                     {isSaving ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
@@ -379,12 +395,11 @@ export function JobDetailContent({
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={isDesktop ? 'Close job details' : 'Back to previous screen'}
+          {...focusHandlers('modal-back')}
           style={state => [
             styles.navButton,
             state.pressed && styles.pressedFade,
-            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-              ? styles.webFocusRing
-              : null,
+            webFocusStyle('modal-back'),
           ]}>
           {isDesktop ? (
             <X size={18} color="#121212" />
@@ -404,14 +419,13 @@ export function JobDetailContent({
             accessibilityRole="button"
             accessibilityState={{ disabled: isSaving }}
             accessibilityLabel="Remove from Tracker"
+            {...focusHandlers('modal-unsave')}
             style={state => [
               styles.saveButton,
               styles.savedActive,
               isSaving && styles.disabledBtn,
               state.pressed && !isSaving && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
+              webFocusStyle('modal-unsave'),
             ]}>
             <Bookmark size={18} color="#121212" fill="#B8F23E" />
           </Pressable>
@@ -462,12 +476,11 @@ export function JobDetailContent({
               onPress={() => {
                 void WebBrowser.openBrowserAsync(job.rawUrl!);
               }}
+              {...focusHandlers('modal-original')}
               style={state => [
                 styles.sourceLinkButton,
                 state.pressed && styles.pressedFade,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
+                webFocusStyle('modal-original'),
               ]}
               accessibilityRole="link"
               accessibilityLabel="View original job listing">
@@ -497,18 +510,17 @@ export function JobDetailContent({
             onPress={handleOpenTracker}
             accessibilityRole="button"
             accessibilityLabel={`Open ${job.title} in Tracker`}
+            {...focusHandlers('modal-open-tracker')}
             style={state => [
               styles.bottomOpenTrackerBtn,
               process.env.EXPO_OS === 'web' && (state as { hovered?: boolean }).hovered
                 ? styles.webLimeHover
                 : null,
               state.pressed && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
+              webFocusStyle('modal-open-tracker'),
             ]}>
             <Briefcase size={16} color="#121212" strokeWidth={2.3} />
-            <Label style={styles.bottomOpenTrackerText}>OPEN IN TRACKER</Label>
+            <Label style={styles.bottomOpenTrackerText}>Open in Tracker</Label>
           </Pressable>
         ) : (
           <Pressable
@@ -519,6 +531,7 @@ export function JobDetailContent({
             accessibilityRole="button"
             accessibilityState={{ disabled: isSaving }}
             accessibilityLabel={`Save ${job.title} to Tracker`}
+            {...focusHandlers('modal-save')}
             style={state => [
               styles.bottomSaveBtn,
               isSaving && styles.disabledBtn,
@@ -526,16 +539,14 @@ export function JobDetailContent({
                 ? styles.webDarkHover
                 : null,
               state.pressed && !isSaving && styles.pressedFade,
-              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                ? styles.webFocusRing
-                : null,
+              webFocusStyle('modal-save'),
             ]}>
             {isSaving ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
               <>
                 <BookmarkPlus size={16} color="#FFFFFF" strokeWidth={2.3} />
-                <Label style={styles.bottomSaveText}>SAVE TO TRACKER</Label>
+                <Label style={styles.bottomSaveText}>Save to Tracker</Label>
               </>
             )}
           </Pressable>
@@ -929,10 +940,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   bottomSaveText: {
-    fontSize: 12.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
-    letterSpacing: 0.6,
+    letterSpacing: 0.15,
   },
   bottomOpenTrackerBtn: {
     width: '100%',
@@ -946,10 +957,10 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   bottomOpenTrackerText: {
-    fontSize: 12.5,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#121212',
-    letterSpacing: 0.6,
+    letterSpacing: 0.15,
   },
   errorBanner: {
     backgroundColor: '#FEE2E2',
@@ -980,6 +991,9 @@ const styles = StyleSheet.create({
   webLimeHover: {
     backgroundColor: '#C5F65D',
   },
+  webNoDefaultOutline: {
+    outlineStyle: 'none',
+  } as any,
   webFocusRing: {
     outlineWidth: 2,
     outlineStyle: 'solid',

@@ -21,8 +21,7 @@ import {
   ExternalLink,
   FileText,
   Mail,
-  Printer,
-  Share2,
+  RefreshCw,
   Trash2,
   X,
 } from 'lucide-react-native';
@@ -45,6 +44,7 @@ import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { StageStepCard } from '@/modules/vacancies/components/stage-step-card';
 import { copyEmailDraft, openDraftInGmail } from '../email-draft.actions';
 import { hasEmailDraftContent } from '../email-draft.utils';
+import { useGeneratePipelineDraft } from '../pipeline.hooks';
 import { PipelineEmailDraft, PipelineItem, PipelineStage } from '../pipeline.types';
 
 export type TrackerWorkspaceTab = 'cv' | 'progress' | 'spec';
@@ -104,9 +104,17 @@ function getStageBadgeMeta(stage: PipelineStage) {
   }
 }
 
+function formatAtsBadgeLabel(before?: number, after?: number): string | null {
+  if (typeof after !== 'number') return null;
+  if (typeof before === 'number' && before !== after) {
+    return `ATS ${before}% -> ${after}%`;
+  }
+  return `ATS ${after}%`;
+}
+
 export function PipelineStageModal(props: PipelineStageModalProps) {
   if (!props.visible || !props.item) return null;
-  // Key on stable item.id so background refetches never wipe unsaved note, draft, or focus edits.
+  // Key on stable item.id so background refetches never wipe unsaved note or draft edits.
   return <PipelineStageModalBody key={props.item.id} {...props} />;
 }
 
@@ -128,6 +136,27 @@ function PipelineStageModalBody({
     !currentItem.appliedCvSnapshotId &&
     (currentItem.stage === 'scouted' || currentItem.stage === 'shortlisted');
 
+  const [focusVisibleId, setFocusVisibleId] = useState<string | null>(null);
+  const focusHandlers = (id: string) =>
+    Platform.OS === 'web'
+      ? {
+          onFocus: (event: any) => {
+            const target = event?.target as { matches?: (selector: string) => boolean } | null;
+            setFocusVisibleId(target?.matches?.(':focus-visible') ? id : null);
+          },
+          onBlur: () => {
+            setFocusVisibleId(prev => (prev === id ? null : prev));
+          },
+        }
+      : {};
+  const webFocusStyle = (id: string) =>
+    Platform.OS === 'web'
+      ? [
+          styles.webNoDefaultOutline,
+          focusVisibleId === id ? styles.webFocusRing : null,
+        ]
+      : null;
+
   const [activeTab, setActiveTab] = useState<TrackerWorkspaceTab>(
     initialTab ?? (isPreApply ? 'cv' : 'progress'),
   );
@@ -144,9 +173,10 @@ function PipelineStageModalBody({
   // CV & Tailor state
   const { profile } = useCandidateProfile();
   const { documents, isLoading: isLoadingCvs } = useCvDocuments(
-    visible && !currentItem.appliedCvSnapshotId,
+    visible && (!currentItem.appliedCvSnapshotId || Boolean(currentItem.cvDocumentId)),
   );
   const tailorCv = useTailorCv();
+  const generateDraft = useGeneratePipelineDraft();
   const snapshotQuery = useCvSnapshot(
     currentItem.appliedCvSnapshotId ?? null,
     Boolean(visible && activeTab === 'cv' && currentItem.appliedCvSnapshotId),
@@ -194,13 +224,13 @@ function PipelineStageModalBody({
 
   const [selectedCvId, setSelectedCvId] = useState<string>('');
   const [sourceCvId, setSourceCvId] = useState<string>('');
-  const [showFocusInput, setShowFocusInput] = useState(false);
-  const [focusInstructions, setFocusInstructions] = useState('');
   const [tailorOutcome, setTailorOutcome] = useState<TailorCvOutcome | null>(null);
   const [tailorError, setTailorError] = useState<string | null>(null);
   const [isInsufficientCredits, setIsInsufficientCredits] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
+  const [previewingDocId, setPreviewingDocId] = useState<string | null>(null);
+  const [isPreviewingSnapshot, setIsPreviewingSnapshot] = useState(false);
 
   const effectiveCvId = selectedCvId || defaultCvId;
   const selectedDoc = eligibleCvs.find(d => d.id === effectiveCvId) ?? null;
@@ -224,6 +254,8 @@ function PipelineStageModalBody({
   );
   const [copiedDraft, setCopiedDraft] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
+  const [draftGenError, setDraftGenError] = useState<string | null>(null);
+  const [isDraftInsufficientCredits, setIsDraftInsufficientCredits] = useState(false);
 
   useEffect(() => {
     if (!copiedDraft) return;
@@ -272,21 +304,21 @@ function PipelineStageModalBody({
       : null;
 
   const handleTailorInline = async () => {
-    if (!effectiveSourceCv || tailorCv.isPending) return;
+    const sourceForRefresh = existingTailored?.sourceCvId
+      ? baseCvs.find(d => d.id === existingTailored.sourceCvId) ?? effectiveSourceCv
+      : effectiveSourceCv;
+    if (!sourceForRefresh || tailorCv.isPending) return;
     setTailorError(null);
     setApplyError(null);
     setIsInsufficientCredits(false);
     try {
       const outcome = await tailorCv.mutateAsync({
         vacancyId: currentItem.job.id,
-        sourceCvId: effectiveSourceCv.id,
-        customInstructions: focusInstructions.trim() || undefined,
+        sourceCvId: sourceForRefresh.id,
       });
       setTailorOutcome(outcome);
       setSelectedCvId(outcome.cvDocument.id);
-      setShowFocusInput(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      // Backend links tailored CV inside tailor transaction, sync client store as well.
       try {
         await onUpdateStage(currentItem.id, currentItem.stage, outcome.cvDocument.id);
       } catch {
@@ -299,21 +331,27 @@ function PipelineStageModalBody({
   };
 
   const handlePreviewDoc = async (docId?: string) => {
+    if (previewingDocId) return;
     const targetDoc =
       (docId ? eligibleCvs.find(d => d.id === docId) : null) ??
       tailorOutcome?.cvDocument ??
       selectedDoc;
     if (!targetDoc) return;
     Haptics.selectionAsync().catch(() => {});
-    if (profile) {
-      const ok =
-        Platform.OS === 'web'
-          ? await exportResumePdf(profile, targetDoc, targetDoc.templateId)
-          : await shareResumePdf(profile, targetDoc, targetDoc.templateId);
-      if (ok) return;
+    setPreviewingDocId(targetDoc.id);
+    try {
+      if (profile) {
+        const ok =
+          Platform.OS === 'web'
+            ? await exportResumePdf(profile, targetDoc, targetDoc.templateId)
+            : await shareResumePdf(profile, targetDoc, targetDoc.templateId);
+        if (ok) return;
+      }
+      onClose();
+      router.push(`/cv?cvId=${encodeURIComponent(targetDoc.id)}&view=preview` as any);
+    } finally {
+      setPreviewingDocId(null);
     }
-    onClose();
-    router.push(`/cv?cvId=${encodeURIComponent(targetDoc.id)}&view=preview` as any);
   };
 
   const handleOpenInCvStudio = (cvId: string) => {
@@ -347,6 +385,9 @@ function PipelineStageModalBody({
     try {
       const trimmedNote = noteText.trim();
       const draftUpdate = draftDirty ? currentDraftPayload : undefined;
+      const cvChanged =
+        isPreApply && effectiveCvId && effectiveCvId !== (currentItem.cvDocumentId ?? '');
+      const cvParam = cvChanged ? effectiveCvId : undefined;
       if (onSaveProgress) {
         await onSaveProgress(
           currentItem.id,
@@ -354,11 +395,11 @@ function PipelineStageModalBody({
           selectedStage,
           trimmedNote || undefined,
           draftUpdate,
-          undefined,
+          cvParam,
         );
       } else {
-        if (selectedStage !== currentItem.stage) {
-          await onUpdateStage(currentItem.id, selectedStage);
+        if (selectedStage !== currentItem.stage || cvParam) {
+          await onUpdateStage(currentItem.id, selectedStage, cvParam);
         }
         if (trimmedNote) {
           await onAddNote(currentItem.id, trimmedNote);
@@ -376,17 +417,55 @@ function PipelineStageModalBody({
   const handleAskHunter = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     const contextLabel = `${currentItem.job.title} @ ${currentItem.job.company}`;
+    const activeCvForHunter = isPreApply
+      ? selectedDoc
+      : (documents.find(d => d.id === currentItem.cvDocumentId) ?? null);
     useHunterLaunchStore.getState().queueLaunch({
       title: contextLabel,
-      focus: {
-        kind: 'pipeline',
-        pipelineItemId: currentItem.id,
-        vacancyId: currentItem.job.id,
-        label: contextLabel,
-      },
+      focus: activeCvForHunter
+        ? {
+            kind: 'dual',
+            pipelineItemId: currentItem.id,
+            vacancyId: currentItem.job.id,
+            label: contextLabel,
+            cvDocumentId: activeCvForHunter.id,
+            cvLabel:
+              activeCvForHunter.title || activeCvForHunter.targetRole || 'CV',
+          }
+        : {
+            kind: 'pipeline',
+            pipelineItemId: currentItem.id,
+            vacancyId: currentItem.job.id,
+            label: contextLabel,
+          },
     });
     onClose();
     router.push('/agent' as any);
+  };
+
+  const handleGenerateDraft = async () => {
+    if (generateDraft.isPending) return;
+    setDraftGenError(null);
+    setIsDraftInsufficientCredits(false);
+    const cvId = (isPreApply ? effectiveCvId : currentItem.cvDocumentId) || undefined;
+    try {
+      const outcome = await generateDraft.mutateAsync({
+        id: currentItem.id,
+        dto: { cvDocumentId: cvId },
+      });
+      const generated = outcome.item.emailDraft;
+      if (generated) {
+        if (generated.to && !draftTo.trim()) {
+          setDraftTo(generated.to);
+        }
+        setDraftSubject(generated.subject ?? '');
+        setDraftBody(generated.body ?? '');
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } catch (err) {
+      setIsDraftInsufficientCredits(err instanceof ApiRequestError && err.status === 402);
+      setDraftGenError(extractApiErrorMessage(err, 'Could not generate email draft right now.'));
+    }
   };
 
   const handleCopyDraft = async () => {
@@ -420,33 +499,9 @@ function PipelineStageModalBody({
     onClose();
   };
 
-  const tailoredDocForSummary = tailorOutcome?.cvDocument ?? existingTailored;
-  const tailoredBeforeScore =
-    tailorOutcome?.atsBefore.score ??
-    existingTailored?.lastTailorReport?.atsBeforeScore;
-  const tailoredAfterScore =
-    tailorOutcome?.atsAfter.score ??
-    existingTailored?.lastTailorReport?.atsAfterScore;
-  const tailoredRationale =
-    tailorOutcome?.report.rationale ??
-    existingTailored?.lastTailorReport?.rationale;
-  const tailoredMissingSkills =
-    tailorOutcome?.report.suggestedSkillsToConfirm ??
-    existingTailored?.lastTailorReport?.suggestedSkillsToConfirm ??
-    [];
-  const tailoredUnverifiedClaims =
-    tailorOutcome && !tailorOutcome.report.verified
-      ? (tailorOutcome.report.unverifiedClaims ?? [])
-      : existingTailored?.lastTailorReport &&
-          !existingTailored.lastTailorReport.verified
-        ? (existingTailored.lastTailorReport.unverifiedClaims ?? [])
-        : [];
-
-  const metaParts = [
-    currentItem.job.company,
-    currentItem.job.location,
-    currentItem.job.salary,
-  ].filter(Boolean);
+  const headerMeta = [currentItem.job.company, currentItem.job.location]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <AdaptiveModal
@@ -468,7 +523,7 @@ function PipelineStageModalBody({
                 {currentItem.job.title}
               </Heading>
               <Body style={styles.companyMeta} numberOfLines={1}>
-                {metaParts.join(' · ')}
+                {headerMeta}
               </Body>
             </View>
 
@@ -484,12 +539,11 @@ function PipelineStageModalBody({
 
             <Pressable
               onPress={onClose}
+              {...focusHandlers('close-ws')}
               style={state => [
                 styles.closeButton,
                 state.pressed && styles.pressedSoft,
-                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                  ? styles.webFocusRing
-                  : null,
+                webFocusStyle('close-ws'),
               ]}
               accessibilityRole="button"
               accessibilityLabel="Close application workspace">
@@ -501,6 +555,7 @@ function PipelineStageModalBody({
           <View style={styles.tabTrack} accessibilityRole="tablist">
             {WORKSPACE_TABS.map(tab => {
               const selected = activeTab === tab.id;
+              const focusId = `tab-${tab.id}`;
               return (
                 <Pressable
                   key={tab.id}
@@ -508,15 +563,14 @@ function PipelineStageModalBody({
                     Haptics.selectionAsync().catch(() => {});
                     setActiveTab(tab.id);
                   }}
+                  {...focusHandlers(focusId)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
                   style={state => [
                     styles.tabItem,
                     selected && styles.tabItemActive,
                     state.pressed && !selected && styles.pressedSoft,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
+                    webFocusStyle(focusId),
                   ]}>
                   <Label
                     numberOfLines={1}
@@ -537,9 +591,24 @@ function PipelineStageModalBody({
             {activeTab === 'cv' ? (
               isPreApply ? (
                 <>
-                  {/* Eligible CV Picker */}
+                  {/* Unified Eligible CV Cards */}
                   <View style={styles.sectionBlock}>
-                    <Label style={styles.sectionLabel}>CV FOR THIS APPLICATION</Label>
+                    <View style={styles.sectionHeaderRow}>
+                      <Label style={styles.sectionLabel}>CV FOR THIS APPLICATION</Label>
+                      <Pressable
+                        onPress={handleAskHunter}
+                        {...focusHandlers('cv-ask-hunter')}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ask Hunter AI about ${currentItem.job.title} at ${currentItem.job.company}`}
+                        style={state => [
+                          styles.inlineHunterBtn,
+                          state.pressed && styles.pressedSoft,
+                          webFocusStyle('cv-ask-hunter'),
+                        ]}>
+                        <Bot size={14} color="#121212" />
+                        <Label style={styles.inlineHunterText}>Ask Hunter</Label>
+                      </Pressable>
+                    </View>
                     {isLoadingCvs && eligibleCvs.length === 0 ? (
                       <View style={styles.loadingCard} accessibilityLiveRegion="polite">
                         <ActivityIndicator size="small" color="#121212" />
@@ -555,16 +624,15 @@ function PipelineStageModalBody({
                             onClose();
                             router.push('/cv' as any);
                           }}
+                          {...focusHandlers('empty-cv-studio')}
                           accessibilityRole="button"
                           style={state => [
-                            styles.secondaryOutlineBtn,
+                            styles.compactActionBtn,
                             styles.selfStart,
                             state.pressed && styles.pressedSoft,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
+                            webFocusStyle('empty-cv-studio'),
                           ]}>
-                          <Label style={styles.secondaryOutlineText}>Open CV Studio</Label>
+                          <Label style={styles.compactActionText}>Open CV Studio</Label>
                         </Pressable>
                       </View>
                     ) : (
@@ -574,153 +642,210 @@ function PipelineStageModalBody({
                           const isJobTailored =
                             doc.kind === 'tailored' &&
                             doc.targetVacancyId === currentItem.job.id;
-                          const docAts = doc.lastTailorReport?.atsAfterScore;
+                          const matchedOutcome =
+                            isJobTailored &&
+                            tailorOutcome?.cvDocument.id === doc.id
+                              ? tailorOutcome
+                              : null;
+                          const beforeScore = isJobTailored
+                            ? (matchedOutcome?.atsBefore.score ??
+                              doc.lastTailorReport?.atsBeforeScore)
+                            : undefined;
+                          const afterScore = isJobTailored
+                            ? (matchedOutcome?.atsAfter.score ??
+                              doc.lastTailorReport?.atsAfterScore)
+                            : undefined;
+                          const atsBadge = formatAtsBadgeLabel(beforeScore, afterScore);
+                          const rationale = isJobTailored
+                            ? (matchedOutcome?.report.rationale ??
+                              doc.lastTailorReport?.rationale)
+                            : undefined;
+                          const missingSkills = isJobTailored
+                            ? (matchedOutcome?.report.suggestedSkillsToConfirm ??
+                              doc.lastTailorReport?.suggestedSkillsToConfirm ??
+                              [])
+                            : [];
+                          const unverifiedClaims = isJobTailored
+                            ? matchedOutcome && !matchedOutcome.report.verified
+                              ? (matchedOutcome.report.unverifiedClaims ?? [])
+                              : doc.lastTailorReport && !doc.lastTailorReport.verified
+                                ? (doc.lastTailorReport.unverifiedClaims ?? [])
+                                : []
+                            : [];
+
                           const subtitle = isJobTailored
-                            ? typeof docAts === 'number'
-                              ? `Tailored for this role · ATS ${docAts}%`
+                            ? !active && atsBadge
+                              ? `Tailored for this role · ${atsBadge}`
                               : 'Tailored for this role'
                             : doc.isPrimary
                               ? 'Primary Role CV'
                               : doc.targetRole || 'Role CV';
+                          const rowFocusId = `cv-row-${doc.id}`;
+
                           return (
-                            <Pressable
+                            <View
                               key={doc.id}
-                              onPress={() => setSelectedCvId(doc.id)}
-                              accessibilityRole="radio"
-                              accessibilityState={{ checked: active }}
-                              style={state => [
-                                styles.cvRow,
-                                active && styles.cvRowActive,
-                                state.pressed && styles.pressedSoft,
-                                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                                  ? styles.webFocusRing
-                                  : null,
+                              style={[
+                                styles.cvCard,
+                                active && styles.cvCardActive,
                               ]}>
-                              <View style={styles.cvInfo}>
-                                <Body numberOfLines={1} style={styles.cvTitle}>
-                                  {doc.title || doc.targetRole || 'Untitled CV'}
-                                </Body>
-                                <Body numberOfLines={1} style={styles.cvMeta}>
-                                  {subtitle}
-                                </Body>
-                              </View>
+                              <Pressable
+                                onPress={() => setSelectedCvId(doc.id)}
+                                {...focusHandlers(rowFocusId)}
+                                accessibilityRole="radio"
+                                accessibilityState={{ checked: active }}
+                                style={state => [
+                                  styles.cvCardHeader,
+                                  state.pressed && styles.pressedSoft,
+                                  webFocusStyle(rowFocusId),
+                                ]}>
+                                <View style={styles.cvInfo}>
+                                  <Body numberOfLines={1} style={styles.cvTitle}>
+                                    {doc.title || doc.targetRole || 'Untitled CV'}
+                                  </Body>
+                                  <Body numberOfLines={1} style={styles.cvMeta}>
+                                    {subtitle}
+                                  </Body>
+                                </View>
+
+                                {active && isJobTailored && atsBadge ? (
+                                  <View style={styles.atsPill}>
+                                    <Label style={styles.atsPillText}>{atsBadge}</Label>
+                                  </View>
+                                ) : null}
+
+                                {active ? (
+                                  <Check size={16} color="#121212" strokeWidth={2.6} />
+                                ) : null}
+                              </Pressable>
+
                               {active ? (
-                                <Check size={16} color="#121212" strokeWidth={2.6} />
+                                <View style={styles.cvCardBody}>
+                                  {isJobTailored && rationale ? (
+                                    <Body style={styles.tailorDetailText}>
+                                      {rationale}
+                                    </Body>
+                                  ) : null}
+
+                                  {isJobTailored && missingSkills.length > 0 ? (
+                                    <Body style={styles.tailorDetailMeta}>
+                                      {`Missing JD skills to confirm: ${missingSkills.join(', ')}`}
+                                    </Body>
+                                  ) : null}
+
+                                  {isJobTailored && unverifiedClaims.length > 0 ? (
+                                    <Body style={styles.tailorWarnMeta}>
+                                      {`Review numeric claims: ${unverifiedClaims.join(', ')}`}
+                                    </Body>
+                                  ) : null}
+
+                                  <View style={styles.cardActionsRow}>
+                                    <Pressable
+                                      onPress={() => {
+                                        void handlePreviewDoc(doc.id);
+                                      }}
+                                      disabled={previewingDocId === doc.id}
+                                      {...focusHandlers(`cv-preview-${doc.id}`)}
+                                      accessibilityRole="button"
+                                      accessibilityState={{ disabled: previewingDocId === doc.id }}
+                                      style={state => [
+                                        styles.compactActionBtn,
+                                        styles.compactActionBtnRow,
+                                        previewingDocId === doc.id && styles.disabledBtn,
+                                        state.pressed && previewingDocId !== doc.id && styles.pressedSoft,
+                                        webFocusStyle(`cv-preview-${doc.id}`),
+                                      ]}>
+                                      {previewingDocId === doc.id ? (
+                                        <>
+                                          <ActivityIndicator size="small" color="#121212" />
+                                          <Label style={styles.compactActionText}>
+                                            Preparing PDF...
+                                          </Label>
+                                        </>
+                                      ) : (
+                                        <Label style={styles.compactActionText}>
+                                          {Platform.OS === 'web'
+                                            ? 'Preview / Print PDF'
+                                            : 'Share PDF'}
+                                        </Label>
+                                      )}
+                                    </Pressable>
+
+                                    <Pressable
+                                      onPress={() => handleOpenInCvStudio(doc.id)}
+                                      {...focusHandlers(`cv-edit-${doc.id}`)}
+                                      accessibilityRole="button"
+                                      style={state => [
+                                        styles.compactActionBtn,
+                                        state.pressed && styles.pressedSoft,
+                                        webFocusStyle(`cv-edit-${doc.id}`),
+                                      ]}>
+                                      <Label style={styles.compactActionText}>
+                                        Edit in CV Studio
+                                      </Label>
+                                    </Pressable>
+
+                                    {isJobTailored && baseCvs.length > 0 ? (
+                                      <Pressable
+                                        onPress={() => {
+                                          void handleTailorInline();
+                                        }}
+                                        disabled={tailorCv.isPending}
+                                        {...focusHandlers(`cv-refresh-${doc.id}`)}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ disabled: tailorCv.isPending }}
+                                        style={state => [
+                                          styles.compactRefreshBtn,
+                                          tailorCv.isPending && styles.disabledBtn,
+                                          state.pressed && !tailorCv.isPending && styles.pressedSoft,
+                                          webFocusStyle(`cv-refresh-${doc.id}`),
+                                        ]}>
+                                        {tailorCv.isPending ? (
+                                          <ActivityIndicator size="small" color="#2F4F00" />
+                                        ) : (
+                                          <RefreshCw size={13} color="#2F4F00" strokeWidth={2.3} />
+                                        )}
+                                        <Label style={styles.compactRefreshText}>
+                                          {tailorCv.isPending ? 'Refreshing...' : 'Refresh'}
+                                        </Label>
+                                      </Pressable>
+                                    ) : null}
+                                  </View>
+                                </View>
                               ) : null}
-                            </Pressable>
+                            </View>
                           );
                         })}
                       </View>
                     )}
                   </View>
 
-                  {/* Preview Selected Base CV when not shadowed by Tailored Summary */}
-                  {selectedDoc &&
-                  !(
-                    tailoredDocForSummary &&
-                    selectedDoc.id === tailoredDocForSummary.id
-                  ) ? (
-                    <Pressable
-                      onPress={() => {
-                        void handlePreviewDoc(selectedDoc.id);
-                      }}
-                      accessibilityRole="button"
-                      style={state => [
-                        styles.secondaryOutlineBtn,
-                        state.pressed && styles.pressedSoft,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
-                      ]}>
-                      {Platform.OS === 'web' ? (
-                        <Printer size={15} color="#121212" />
-                      ) : (
-                        <Share2 size={15} color="#121212" />
-                      )}
-                      <Label style={styles.secondaryOutlineText}>
-                        {Platform.OS === 'web'
-                          ? 'Preview / Print Selected CV'
-                          : 'Preview / Share Selected CV'}
-                      </Label>
-                    </Pressable>
-                  ) : null}
-
-                  {/* Tailored CV Summary Card (when tailored CV exists) */}
-                  {tailoredDocForSummary ? (
-                    <View style={styles.tailorSummaryCard} accessibilityLiveRegion="polite">
-                      <View style={styles.tailorSummaryTop}>
-                        <Label style={styles.tailorSummaryTitle}>
-                          {tailorOutcome
-                            ? tailorOutcome.updated
-                              ? 'Tailored CV Refreshed'
-                              : 'Tailored CV Ready'
-                            : 'Tailored CV Ready'}
-                        </Label>
-                        {typeof tailoredAfterScore === 'number' ? (
-                          <View style={styles.atsPill}>
-                            <Label style={styles.atsPillText}>
-                              {typeof tailoredBeforeScore === 'number'
-                                ? `ATS ${tailoredBeforeScore}% -> ${tailoredAfterScore}%`
-                                : `ATS ${tailoredAfterScore}%`}
-                            </Label>
-                          </View>
-                        ) : null}
-                      </View>
-
-                      {tailoredRationale ? (
-                        <Body style={styles.tailorSummaryMeta} numberOfLines={3}>
-                          {tailoredRationale}
-                        </Body>
-                      ) : null}
-
-                      {tailoredMissingSkills.length > 0 ? (
-                        <Body style={styles.tailorSummaryMeta} numberOfLines={2}>
-                          {`Missing JD skills to confirm: ${tailoredMissingSkills.slice(0, 5).join(', ')}`}
-                        </Body>
-                      ) : null}
-
-                      {tailoredUnverifiedClaims.length > 0 ? (
-                        <Body style={styles.tailorWarnMeta} numberOfLines={2}>
-                          {`Review numeric claims: ${tailoredUnverifiedClaims.slice(0, 4).join(', ')}`}
-                        </Body>
-                      ) : null}
-
-                      <View style={styles.summaryActionsRow}>
+                  {tailorError ? (
+                    <View style={styles.errorBox} accessibilityLiveRegion="polite">
+                      <Body style={styles.errorText}>{tailorError}</Body>
+                      {isInsufficientCredits ? (
                         <Pressable
                           onPress={() => {
-                            void handlePreviewDoc(tailoredDocForSummary.id);
+                            onClose();
+                            router.push('/billing' as any);
                           }}
+                          {...focusHandlers('topup-billing')}
                           accessibilityRole="button"
                           style={state => [
-                            styles.summaryActionBtn,
+                            styles.compactActionBtn,
+                            styles.selfStart,
+                            styles.topGapSmall,
                             state.pressed && styles.pressedSoft,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
+                            webFocusStyle('topup-billing'),
                           ]}>
-                          <Label style={styles.summaryActionText}>
-                            {Platform.OS === 'web' ? 'Preview / Print PDF' : 'Share PDF'}
-                          </Label>
+                          <Label style={styles.compactActionText}>Top up in Billing</Label>
                         </Pressable>
-
-                        <Pressable
-                          onPress={() => handleOpenInCvStudio(tailoredDocForSummary.id)}
-                          accessibilityRole="button"
-                          style={state => [
-                            styles.summaryActionBtn,
-                            state.pressed && styles.pressedSoft,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
-                          ]}>
-                          <Label style={styles.summaryActionText}>Edit in CV Studio</Label>
-                        </Pressable>
-                      </View>
+                      ) : null}
                     </View>
                   ) : null}
 
-                  {/* Tailor CV Action Section */}
-                  {baseCvs.length > 0 ? (
+                  {/* First-time Tailor CTA when no tailored CV exists yet */}
+                  {!existingTailored && baseCvs.length > 0 ? (
                     <View style={styles.sectionBlock}>
                       <Label style={styles.sectionLabel}>AI CV TAILORING</Label>
 
@@ -733,19 +858,19 @@ function PipelineStageModalBody({
                             contentContainerStyle={styles.sourceChipsRow}>
                             {baseCvs.map(cv => {
                               const active = effectiveSourceCv?.id === cv.id;
+                              const chipFocusId = `src-cv-${cv.id}`;
                               return (
                                 <Pressable
                                   key={cv.id}
                                   onPress={() => setSourceCvId(cv.id)}
+                                  {...focusHandlers(chipFocusId)}
                                   accessibilityRole="radio"
                                   accessibilityState={{ checked: active }}
                                   style={state => [
                                     styles.sourceChip,
                                     active && styles.sourceChipActive,
                                     state.pressed && styles.pressedSoft,
-                                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                                      ? styles.webFocusRing
-                                      : null,
+                                    webFocusStyle(chipFocusId),
                                   ]}>
                                   <Label
                                     numberOfLines={1}
@@ -763,79 +888,18 @@ function PipelineStageModalBody({
                       ) : null}
 
                       <Pressable
-                        onPress={() => setShowFocusInput(prev => !prev)}
-                        accessibilityRole="button"
-                        accessibilityState={{ expanded: showFocusInput }}
-                        style={state => [
-                          styles.focusToggleBtn,
-                          state.pressed && styles.pressedSoft,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
-                        ]}>
-                        <Label style={styles.focusToggleText}>
-                          {showFocusInput
-                            ? 'Hide tailoring focus'
-                            : 'Add tailoring focus (optional)'}
-                        </Label>
-                        {showFocusInput ? (
-                          <ChevronUp size={15} color="#5A5D54" />
-                        ) : (
-                          <ChevronDown size={15} color="#5A5D54" />
-                        )}
-                      </Pressable>
-
-                      {showFocusInput ? (
-                        <TextInput
-                          value={focusInstructions}
-                          onChangeText={setFocusInstructions}
-                          placeholder="e.g. Emphasize backend latency & PostgreSQL tuning"
-                          placeholderTextColor="#5A5D54"
-                          maxLength={400}
-                          style={styles.noteInput}
-                          accessibilityLabel="Optional tailoring focus instructions"
-                        />
-                      ) : null}
-
-                      {tailorError ? (
-                        <View style={styles.errorBox} accessibilityLiveRegion="polite">
-                          <Body style={styles.errorText}>{tailorError}</Body>
-                          {isInsufficientCredits ? (
-                            <Pressable
-                              onPress={() => {
-                                onClose();
-                                router.push('/billing' as any);
-                              }}
-                              accessibilityRole="button"
-                              style={state => [
-                                styles.summaryActionBtn,
-                                styles.selfStart,
-                                styles.topGapSmall,
-                                state.pressed && styles.pressedSoft,
-                                Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                                  ? styles.webFocusRing
-                                  : null,
-                              ]}>
-                              <Label style={styles.summaryActionText}>Top up in Billing</Label>
-                            </Pressable>
-                          ) : null}
-                        </View>
-                      ) : null}
-
-                      <Pressable
                         onPress={() => {
                           void handleTailorInline();
                         }}
                         disabled={tailorCv.isPending}
+                        {...focusHandlers('tailor-primary')}
                         accessibilityRole="button"
                         accessibilityState={{ disabled: tailorCv.isPending }}
                         style={state => [
                           styles.tailorActionBtn,
                           tailorCv.isPending && styles.disabledBtn,
                           state.pressed && !tailorCv.isPending && styles.pressedSoft,
-                          Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                            ? styles.webFocusRing
-                            : null,
+                          webFocusStyle('tailor-primary'),
                         ]}>
                         {tailorCv.isPending ? (
                           <ActivityIndicator size="small" color="#2F4F00" />
@@ -843,11 +907,7 @@ function PipelineStageModalBody({
                           <FileText size={15} color="#2F4F00" strokeWidth={2.2} />
                         )}
                         <Label style={styles.tailorActionText}>
-                          {tailorCv.isPending
-                            ? 'Tailoring CV...'
-                            : existingTailored
-                              ? 'Refresh Tailored CV'
-                              : 'Tailor CV for this Role'}
+                          {tailorCv.isPending ? 'Tailoring CV...' : 'Tailor CV for this Role'}
                         </Label>
                       </Pressable>
 
@@ -855,6 +915,10 @@ function PipelineStageModalBody({
                         Uses AI credits based on actual usage (min 25 cr).
                       </Body>
                     </View>
+                  ) : existingTailored && baseCvs.length > 0 ? (
+                    <Body style={styles.billingCaptionLeft}>
+                      Refreshing a tailored CV uses AI credits (min 25 cr).
+                    </Body>
                   ) : null}
                 </>
               ) : currentItem.appliedCvSnapshotId ? (
@@ -867,7 +931,7 @@ function PipelineStageModalBody({
                     </View>
                   ) : snapshotQuery.data ? (
                     <View style={styles.snapshotCard}>
-                      <View style={styles.tailorSummaryTop}>
+                      <View style={styles.snapshotTop}>
                         <Heading style={styles.snapshotTitle} numberOfLines={2}>
                           {snapshotQuery.data.title || snapshotQuery.data.snapshot.title}
                           {snapshotQuery.data.cvVersion
@@ -900,9 +964,10 @@ function PipelineStageModalBody({
                         </Body>
                       ) : null}
 
-                      <View style={styles.summaryActionsRow}>
+                      <View style={styles.cardActionsRow}>
                         <Pressable
                           onPress={async () => {
+                            if (isPreviewingSnapshot) return;
                             const snap = snapshotQuery.data;
                             if (!snap) return;
                             const p = snap.snapshot;
@@ -924,37 +989,53 @@ function PipelineStageModalBody({
                               updatedAt: snap.createdAt,
                             };
                             Haptics.selectionAsync().catch(() => {});
-                            if (Platform.OS === 'web') {
-                              await exportResumePdf(snapProfile, null, snap.templateId);
-                            } else {
-                              await shareResumePdf(snapProfile, null, snap.templateId);
+                            setIsPreviewingSnapshot(true);
+                            try {
+                              if (Platform.OS === 'web') {
+                                await exportResumePdf(snapProfile, null, snap.templateId);
+                              } else {
+                                await shareResumePdf(snapProfile, null, snap.templateId);
+                              }
+                            } finally {
+                              setIsPreviewingSnapshot(false);
                             }
                           }}
+                          disabled={isPreviewingSnapshot}
+                          {...focusHandlers('snap-pdf')}
                           accessibilityRole="button"
+                          accessibilityState={{ disabled: isPreviewingSnapshot }}
                           style={state => [
-                            styles.summaryActionBtn,
-                            state.pressed && styles.pressedSoft,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
+                            styles.compactActionBtn,
+                            styles.compactActionBtnRow,
+                            isPreviewingSnapshot && styles.disabledBtn,
+                            state.pressed && !isPreviewingSnapshot && styles.pressedSoft,
+                            webFocusStyle('snap-pdf'),
                           ]}>
-                          <Label style={styles.summaryActionText}>
-                            {Platform.OS === 'web' ? 'Print / Save PDF' : 'Share PDF'}
-                          </Label>
+                          {isPreviewingSnapshot ? (
+                            <>
+                              <ActivityIndicator size="small" color="#121212" />
+                              <Label style={styles.compactActionText}>
+                                Preparing PDF...
+                              </Label>
+                            </>
+                          ) : (
+                            <Label style={styles.compactActionText}>
+                              {Platform.OS === 'web' ? 'Print / Save PDF' : 'Share PDF'}
+                            </Label>
+                          )}
                         </Pressable>
 
                         {currentItem.cvDocumentId ? (
                           <Pressable
                             onPress={() => handleOpenInCvStudio(currentItem.cvDocumentId!)}
+                            {...focusHandlers('snap-open-cv')}
                             accessibilityRole="button"
                             style={state => [
-                              styles.summaryActionBtn,
+                              styles.compactActionBtn,
                               state.pressed && styles.pressedSoft,
-                              Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                                ? styles.webFocusRing
-                                : null,
+                              webFocusStyle('snap-open-cv'),
                             ]}>
-                            <Label style={styles.summaryActionText}>Open in CV Studio</Label>
+                            <Label style={styles.compactActionText}>Open in CV Studio</Label>
                           </Pressable>
                         ) : null}
                       </View>
@@ -985,16 +1066,15 @@ function PipelineStageModalBody({
                           router.push('/cv' as any);
                         }
                       }}
+                      {...focusHandlers('open-linked-cv')}
                       accessibilityRole="button"
                       style={state => [
-                        styles.secondaryOutlineBtn,
+                        styles.compactActionBtn,
                         styles.selfStart,
                         state.pressed && styles.pressedSoft,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
+                        webFocusStyle('open-linked-cv'),
                       ]}>
-                      <Label style={styles.secondaryOutlineText}>
+                      <Label style={styles.compactActionText}>
                         {currentItem.cvDocumentId ? 'Open Linked CV' : 'Open CV Studio'}
                       </Label>
                     </Pressable>
@@ -1005,17 +1085,16 @@ function PipelineStageModalBody({
               <>
                 <Pressable
                   onPress={handleAskHunter}
+                  {...focusHandlers('ask-hunter')}
                   style={state => [
                     styles.askHunterButton,
                     state.pressed && styles.pressedSoft,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
+                    webFocusStyle('ask-hunter'),
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Ask Hunter AI about ${currentItem.job.title} at ${currentItem.job.company}`}>
                   <Bot size={15} color="#121212" />
-                  <Label style={styles.askHunterText}>ASK HUNTER ABOUT THIS ROLE</Label>
+                  <Label style={styles.askHunterText}>Ask Hunter about this role</Label>
                 </Pressable>
 
                 {/* Stage Selector Grid */}
@@ -1024,6 +1103,7 @@ function PipelineStageModalBody({
                   <View style={styles.stageOptionsGrid}>
                     {STAGES.map(s => {
                       const isSelected = selectedStage === s.id;
+                      const stageFocusId = `stage-${s.id}`;
                       return (
                         <Pressable
                           key={s.id}
@@ -1031,13 +1111,12 @@ function PipelineStageModalBody({
                             Haptics.selectionAsync().catch(() => {});
                             setSelectedStage(s.id);
                           }}
+                          {...focusHandlers(stageFocusId)}
                           style={state => [
                             styles.stagePill,
                             isSelected ? styles.stagePillActive : styles.stagePillInactive,
                             state.pressed && styles.pressedSoft,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
+                            webFocusStyle(stageFocusId),
                           ]}
                           accessibilityRole="radio"
                           accessibilityState={{ checked: isSelected }}
@@ -1087,12 +1166,11 @@ function PipelineStageModalBody({
                 <View style={styles.draftContainer}>
                   <Pressable
                     onPress={() => setIsDraftExpanded(prev => !prev)}
+                    {...focusHandlers('toggle-draft')}
                     style={state => [
                       styles.draftHeaderBtn,
                       state.pressed && styles.pressedSoft,
-                      Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                        ? styles.webFocusRing
-                        : null,
+                      webFocusStyle('toggle-draft'),
                     ]}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: isDraftExpanded }}
@@ -1140,66 +1218,138 @@ function PipelineStageModalBody({
                         style={styles.draftTextarea}
                         accessibilityLabel="Email draft body"
                       />
-                      <View style={styles.draftActionsRow}>
-                        <Pressable
-                          onPress={() => {
-                            void handleOpenGmail();
-                          }}
-                          disabled={!hasDraft}
-                          style={state => [
-                            styles.draftActionBtn,
-                            styles.draftGmailBtn,
-                            !hasDraft && styles.draftActionDisabled,
-                            state.pressed && hasDraft && styles.pressedSoft,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: !hasDraft }}
-                          accessibilityLabel="Open email draft in Gmail">
-                          <ExternalLink size={14} color={hasDraft ? '#121212' : '#5A5D54'} />
-                          <Label
-                            style={[
-                              styles.draftActionText,
-                              !hasDraft && styles.draftActionTextDisabled,
-                            ]}>
-                            OPEN IN GMAIL
-                          </Label>
-                        </Pressable>
+                      {draftGenError ? (
+                        <View style={styles.errorBox} accessibilityLiveRegion="polite">
+                          <Body style={styles.errorText}>{draftGenError}</Body>
+                          {isDraftInsufficientCredits ? (
+                            <Pressable
+                              onPress={() => {
+                                onClose();
+                                router.push('/billing' as any);
+                              }}
+                              {...focusHandlers('draft-topup-billing')}
+                              accessibilityRole="button"
+                              style={state => [
+                                styles.compactActionBtn,
+                                styles.selfStart,
+                                styles.topGapSmall,
+                                state.pressed && styles.pressedSoft,
+                                webFocusStyle('draft-topup-billing'),
+                              ]}>
+                              <Label style={styles.compactActionText}>Top up in Billing</Label>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      ) : null}
 
-                        <Pressable
-                          onPress={() => {
-                            void handleCopyDraft();
-                          }}
-                          disabled={!hasDraft}
-                          style={state => [
-                            styles.draftActionBtn,
-                            styles.draftCopyBtn,
-                            !hasDraft && styles.draftActionDisabled,
-                            state.pressed && hasDraft && styles.pressedSoft,
-                            Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                              ? styles.webFocusRing
-                              : null,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityState={{ disabled: !hasDraft }}
-                          accessibilityLabel="Copy email draft">
-                          {copiedDraft ? (
-                            <Check size={14} color="#2F4F00" />
-                          ) : (
-                            <Copy size={14} color={hasDraft ? '#121212' : '#5A5D54'} />
-                          )}
-                          <Label
-                            style={[
-                              styles.draftActionText,
-                              copiedDraft && styles.draftCopiedText,
-                              !hasDraft && styles.draftActionTextDisabled,
-                            ]}>
-                            {copiedDraft ? 'COPIED' : 'COPY'}
-                          </Label>
-                        </Pressable>
-                      </View>
+                      {hasDraft ? (
+                        <>
+                          <View style={styles.cardActionsRow}>
+                            <Pressable
+                              onPress={() => {
+                                void handleOpenGmail();
+                              }}
+                              {...focusHandlers('open-gmail')}
+                              style={state => [
+                                styles.draftGmailPill,
+                                state.pressed && styles.pressedSoft,
+                                webFocusStyle('open-gmail'),
+                              ]}
+                              accessibilityRole="button"
+                              accessibilityLabel="Open email draft in Gmail">
+                              <ExternalLink size={14} color="#121212" />
+                              <Label style={styles.draftActionText}>Open in Gmail</Label>
+                            </Pressable>
+
+                            <Pressable
+                              onPress={() => {
+                                void handleCopyDraft();
+                              }}
+                              {...focusHandlers('copy-draft')}
+                              style={state => [
+                                styles.compactActionBtn,
+                                styles.compactActionBtnRow,
+                                state.pressed && styles.pressedSoft,
+                                webFocusStyle('copy-draft'),
+                              ]}
+                              accessibilityRole="button"
+                              accessibilityLabel="Copy email draft">
+                              {copiedDraft ? (
+                                <Check size={14} color="#2F4F00" />
+                              ) : (
+                                <Copy size={14} color="#121212" />
+                              )}
+                              <Label
+                                style={[
+                                  styles.draftActionText,
+                                  copiedDraft && styles.draftCopiedText,
+                                ]}>
+                                {copiedDraft ? 'Copied' : 'Copy'}
+                              </Label>
+                            </Pressable>
+
+                            <Pressable
+                              onPress={() => {
+                                void handleGenerateDraft();
+                              }}
+                              disabled={generateDraft.isPending}
+                              {...focusHandlers('regen-draft')}
+                              style={state => [
+                                styles.compactRefreshBtn,
+                                generateDraft.isPending && styles.disabledBtn,
+                                state.pressed && !generateDraft.isPending && styles.pressedSoft,
+                                webFocusStyle('regen-draft'),
+                              ]}
+                              accessibilityRole="button"
+                              accessibilityState={{ disabled: generateDraft.isPending }}
+                              accessibilityLabel="Regenerate email draft">
+                              {generateDraft.isPending ? (
+                                <ActivityIndicator size="small" color="#2F4F00" />
+                              ) : (
+                                <RefreshCw size={13} color="#2F4F00" strokeWidth={2.3} />
+                              )}
+                              <Label style={styles.compactRefreshText}>
+                                {generateDraft.isPending ? 'Generating...' : 'Regenerate'}
+                              </Label>
+                            </Pressable>
+                          </View>
+                          <Body style={styles.billingCaptionLeft}>
+                            Regenerating uses AI credits (min 5 cr).
+                          </Body>
+                        </>
+                      ) : (
+                        <>
+                          <Pressable
+                            onPress={() => {
+                              void handleGenerateDraft();
+                            }}
+                            disabled={generateDraft.isPending}
+                            {...focusHandlers('gen-draft')}
+                            style={state => [
+                              styles.tailorActionBtn,
+                              generateDraft.isPending && styles.disabledBtn,
+                              state.pressed && !generateDraft.isPending && styles.pressedSoft,
+                              webFocusStyle('gen-draft'),
+                            ]}
+                            accessibilityRole="button"
+                            accessibilityState={{ disabled: generateDraft.isPending }}
+                            accessibilityLabel="Generate email draft">
+                            {generateDraft.isPending ? (
+                              <ActivityIndicator size="small" color="#2F4F00" />
+                            ) : (
+                              <Mail size={15} color="#2F4F00" strokeWidth={2.2} />
+                            )}
+                            <Label style={styles.tailorActionText}>
+                              {generateDraft.isPending
+                                ? 'Generating draft...'
+                                : 'Generate Draft'}
+                            </Label>
+                          </Pressable>
+                          <Body style={styles.billingCaption}>
+                            Uses your selected CV and stage (min 5 cr).
+                          </Body>
+                        </>
+                      )}
                     </View>
                   ) : null}
                 </View>
@@ -1232,15 +1382,14 @@ function PipelineStageModalBody({
                       onPress={() => {
                         void WebBrowser.openBrowserAsync(currentItem.job.rawUrl!);
                       }}
+                      {...focusHandlers('spec-original')}
                       accessibilityRole="link"
                       accessibilityLabel="View original job listing"
                       style={state => [
                         styles.secondaryOutlineBtn,
                         styles.selfStart,
                         state.pressed && styles.pressedSoft,
-                        Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                          ? styles.webFocusRing
-                          : null,
+                        webFocusStyle('spec-original'),
                       ]}>
                       <ExternalLink size={14} color="#121212" />
                       <Label style={styles.secondaryOutlineText}>Original listing</Label>
@@ -1329,15 +1478,14 @@ function PipelineStageModalBody({
                   void handleConfirmApply();
                 }}
                 disabled={isApplying}
+                {...focusHandlers('confirm-apply')}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: isApplying }}
                 style={state => [
                   styles.primaryBtn,
                   isApplying && styles.disabledBtn,
                   state.pressed && !isApplying && styles.pressedSoft,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
+                  webFocusStyle('confirm-apply'),
                 ]}>
                 {isApplying ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
@@ -1362,13 +1510,12 @@ function PipelineStageModalBody({
                   onPress={() => {
                     void WebBrowser.openBrowserAsync(currentItem.job.rawUrl!);
                   }}
+                  {...focusHandlers('view-only')}
                   accessibilityRole="link"
                   style={state => [
                     styles.quietLinkBtn,
                     state.pressed && styles.pressedSoft,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
+                    webFocusStyle('view-only'),
                   ]}>
                   <Text style={styles.quietLinkText}>
                     Open listing without marking applied
@@ -1392,13 +1539,12 @@ function PipelineStageModalBody({
                   void handleSaveProgress();
                 }}
                 disabled={isSaving}
+                {...focusHandlers('save-progress')}
                 style={state => [
                   styles.primaryBtn,
                   isSaving && styles.disabledBtn,
                   state.pressed && !isSaving && styles.pressedSoft,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
+                  webFocusStyle('save-progress'),
                 ]}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: isSaving }}
@@ -1413,13 +1559,12 @@ function PipelineStageModalBody({
               {onRemove ? (
                 <Pressable
                   onPress={handleRemove}
+                  {...focusHandlers('remove-item')}
                   style={state => [
                     styles.removeButton,
                     confirmingRemove && styles.removeButtonConfirming,
                     state.pressed && styles.removeButtonPressed,
-                    Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                      ? styles.webFocusRing
-                      : null,
+                    webFocusStyle('remove-item'),
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={
@@ -1442,13 +1587,12 @@ function PipelineStageModalBody({
               ]}>
               <Pressable
                 onPress={() => setActiveTab('cv')}
+                {...focusHandlers('goto-cv-apply')}
                 accessibilityRole="button"
                 style={state => [
                   styles.primaryBtn,
                   state.pressed && styles.pressedSoft,
-                  Platform.OS === 'web' && (state as { focused?: boolean }).focused
-                    ? styles.webFocusRing
-                    : null,
+                  webFocusStyle('goto-cv-apply'),
                 ]}>
                 <Label style={styles.primaryBtnText}>Go to CV & Apply</Label>
               </Pressable>
@@ -1538,7 +1682,7 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: Radius.full,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1570,6 +1714,30 @@ const styles = StyleSheet.create({
   },
   sectionBlock: {
     gap: 8,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  inlineHunterBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: Radius.full,
+    backgroundColor: '#EFF3E8',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  inlineHunterText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#121212',
   },
   sectionLabel: {
     fontSize: 10.5,
@@ -1603,23 +1771,34 @@ const styles = StyleSheet.create({
   cvList: {
     gap: 8,
   },
-  cvRow: {
-    minHeight: 52,
+  cvCard: {
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+  },
+  cvCardActive: {
+    backgroundColor: '#F5FBE7',
+    borderColor: '#121212',
+  },
+  cvCardHeader: {
+    minHeight: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    backgroundColor: '#FFFFFF',
+    paddingVertical: 11,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  cvRowActive: {
-    backgroundColor: '#EFFCD3',
-    borderColor: '#121212',
+  cvCardBody: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 14,
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(18, 18, 18, 0.08)',
   },
   cvInfo: {
     flex: 1,
@@ -1634,6 +1813,81 @@ const styles = StyleSheet.create({
   cvMeta: {
     fontSize: 11.5,
     color: '#5A5D54',
+  },
+  atsPill: {
+    backgroundColor: '#EFFCD3',
+    borderWidth: 1,
+    borderColor: '#98DA18',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+    flexShrink: 0,
+  },
+  atsPillText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#2F4F00',
+    fontVariant: ['tabular-nums'],
+  },
+  tailorDetailText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#2B2E26',
+  },
+  tailorDetailMeta: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#5A5D54',
+  },
+  tailorWarnMeta: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: '#92400E',
+    fontWeight: '600',
+  },
+  cardActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 2,
+  },
+  compactActionBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: Radius.full,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.light.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  compactActionBtnRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  compactActionText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#121212',
+  },
+  compactRefreshBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: Radius.full,
+    backgroundColor: '#EFFCD3',
+    borderWidth: 1,
+    borderColor: '#2F4F00',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
+  },
+  compactRefreshText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#2F4F00',
   },
   secondaryOutlineBtn: {
     ...ControlPresets.secondaryOutline,
@@ -1656,14 +1910,6 @@ const styles = StyleSheet.create({
   topGapSmall: {
     marginTop: 6,
   },
-  tailorSummaryCard: {
-    backgroundColor: '#F5FBE7',
-    borderWidth: 1,
-    borderColor: '#98DA18',
-    borderRadius: Radius.md,
-    padding: 14,
-    gap: 8,
-  },
   snapshotCard: {
     backgroundColor: '#FAFBF7',
     borderWidth: 1,
@@ -1672,64 +1918,12 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 8,
   },
-  tailorSummaryTop: {
+  snapshotTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
     flexWrap: 'wrap',
-  },
-  tailorSummaryTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#121212',
-  },
-  atsPill: {
-    backgroundColor: '#EFFCD3',
-    borderWidth: 1,
-    borderColor: '#98DA18',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-  },
-  atsPillText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#2F4F00',
-    fontVariant: ['tabular-nums'],
-  },
-  tailorSummaryMeta: {
-    fontSize: 12,
-    color: '#2B2E26',
-    lineHeight: 17,
-  },
-  tailorWarnMeta: {
-    fontSize: 12,
-    color: '#92400E',
-    fontWeight: '600',
-    lineHeight: 17,
-  },
-  summaryActionsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 2,
-  },
-  summaryActionBtn: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  summaryActionText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#121212',
   },
   sourceGroup: {
     gap: 6,
@@ -1745,7 +1939,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   sourceChip: {
-    minHeight: 38,
+    minHeight: 44,
     paddingHorizontal: 12,
     borderRadius: Radius.full,
     borderWidth: 1,
@@ -1766,23 +1960,6 @@ const styles = StyleSheet.create({
   },
   sourceChipTextActive: {
     color: '#FFFFFF',
-  },
-  focusToggleBtn: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    borderRadius: Radius.sm,
-    backgroundColor: '#FAFBF7',
-    borderWidth: 1,
-    borderColor: Colors.light.border,
-    ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
-  },
-  focusToggleText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#5A5D54',
   },
   tailorActionBtn: {
     minHeight: 46,
@@ -1806,6 +1983,10 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: '#5A5D54',
     textAlign: 'center',
+  },
+  billingCaptionLeft: {
+    fontSize: 11.5,
+    color: '#5A5D54',
   },
   snapshotTitle: {
     fontSize: 14,
@@ -1837,9 +2018,9 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
   askHunterText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 12.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
     color: '#121212',
   },
   stageOptionsGrid: {
@@ -1968,47 +2149,27 @@ const styles = StyleSheet.create({
     color: '#121212',
     textAlignVertical: 'top',
   },
-  draftActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingTop: 2,
-  },
-  draftActionBtn: {
-    flex: 1,
+  draftGmailPill: {
     minHeight: 44,
+    paddingHorizontal: 14,
     borderRadius: Radius.full,
+    backgroundColor: '#B8F23E',
     borderWidth: 1,
-    borderColor: Colors.light.borderStrong,
+    borderColor: '#98DA18',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingHorizontal: 12,
     ...(Platform.OS === 'web' ? ({ cursor: 'pointer' } as any) : null),
   },
-  draftGmailBtn: {
-    backgroundColor: '#B8F23E',
-    borderColor: '#98DA18',
-  },
-  draftCopyBtn: {
-    backgroundColor: '#FFFFFF',
-  },
-  draftActionDisabled: {
-    backgroundColor: '#F4F6F0',
-    borderColor: Colors.light.border,
-    ...(Platform.OS === 'web' ? ({ cursor: 'not-allowed' } as any) : null),
-  },
   draftActionText: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.1,
     color: '#121212',
   },
   draftCopiedText: {
     color: '#2F4F00',
-  },
-  draftActionTextDisabled: {
-    color: '#5A5D54',
   },
   specMetaRow: {
     gap: 10,
@@ -2129,6 +2290,9 @@ const styles = StyleSheet.create({
   pressedSoft: {
     opacity: 0.78,
   },
+  webNoDefaultOutline: {
+    outlineStyle: 'none',
+  } as any,
   webFocusRing: {
     outlineWidth: 2,
     outlineStyle: 'solid',
