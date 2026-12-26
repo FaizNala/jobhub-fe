@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useShallow } from 'zustand/react/shallow';
 import { extractApiErrorMessage } from '@/services/api/api-client';
+import { createIdempotencyKey } from '@/services/api/api-utils';
 import { queryKeys } from '@/services/api/query-client';
+import { useAuthStore } from '@/modules/auth/auth.store';
 import { pipelineService } from './pipeline.service';
 import { usePipelineStore } from './pipeline.store';
 import type {
   CreatePipelineItemDto,
+  GeneratePipelineDraftDto,
   GetPipelineQuery,
   PipelineEmailDraft,
   PipelineItem,
@@ -229,4 +232,34 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
     setSelectedStage,
     refresh,
   };
+}
+
+export function useGeneratePipelineDraft() {
+  const qc = useQueryClient();
+  const pendingKeyRef = useRef<{ scope: string; key: string } | null>(null);
+  return useMutation({
+    mutationFn: async ({ id, dto }: { id: string; dto?: GeneratePipelineDraftDto }) => {
+      const scope = `${id}::${dto?.cvDocumentId ?? 'auto'}`;
+      if (!dto?.idempotencyKey && (!pendingKeyRef.current || pendingKeyRef.current.scope !== scope)) {
+        pendingKeyRef.current = { scope, key: createIdempotencyKey() };
+      }
+      const key = dto?.idempotencyKey ?? pendingKeyRef.current?.key;
+      return (await pipelineService.generateDraft(id, { ...dto, idempotencyKey: key })).data;
+    },
+    onSuccess: (outcome) => {
+      pendingKeyRef.current = null;
+      if (outcome.subscription || outcome.wallet) {
+        useAuthStore.setState((prev) => ({
+          subscription: outcome.subscription ?? prev.subscription,
+          wallet: outcome.wallet ?? prev.wallet,
+        }));
+      }
+      qc.setQueryData<PipelineItem[]>(queryKeys.pipeline.all, (prev) =>
+        mergeUpdatedItem(prev ?? [], outcome.item)
+      );
+      qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+      qc.invalidateQueries({ queryKey: queryKeys.billing.wallet() });
+      qc.invalidateQueries({ queryKey: queryKeys.billing.ledger() });
+    },
+  });
 }

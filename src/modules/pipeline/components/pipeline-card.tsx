@@ -223,9 +223,7 @@ export function PipelineCard({
           <View style={[styles.milestoneRow, isTabletUp && styles.milestoneRowWide]}>
             <FileText size={13} color="#2F4F00" />
             <Body style={styles.milestoneText} numberOfLines={1}>
-              {typeof tailoredAtsScore === 'number'
-                ? `Tailored CV ready · ATS ${tailoredAtsScore}%`
-                : 'Tailored CV ready'}
+              Tailored CV ready
             </Body>
           </View>
         ) : item.nextInterviewDate ? (
