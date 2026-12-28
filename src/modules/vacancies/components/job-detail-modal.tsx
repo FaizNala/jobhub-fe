@@ -5,6 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { Colors } from '@/constants/theme';
 import { AdaptiveModal } from '@/components/organisms/adaptive-modal';
 import { useResponsive } from '@/hooks/use-responsive';
+import { useVacancyDetailsRefresh } from '../use-vacancy-details-refresh';
 import { Job } from '../vacancies.types';
 import { JobDetailContent } from './job-detail-content';
 
@@ -25,6 +26,10 @@ export function JobDetailModal({
 }: JobDetailModalProps) {
   const reducedMotion = useReducedMotion();
   const { isDesktop } = useResponsive();
+  const { job: displayJob, isLoadingDetails } = useVacancyDetailsRefresh(
+    job,
+    visible,
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible || isDesktop) return;
@@ -38,7 +43,7 @@ export function JobDetailModal({
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [isDesktop, onClose, visible]);
 
-  if (!job) return null;
+  if (!displayJob) return null;
 
   if (isDesktop) {
     return (
@@ -50,8 +55,9 @@ export function JobDetailModal({
         accessibilityLabel="Close job details"
         contentStyle={styles.desktopDrawerSurface}>
         <JobDetailContent
-          job={job}
+          job={displayJob}
           mode="modal"
+          isLoadingDetails={isLoadingDetails}
           showMatchedCvTitle={showMatchedCvTitle}
           onClose={onClose}
           onOpenTracker={onOpenTracker}
@@ -68,8 +74,9 @@ export function JobDetailModal({
       onRequestClose={onClose}>
       <SafeAreaView style={styles.modalContainer} edges={['top', 'left', 'right']}>
         <JobDetailContent
-          job={job}
+          job={displayJob}
           mode="modal"
+          isLoadingDetails={isLoadingDetails}
           showMatchedCvTitle={showMatchedCvTitle}
           onClose={onClose}
           onOpenTracker={onOpenTracker}

@@ -42,6 +42,7 @@ import { exportResumePdf, shareResumePdf } from '@/modules/cv-studio/cv-pdf.serv
 import type { CandidateProfile, TailorCvOutcome } from '@/modules/cv-studio/cv.types';
 import { useHunterLaunchStore } from '@/modules/hunter/hunter-launch.store';
 import { StageStepCard } from '@/modules/vacancies/components/stage-step-card';
+import { useVacancyDetailsRefresh } from '@/modules/vacancies/use-vacancy-details-refresh';
 import { copyEmailDraft, openDraftInGmail } from '../email-draft.actions';
 import { hasEmailDraftContent } from '../email-draft.utils';
 import { useGeneratePipelineDraft } from '../pipeline.hooks';
@@ -276,13 +277,20 @@ function PipelineStageModalBody({
     (currentDraftPayload.body ?? '') !== (currentItem.emailDraft?.body ?? '').trim();
   const hasDraft = hasEmailDraftContent(currentDraftPayload);
 
-  const normalizedDescription = (currentItem.job.description ?? '')
+  const { job: refreshedSpecJob, isLoadingDetails: isLoadingSpecDetails } =
+    useVacancyDetailsRefresh(
+      currentItem.job,
+      Boolean(visible && activeTab === 'spec'),
+    );
+  const specJob = refreshedSpecJob ?? currentItem.job;
+
+  const normalizedDescription = (specJob.description ?? '')
     .toLowerCase()
     .replace(/^[\s•\-*]+/gm, '')
     .replace(/\s+/g, ' ')
     .trim();
 
-  const uniqueRequirements = (currentItem.job.requirements ?? []).filter(req => {
+  const uniqueRequirements = (specJob.requirements ?? []).filter(req => {
     const cleanReq = req
       .toLowerCase()
       .replace(/^[\s•\-*]+/, '')
@@ -293,14 +301,14 @@ function PipelineStageModalBody({
   });
 
   const interviewStages = currentItem.job.interviewStages ?? [];
-  const hasDisclosedSalary = /\d/.test(currentItem.job.salary);
+  const hasDisclosedSalary = /\d/.test(specJob.salary);
   const matchBadgeLabel =
-    typeof currentItem.job.matchMeta?.score === 'number' &&
-    currentItem.job.matchMeta.score > 0
-      ? currentItem.job.matchMeta.matchedCvTitle &&
-        !currentItem.job.matchMeta.isFallback
-        ? `${currentItem.job.matchMeta.score}% · ${currentItem.job.matchMeta.matchedCvTitle}`
-        : `${currentItem.job.matchMeta.score}% match`
+    typeof specJob.matchMeta?.score === 'number' &&
+    specJob.matchMeta.score > 0
+      ? specJob.matchMeta.matchedCvTitle &&
+        !specJob.matchMeta.isFallback
+        ? `${specJob.matchMeta.score}% · ${specJob.matchMeta.matchedCvTitle}`
+        : `${specJob.matchMeta.score}% match`
       : null;
 
   const handleTailorInline = async () => {
@@ -1362,27 +1370,27 @@ function PipelineStageModalBody({
                 <View style={styles.specMetaRow}>
                   <View style={styles.metaPillsWrap}>
                     <BadgeChip
-                      label={currentItem.job.salary}
+                      label={specJob.salary}
                       variant={hasDisclosedSalary ? 'lime' : 'neutral'}
                     />
                     {matchBadgeLabel ? (
                       <BadgeChip
                         label={matchBadgeLabel}
                         variant={
-                          (currentItem.job.matchMeta?.score ?? 0) >= 75
+                          (specJob.matchMeta?.score ?? 0) >= 75
                             ? 'lime'
                             : 'outline'
                         }
                       />
                     ) : null}
-                    <BadgeChip label={currentItem.job.workplaceType} variant="neutral" />
-                    <BadgeChip label={currentItem.job.employmentType} variant="outline" />
+                    <BadgeChip label={specJob.workplaceType} variant="neutral" />
+                    <BadgeChip label={specJob.employmentType} variant="outline" />
                   </View>
 
-                  {currentItem.job.rawUrl ? (
+                  {specJob.rawUrl ? (
                     <Pressable
                       onPress={() => {
-                        void WebBrowser.openBrowserAsync(currentItem.job.rawUrl!);
+                        void WebBrowser.openBrowserAsync(specJob.rawUrl!);
                       }}
                       {...focusHandlers('spec-original')}
                       accessibilityRole="link"
@@ -1399,12 +1407,12 @@ function PipelineStageModalBody({
                   ) : null}
                 </View>
 
-                {currentItem.job.description?.trim() ? (
+                {specJob.description?.trim() ? (
                   <View style={styles.sectionBlock}>
                     <Label style={styles.sectionLabel}>ABOUT THIS ROLE</Label>
                     <View style={styles.insetCard}>
                       <Body style={styles.descriptionText}>
-                        {currentItem.job.description.trim()}
+                        {specJob.description.trim()}
                       </Body>
                     </View>
                   </View>
@@ -1428,14 +1436,18 @@ function PipelineStageModalBody({
                   </View>
                 ) : null}
 
-                {!currentItem.job.description?.trim() &&
+                {!specJob.description?.trim() &&
                 uniqueRequirements.length === 0 ? (
                   <View style={styles.insetCard}>
-                    <Body style={styles.mutedBody}>
-                      {currentItem.job.rawUrl
-                        ? 'Full description and requirements were not provided by the source board. Use Original listing for the complete posting.'
-                        : 'Full description and requirements were not provided by the source board.'}
-                    </Body>
+                    {isLoadingSpecDetails ? (
+                      <Body style={styles.mutedBody}>Loading full job details...</Body>
+                    ) : (
+                      <Body style={styles.mutedBody}>
+                        {specJob.rawUrl
+                          ? 'Full description and requirements were not provided by the source board. Use Original listing for the complete posting.'
+                          : 'Full description and requirements were not provided by the source board.'}
+                      </Body>
+                    )}
                   </View>
                 ) : null}
 

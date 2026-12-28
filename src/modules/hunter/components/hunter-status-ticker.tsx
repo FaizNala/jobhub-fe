@@ -15,7 +15,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react-native';
+import { AlertCircle, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { getStatusTickerSummary, isTrivialPlanOnlySteps } from '../hunter.mapper';
 import { HunterStatusStep } from '../hunter.types';
 import { Body } from '@/components/atoms/typography';
@@ -76,7 +76,11 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
       Boolean(s.meta)
   );
   const displaySteps = meaningfulSteps.length > 0 ? meaningfulSteps : steps;
+  const failedCount = displaySteps.filter((s) => s.status === 'failed').length;
   const completedCount = displaySteps.filter((s) => s.status === 'completed').length;
+  const allFailed = !isHunting && failedCount > 0 && completedCount === 0;
+  const hasPartialFailure = !isHunting && failedCount > 0 && completedCount > 0;
+  const firstPendingIdx = displaySteps.findIndex((s) => s.status === 'pending');
   const summaryLabel = getStatusTickerSummary(steps, Boolean(isHunting));
 
   return (
@@ -97,6 +101,10 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
               style={[styles.pulseDot, animatedDotStyle]}
               accessibilityElementsHidden
             />
+          ) : allFailed ? (
+            <AlertCircle size={14} color="#991B1B" />
+          ) : hasPartialFailure ? (
+            <AlertCircle size={14} color="#B45309" />
           ) : (
             <CheckCircle2 size={14} color="#2F4F00" />
           )}
@@ -116,14 +124,19 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
         <View style={styles.stepsList}>
           {displaySteps.map((step, idx) => {
             const isCompleted = step.status === 'completed';
+            const isFailed = step.status === 'failed';
             const isRunning =
-              step.status === 'running' || (Boolean(isHunting) && idx === completedCount);
+              Boolean(isHunting) &&
+              (step.status === 'running' ||
+                (!isCompleted && !isFailed && idx === firstPendingIdx));
 
             return (
               <View key={step.id || `step-${idx}`} style={styles.stepRow}>
                 <View style={styles.iconBox}>
                   {isCompleted ? (
                     <CheckCircle2 size={13} color="#2F4F00" />
+                  ) : isFailed ? (
+                    <AlertCircle size={13} color="#991B1B" />
                   ) : isRunning ? (
                     <ActivityIndicator size="small" color="#121212" />
                   ) : (
@@ -135,6 +148,7 @@ export function HunterStatusTicker({ steps, isHunting }: HunterStatusTickerProps
                   style={[
                     styles.stepLabel,
                     isCompleted && styles.stepLabelCompleted,
+                    isFailed && styles.stepLabelFailed,
                     isRunning && styles.stepLabelRunning,
                   ]}>
                   {step.label}
@@ -222,6 +236,10 @@ const styles = StyleSheet.create({
   },
   stepLabelCompleted: {
     color: '#121212',
+    fontWeight: '500',
+  },
+  stepLabelFailed: {
+    color: '#991B1B',
     fontWeight: '500',
   },
   stepLabelRunning: {

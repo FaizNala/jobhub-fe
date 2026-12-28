@@ -100,6 +100,26 @@ describe('buildCvProfileUpdateFromOnboarding', () => {
     });
     expect(dto.hardSkills).toEqual(['Golang', 'TypeScript']);
   });
+
+  it('defaults blank locations to Remote / Flexible only when Remote or Hybrid is selected', () => {
+    const onsiteOnly: OnboardingProfile = {
+      role: 'Barista',
+      seniority: 'Entry-level (0-2 yrs)',
+      techStack: ['Espresso'],
+      workMode: 'onsite',
+      workModes: ['onsite'],
+    };
+    expect(buildCvProfileUpdateFromOnboarding(onsiteOnly, null).preferences?.targetLocations).toEqual([]);
+
+    const remoteOnly: OnboardingProfile = {
+      ...onsiteOnly,
+      workMode: 'remote',
+      workModes: ['remote'],
+    };
+    expect(buildCvProfileUpdateFromOnboarding(remoteOnly, null).preferences?.targetLocations).toEqual([
+      'Remote / Flexible',
+    ]);
+  });
 });
 
 describe('getSuggestedSkillsForRoles', () => {

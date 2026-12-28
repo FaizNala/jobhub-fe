@@ -28,12 +28,14 @@ import { BadgeChip } from '@/components/atoms/badge-chip';
 import { CompanyLogo } from '@/components/atoms/company-logo';
 import { extractApiErrorMessage } from '@/services/api/api-client';
 import { usePipeline } from '@/modules/pipeline';
+import { useVacancyDetailsRefresh } from '../use-vacancy-details-refresh';
 import { Job } from '../vacancies.types';
 import { StageStepCard } from './stage-step-card';
 
 interface JobDetailContentProps {
   job: Job;
   mode?: 'modal' | 'embedded';
+  isLoadingDetails?: boolean;
   showMatchedCvTitle?: boolean;
   onClose?: () => void;
   onOpenTracker?: (pipelineItemId: string) => void;
@@ -49,12 +51,19 @@ const STAGE_PILL_LABELS: Record<string, string> = {
 };
 
 export function JobDetailContent({
-  job,
+  job: incomingJob,
   mode = 'modal',
+  isLoadingDetails: isLoadingDetailsProp,
   showMatchedCvTitle = false,
   onClose,
   onOpenTracker,
 }: JobDetailContentProps) {
+  const embeddedRefresh = useVacancyDetailsRefresh(
+    incomingJob,
+    mode === 'embedded' && isLoadingDetailsProp === undefined,
+  );
+  const job = (embeddedRefresh.job ?? incomingJob) as Job;
+  const isLoadingDetails = isLoadingDetailsProp ?? embeddedRefresh.isLoadingDetails;
   const insets = useSafeAreaInsets();
   const { isDesktop } = useResponsive();
   const { allItems, create, remove } = usePipeline();
@@ -211,8 +220,13 @@ export function JobDetailContent({
               !embedded && styles.emptyDetailsContentCentered,
             ]}>
             <Body style={[styles.emptyStagesText, embedded && styles.textLeft]}>
-              Full description and requirements were not provided by the source board.
+              {isLoadingDetails
+                ? 'Loading full job details...'
+                : 'Full description and requirements were not provided by the source board.'}
             </Body>
+            {isLoadingDetails ? (
+              <ActivityIndicator size="small" color="#5A5D54" />
+            ) : null}
             {job.rawUrl ? (
               <Pressable
                 onPress={() => {

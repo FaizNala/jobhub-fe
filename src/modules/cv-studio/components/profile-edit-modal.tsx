@@ -41,7 +41,7 @@ const LOCATION_SUGGESTIONS = [
   'Jakarta',
   'Bandung',
   'Singapore',
-  'Remote (Global)',
+  'Remote / Worldwide',
 ];
 
 function normalizeList(items: string[]): string[] {

@@ -410,7 +410,8 @@ export function mapApiHunterExecutionOutcome(
 
   const rawMutated = Array.isArray(raw.mutated) ? raw.mutated : [];
   const mutated = rawMutated.filter(
-    (d): d is HunterMutatedDomain => d === 'cv' || d === 'pipeline'
+    (d): d is HunterMutatedDomain =>
+      d === 'cv' || d === 'pipeline' || d === 'vacancies'
   );
 
   return {
@@ -534,6 +535,18 @@ export function getStatusTickerSummary(
 
   const meaningful = steps.filter((s) => !isPlanStep(s) || Boolean(s.meta));
   const target = meaningful.length > 0 ? meaningful : steps;
+  const completedCount = target.filter((s) => s.status === 'completed').length;
+  const failedCount = target.filter((s) => s.status === 'failed').length;
+
+  if (failedCount > 0 && completedCount === 0) {
+    if (target.length === 1) {
+      return target[0].label.trim() || 'Action could not complete';
+    }
+    return `${failedCount} actions failed`;
+  }
+  if (failedCount > 0 && completedCount > 0) {
+    return `${completedCount} completed · ${failedCount} failed`;
+  }
   if (target.length === 1) {
     return target[0].label.trim() || '1 action completed';
   }

@@ -294,6 +294,11 @@ describe('hunter.mapper', () => {
         { id: 'step-plan', label: 'Planned career co-pilot actions', status: 'completed', timestamp: 1 },
       ])
     ).toBe(true);
+    expect(
+      isTrivialPlanOnlySteps([
+        { id: 'step-intent', label: 'Planned career co-pilot actions', status: 'completed', timestamp: 1 },
+      ])
+    ).toBe(true);
 
     const searchSteps = [
       { id: 'step-plan', label: 'Planned career co-pilot actions', status: 'completed' as const, timestamp: 1 },
@@ -319,6 +324,34 @@ describe('hunter.mapper', () => {
         true
       )
     ).toBe('Reading resume PDF');
+    expect(
+      getStatusTickerSummary(
+        [
+          { id: 's1', label: 'First failed', status: 'failed', timestamp: 1 },
+          { id: 's2', label: 'Second failed', status: 'failed', timestamp: 2 },
+        ],
+        false
+      )
+    ).toBe('2 actions failed');
+    expect(
+      getStatusTickerSummary(
+        [
+          { id: 's1', label: 'Search ok', status: 'completed', timestamp: 1 },
+          { id: 's2', label: 'Tailor failed', status: 'failed', timestamp: 2 },
+        ],
+        false
+      )
+    ).toBe('1 completed · 1 failed');
+    // Aborted live scout where intent completed before search was marked failed.
+    expect(
+      getStatusTickerSummary(
+        [
+          { id: 'step-intent', label: 'Planned actions', status: 'completed', timestamp: 1 },
+          { id: 'step-search', label: 'Scouting live job boards...', status: 'failed', timestamp: 2 },
+        ],
+        false
+      )
+    ).toBe('Scouting live job boards...');
   });
 
   it('maps pipeline removal events cleanly', () => {
