@@ -40,6 +40,15 @@ export function buildCvProfileUpdateFromOnboarding(
     onboarding.role,
     ...(existingPrefs?.targetRoles ?? []),
   ]);
+  const workModeSources =
+    onboarding.workModes && onboarding.workModes.length > 0
+      ? onboarding.workModes
+      : [onboarding.workMode];
+  const workModels: WorkModelType[] = Array.from(
+    new Set(workModeSources.map(mapOnboardingWorkMode))
+  );
+  const allowsRemoteOrHybrid =
+    workModels.includes('Remote') || workModels.includes('Hybrid');
   const rawOnboardingLocations = dedupeTrimmed([
     ...(onboarding.targetLocations ?? []),
     onboarding.targetLocation ?? '',
@@ -51,7 +60,9 @@ export function buildCvProfileUpdateFromOnboarding(
       ])
     : existingPrefs?.targetLocations && existingPrefs.targetLocations.length > 0
       ? existingPrefs.targetLocations
-      : ['Remote / Flexible'];
+      : allowsRemoteOrHybrid
+        ? ['Remote / Flexible']
+        : [];
   const minCompensation =
     onboarding.targetSalary?.trim() ||
     existingPrefs?.minCompensation ||
@@ -59,13 +70,6 @@ export function buildCvProfileUpdateFromOnboarding(
   const salaryMin = onboarding.salaryMin ?? existingPrefs?.salaryMin;
   const salaryCurrency = onboarding.salaryCurrency ?? existingPrefs?.salaryCurrency;
   const salaryPeriod = onboarding.salaryPeriod ?? existingPrefs?.salaryPeriod;
-  const workModeSources =
-    onboarding.workModes && onboarding.workModes.length > 0
-      ? onboarding.workModes
-      : [onboarding.workMode];
-  const workModels: WorkModelType[] = Array.from(
-    new Set(workModeSources.map(mapOnboardingWorkMode))
-  );
   const dedupedSkills = dedupeTrimmed(onboarding.techStack);
   const topLocationCandidate = rawOnboardingLocations.find(
     (loc) => !/flexible|worldwide|anywhere|global/i.test(loc)

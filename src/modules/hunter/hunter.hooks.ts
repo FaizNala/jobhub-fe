@@ -9,6 +9,7 @@ import {
   extractPipelineUpdatesFromSteps,
   formatHunterErrorMessage,
   getLatestSuggestedPrompts,
+  isTrivialPlanOnlySteps,
   resolveRefreshedActiveSessionId,
 } from './hunter.mapper';
 import { hunterService } from './hunter.service';
@@ -321,8 +322,13 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
 
       let sawCvMutation = false;
       let sawPipelineMutation = false;
+      let sawVacancyMutation = false;
 
-      const invalidateMutationDomains = (cvChanged: boolean, pipeChanged: boolean) => {
+      const invalidateMutationDomains = (
+        cvChanged: boolean,
+        pipeChanged: boolean,
+        vacanciesChanged = false
+      ) => {
         if (cvChanged) {
           queryClient.invalidateQueries({ queryKey: queryKeys.cv.all });
           queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
@@ -330,6 +336,11 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
         } else if (pipeChanged) {
           queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
           queryClient.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
+          if (vacanciesChanged) {
+            queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
+          }
+        } else if (vacanciesChanged) {
+          queryClient.invalidateQueries({ queryKey: queryKeys.vacancies.all });
         }
         queryClient.invalidateQueries({ queryKey: queryKeys.billing.wallet() });
         queryClient.invalidateQueries({ queryKey: queryKeys.billing.ledger() });
@@ -372,6 +383,9 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
               );
             },
             onJobs: (jobs) => {
+              if (jobs.length > 0) {
+                sawVacancyMutation = true;
+              }
               if (activeSessionIdRef.current !== targetSessionId) return;
               setMessages((prev) =>
                 prev.map((m) => (m.id === streamingId ? { ...m, jobs } : m))
@@ -419,26 +433,35 @@ export function useHunterChat(options?: { deferInitialLoad?: boolean }) {
           sawPipelineMutation ||
           outcome.mutated?.includes('pipeline') ||
           extractPipelineUpdatesFromSteps(outcome.message.steps).length > 0;
+        const hasVacancyUpdate =
+          sawVacancyMutation || Boolean(outcome.mutated?.includes('vacancies'));
 
-        invalidateMutationDomains(hasCvUpdate, hasPipelineUpdate);
+        invalidateMutationDomains(hasCvUpdate, hasPipelineUpdate, hasVacancyUpdate);
 
         await refreshSessions(targetSessionId);
         return true;
       } catch (err) {
-        if (sawCvMutation || sawPipelineMutation) {
-          invalidateMutationDomains(sawCvMutation, sawPipelineMutation);
-        }
+        invalidateMutationDomains(sawCvMutation, sawPipelineMutation, sawVacancyMutation);
         if (isAbortError(err)) {
           pendingKeyRef.current = null;
           if (activeSessionIdRef.current === targetSessionId) {
             setMessages((prev) =>
               prev.flatMap((m) => {
                 if (m.id !== streamingId) return [m];
+                const abortedSteps = m.steps?.map((s) =>
+                  s.status === 'running' || s.status === 'pending'
+                    ? { ...s, status: 'failed' as const }
+                    : s
+                );
                 const hasPartial =
                   m.content.trim().length > 0 ||
                   (m.jobs?.length ?? 0) > 0 ||
-                  Boolean(m.steps?.some((s) => s.status === 'completed'));
-                return hasPartial ? [{ ...m, isStreaming: false }] : [];
+                  Boolean(
+                    abortedSteps &&
+                      !isTrivialPlanOnlySteps(abortedSteps) &&
+                      abortedSteps.some((s) => s.status === 'completed' || s.status === 'failed')
+                  );
+                return hasPartial ? [{ ...m, steps: abortedSteps, isStreaming: false }] : [];
               })
             );
           }

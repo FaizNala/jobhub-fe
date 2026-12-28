@@ -6,7 +6,7 @@ export type HunterRole = 'user' | 'agent' | 'system';
 
 export type StepStatus = 'pending' | 'running' | 'completed' | 'failed';
 
-export type HunterMutatedDomain = 'cv' | 'pipeline';
+export type HunterMutatedDomain = 'cv' | 'pipeline' | 'vacancies';
 
 export interface HunterFocusContext {
   kind?: 'pipeline' | 'vacancy' | 'cv' | 'dual';

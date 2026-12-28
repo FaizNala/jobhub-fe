@@ -54,6 +54,7 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
         mergeUpdatedItem(prev ?? [], created)
       );
       qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+      qc.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
     },
   });
 
@@ -145,6 +146,7 @@ export function usePipeline(initialStage: PipelineStage | 'all' = 'all') {
         (prev ?? []).filter((item) => item.id !== id)
       );
       qc.invalidateQueries({ queryKey: queryKeys.pipeline.all });
+      qc.invalidateQueries({ queryKey: ['vacancies', 'daily-deck'] });
     },
   });
 

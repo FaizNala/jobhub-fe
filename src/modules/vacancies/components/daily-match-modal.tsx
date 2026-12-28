@@ -70,7 +70,7 @@ export function DailyMatchModal({
   const [history, setHistory] = useState<{ id: string; action: 'pass' | 'track' }[]>([]);
   const [liveQuota, setLiveQuota] = useState<DailyDeckQuota | undefined>(quota);
   const wasVisibleRef = useRef(false);
-  const syncedKeyRef = useRef('');
+  const [syncedDeckKey, setSyncedDeckKey] = useState('');
   const passedJobIds = useVacanciesStore(s => s.passedJobIds);
   const markJobPassed = useVacanciesStore(s => s.markJobPassed);
   const unmarkJobPassed = useVacanciesStore(s => s.unmarkJobPassed);
@@ -95,7 +95,7 @@ export function DailyMatchModal({
   useEffect(() => {
     if (visible && !wasVisibleRef.current) {
       setSelectedCvId(undefined);
-      syncedKeyRef.current = '';
+      setSyncedDeckKey('all');
       setDeckJobs(jobs);
       setCurrentIndex(0);
       setHistory([]);
@@ -105,48 +105,50 @@ export function DailyMatchModal({
     wasVisibleRef.current = visible;
   }, [jobs, quota, visible]);
 
-  // Sync filtered deck only after the CV-specific query settles.
+  const selectAllCvsDeck = useCallback(() => {
+    setSelectedCvId(undefined);
+    setSyncedDeckKey('all');
+    setDeckJobs(jobs);
+    setCurrentIndex(0);
+    setHistory([]);
+    setIsAnimatingExit(false);
+  }, [jobs]);
+
+  // Snapshot each CV-filtered deck once per selection so background Save/Pass invalidations do not wipe Undo or progress.
   useEffect(() => {
-    if (!visible) return;
-    if (!selectedCvId) {
-      if (syncedKeyRef.current !== 'all') {
-        syncedKeyRef.current = 'all';
-        setDeckJobs(jobs);
-        setCurrentIndex(0);
-        setHistory([]);
-        setIsAnimatingExit(false);
-      }
-      return;
-    }
+    if (!visible || !selectedCvId) return;
+    const targetKey = `cv:${selectedCvId}`;
+    if (syncedDeckKey === targetKey) return;
     if (filteredDeck.isLoading || filteredDeck.isFetching || filteredDeck.dataUpdatedAt <= 0) {
       return;
     }
-    const nextKey = `${selectedCvId}:${filteredDeck.dataUpdatedAt}`;
-    if (syncedKeyRef.current === nextKey) return;
-    syncedKeyRef.current = nextKey;
     const trackedIds = new Set(pipelineItems.map(item => item.job.id));
     const passedIds = new Set(passedJobIds);
     const nextJobs = filteredDeck.items.filter(
       j => !trackedIds.has(j.id) && !passedIds.has(j.id),
     );
-    setDeckJobs(nextJobs);
-    setCurrentIndex(0);
-    setHistory([]);
-    setIsAnimatingExit(false);
+    const frame = requestAnimationFrame(() => {
+      setSyncedDeckKey(targetKey);
+      setDeckJobs(nextJobs);
+      setCurrentIndex(0);
+      setHistory([]);
+      setIsAnimatingExit(false);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [
     filteredDeck.dataUpdatedAt,
     filteredDeck.isFetching,
     filteredDeck.isLoading,
     filteredDeck.items,
-    jobs,
     passedJobIds,
     pipelineItems,
     selectedCvId,
+    syncedDeckKey,
     visible,
   ]);
 
   const isFilteringDeck =
-    Boolean(selectedCvId) && (filteredDeck.isLoading || filteredDeck.isFetching);
+    Boolean(selectedCvId) && syncedDeckKey !== `cv:${selectedCvId}`;
 
   const currentJob = deckJobs[currentIndex];
   const nextJob = deckJobs[currentIndex + 1];
@@ -281,7 +283,7 @@ export function DailyMatchModal({
   const handleResetDeck = useCallback(() => {
     clearPassedJobs();
     if (selectedCvId) {
-      syncedKeyRef.current = '';
+      setSyncedDeckKey('');
       void filteredDeck.refresh();
     } else {
       setDeckJobs(jobs);
@@ -444,10 +446,7 @@ export function DailyMatchModal({
                   showsHorizontalScrollIndicator={false}
                   contentContainerStyle={styles.cvFilterRow}>
                   <Pressable
-                    onPress={() => {
-                      syncedKeyRef.current = '';
-                      setSelectedCvId(undefined);
-                    }}
+                    onPress={selectAllCvsDeck}
                     accessibilityRole="button"
                     accessibilityState={{ selected: !selectedCvId }}
                     style={state => [
@@ -465,8 +464,12 @@ export function DailyMatchModal({
                       <Pressable
                         key={cv.id}
                         onPress={() => {
-                          syncedKeyRef.current = '';
-                          setSelectedCvId(active ? undefined : cv.id);
+                          if (active) {
+                            selectAllCvsDeck();
+                          } else {
+                            setSyncedDeckKey('');
+                            setSelectedCvId(cv.id);
+                          }
                         }}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
@@ -511,10 +514,7 @@ export function DailyMatchModal({
                     Try viewing all CVs or adjust this Role CV target role in CV Studio.
                   </Text>
                   <Pressable
-                    onPress={() => {
-                      syncedKeyRef.current = '';
-                      setSelectedCvId(undefined);
-                    }}
+                    onPress={selectAllCvsDeck}
                     accessibilityRole="button"
                     style={styles.showAllCvsBtn}>
                     <Label style={styles.showAllCvsBtnText}>Show All CVs</Label>
